@@ -487,7 +487,8 @@ return function(parent,send)
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() refresh(false) end)
 	return function(snapshot)
 		state = snapshot
-		root.Visible = state.phase=="draft"
+		root.BackgroundTransparency=state.editor and .72 or 0
+        root.Visible = state.phase=="draft"
 		if not root.Visible then
 			release()
 			lastKey=nil

@@ -24,5 +24,6 @@ if name=='DuelClient':before('lobby=function(show,s,transmit)','talk=talk,')
 s=s.replace('Step onto a portal to choose a battle','Click a battle stall to sign up').replace('Step onto a portal','Visit a battle stall')
 if name=='Pilot':
  change('local ceiling,slotLimit=56000,42','local ceiling,slotLimit=84000,63')
-if name=='DuelDraft': exec(Path('preset.py').read_text())
+if name=='DuelClient':change('if phase=="draft" or phase=="fight" then loadRoster(s) end','if (phase=="draft" and not s.editor) or phase=="fight" then loadRoster(s) end')
+if name in ('DuelDraft','DuelClient'): exec(Path('preset.py').read_text())
 exec(Path('studiotest.py').read_text())

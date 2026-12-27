@@ -95,7 +95,7 @@ return function(parent,send)''')
     sub('ready.BackgroundColor3 = ok and gold or slate','ready.BackgroundColor3 = state.editor and teal or ok and gold or slate')
     sub('readyText.TextColor3 = ok and night or ink','readyText.TextColor3 = ok and not state.editor and night or ink')
     return src
-s=style_draft(s)
+
 
 # One shared sheet per requested tier, released on faction change or exit.
 def illustrated_slots(src):
@@ -164,4 +164,14 @@ def illustrated_slots(src):
                 '''+src[b:]
     assert src.count('Gallery.art(')==1 and 'Pieces.preview' not in src and 'artSide~=state.side' in src
     return src
-s=illustrated_slots(s)
+
+if name=='DuelDraft':
+    s=illustrated_slots(style_draft(s))
+    change('root.Visible = state.phase=="draft"', '''root.BackgroundTransparency=state.editor and .72 or 0
+        root.Visible = state.phase=="draft"''')
+elif name=='DuelClient':
+    change('if phase=="draft" then draft(s) return end','''if phase=="draft" then
+        leave.Visible=not s.editor
+        draft(s)
+        return
+    end''')

@@ -735,8 +735,12 @@ local function refresh(s)
         end
     end
     if not phase then return end
-    if phase=="draft" or phase=="fight" then loadRoster(s) end
-    if phase=="draft" then draft(s) return end
+    if (phase=="draft" and not s.editor) or phase=="fight" then loadRoster(s) end
+    if phase=="draft" then
+        leave.Visible=not s.editor
+        draft(s)
+        return
+    end
     if phase=="queue" then
         buttons.info.Size=UDim2.new(.94,0,0,164)
         buttons.info.Position=UDim2.new(.03,0,.5,-82)
