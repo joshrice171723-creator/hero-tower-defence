@@ -29,3 +29,24 @@ if name in ('DuelDraft','DuelClient'): exec(Path('preset.py').read_text())
 exec(Path('studiotest.py').read_text())
 if name=='Hud': exec(Path('bottom.py').read_text())
 if name=='DuelServer': exec(Path('replace.py').read_text())
+if name=='DuelDraft':
+ plate=lua('plate')
+ for filename in ('left','right','sun','moon'):
+  plate=plate.replace('__'+filename.upper()+'__',__import__('base64').b64encode(Path(filename+'.zst').read_bytes()).decode())
+ before('    local factionButton=',plate+lua('royal'))
+ after('if w < 1 or h < 1 then return end','''
+        local showing=royal(team,heroes,destination,replacing,w,h)
+        if showing then
+            for _,obj in root:GetChildren() do
+                if obj:IsA("GuiObject") and obj~=canvas then obj.Visible=false end
+            end
+            lastKey=nil
+            return
+        elseif canvas then
+            canvas:Destroy()
+            canvas=nil
+            for _,obj in root:GetChildren() do
+                if obj:IsA("GuiObject") then obj.Visible=true end
+            end
+        end''')
+ after('if not root.Visible then\n','            if canvas then canvas:Destroy() canvas=nil end\n')

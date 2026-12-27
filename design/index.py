@@ -12,7 +12,11 @@ def add(group,title,desc,file='',src='',crop=None,kind='Game asset',key=''):
  db.append(dict(group=group,title=title,desc=desc,file=file,src=src,crop=crop,kind=kind,key=key))
 for title,desc,file,src,kind in [
  ('Winged Amethyst · All modals','Silver frame, centered gold wings, amethyst gems and navy panel. Preserve corners and extend edges. Use Crown.wingedSheet.','../outputs/WingedDesk.png','Crown','Design standard'),
- ('Duel presets','Selected slots reuse the shop portrait across Free, Pass and Legendary.','presets.jpg','DuelDraft','Studio capture'),
+ ('Duel Presets · Approved reference','Painted castle footer and scenic plaques. Silver bevels catch light. Contact shadows give depth. Gold bloom links the active slot to its card.','../outputs/Royal.png','DuelDraft','Design standard'),
+ ('Light · Free illustrations','Ten hero portraits in roster order. Two rows of five.','../outputs/SunCards.png','DuelDraft','Sprite sheet'),
+ ('Dark · Free illustrations','Ten hero portraits in roster order. Two rows of five.','../outputs/MoonCards.png','DuelDraft','Sprite sheet'),
+ ('Free roster · Duel Presets','Short frames reserve space for names. The active slot uses a gold edge and a moving highlight.','free-roster.jpg','DuelDraft','Studio capture'),
+ ('Duel presets','Live squad selection and tier filters in Studio.','presets.jpg','DuelDraft','Studio capture'),
  ('Hero Duel stall','Direct choices with illustrated archer.','duel-menu.jpg','DuelClient','Studio capture'),
  ('Hero Wars shield','Swiveling lobby crest · Blender source in outputs/HeroWars.blend','../outputs/HeroWars.png','HubScene','Render'),
  ('Hero Duel · Archer source','Archer frame, three action buttons and close icon','../outputs/ArcherDesk.png','DuelClient','Sprite sheet'),
