@@ -24,7 +24,15 @@ for title,desc,file,src,kind in [
  add('Screens',title,desc,file,src,None,kind)
 art=json.loads((base/'art/catalog.js').read_text()[14:])
 names={k:n for _,k,n,*_ in art}
+premium=json.loads((base/'premium/sources.json').read_text())
+assert set(premium)=={k for k,v in tiers.items() if 'Free' not in v}
+for k,module in premium.items():
+ assert module=='Premium'+tiers[k].replace(' · ','')
+ add('Heroes',names[k],tiers[k].replace('Pass','Battle Pass'),'premium/'+k+'.png',module,kind='Illustration',key=k)
 for g,k,n,file,w,h in art:
+ if k in premium:
+  add('Portraits',n,'Standard portrait · '+tiers[k],'art/'+file,'PortraitData',key=k)
+  continue
  if k in tiers:g='Heroes'
  if n==k and k.endswith('2') and k[:-1] in names:n=names[k[:-1]]+' · Moon'
  add(g,'Crown atlas' if g=='HUD' else n,tiers.get(k,f'{w} × {h} px'),'art/'+file,{'HUD':'CrownArt','Shop':'ShopArt/'+k}.get(g,'PortraitData'),key=k)

@@ -12,16 +12,17 @@ function preview(a){
  else f.hidden=true;
  return f
 }
-const groups=['Heroes','Portraits','Shop','HUD','Colors','Screens','Modules','All'];
+const matches=(a,g)=>g==='Illustrations'?a.kind==='Illustration':g==='All'||a.group===g;
+const groups=['Heroes','Illustrations','Portraits','Shop','HUD','Colors','Screens','Modules','All'];
 for(let g of groups){
  let b=create('button',g);b.dataset.g=g;
- b.append(create('small',library.filter(a=>a.group===g||g==='All').length));
+ b.append(create('small',library.filter(a=>matches(a,g)).length));
  b.onclick=()=>{tab=g;sel.selectedIndex=0;q.value='';render()};$('nav').append(b)
 }
 function render(){
- let s=q.value.toLowerCase().trim();sel.hidden=tab!=='Heroes';
+ let s=q.value.toLowerCase().trim();sel.hidden=!['Heroes','Illustrations'].includes(tab);sel.querySelector('option:nth-child(4)').disabled=tab==='Illustrations';
  for(const b of document.querySelectorAll('nav button'))b.classList.toggle('active',b.dataset.g===tab);
- list=library.filter(a=>(tab==='All'||a.group===tab)&&(!sel.selectedIndex||a.desc.includes(sel.value))&&[a.title,a.key,a.desc,a.src,a.kind,...(a.functions||[])].join(' ').toLowerCase().includes(s));
+ list=library.filter(a=>(matches(a,tab))&&(!sel.selectedIndex||a.desc.includes(sel.value))&&[a.title,a.key,a.desc,a.src,a.kind,...(a.functions||[])].join(' ').toLowerCase().includes(s));
  grid.className=tab;grid.replaceChildren();$('#empty').hidden=!!list.length;$('#count').textContent=list.length+' results';
  list.forEach((a,i)=>{
  let b=create('button');b.className='tile';b.onclick=()=>openCard(i);
@@ -35,6 +36,10 @@ function openCard(i){
  if(a.group!=='Modules')d.append(preview(a));
  d.append(create('h2',a.title),create('p',[a.kind,a.desc,a.key!==a.desc?a.key:''].filter(Boolean).join('  ·  ')));
  if(a.functions?.length)d.append(create('pre',a.functions.join('\n')));
+ if(a.key && ['Heroes','Portraits'].includes(a.group)){
+ const alt=library.find(x=>x.key===a.key&&x!==a&&['Heroes','Portraits'].includes(x.group));
+ if(alt){const btn=create('button',alt.kind==='Illustration'?'View illustration':'View standard portrait');btn.onclick=()=>{tab=alt.group;q.value='';sel.selectedIndex=0;render();openCard(list.indexOf(alt))};d.append(btn,create('br'))}
+ }
  if(a.src){let l=create('a','View source · '+a.src+'.luau');l.href='../live/src/StarterPlayer/StarterPlayerScripts/'+a.src+'.luau';l.target='_blank';d.append(l)}
  if(a.file){let l=create('a','Open full image');l.href=a.file;l.target='_blank';d.append(create('br'),l)}
  if(!dlg.open)dlg.showModal();dlg.scrollTop=0

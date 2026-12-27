@@ -20,3 +20,4 @@ This Windows workstation also has Start-Rojo.ps1 and a local Rojo executable in 
 - work contains build inputs, test scripts and tools.
 
 Compiled places, local host configuration, credentials and executables stay outside Git.
+The Illustrations tab displays the original premium hero art. To refresh these 30 tiles, run python design/premium.py from the project root with Pillow and zstd, then run python design/index.py.
