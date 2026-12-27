@@ -177,6 +177,24 @@ local function syncCover(broken)
     end
 end
 local function effect(e)
+    if e.kind=="guard" or e.kind=="blocked" then
+        local hit=e.kind=="blocked"
+        local at=Map.offset+e.pos+V(0,2.7,0)
+        local frame=CFrame.lookAt(at,at+e.dir)
+        for i=-4,4 do
+            local arc=frame*R(0,i*.23,0)*F(0,0,-3)
+            local shard=gem(scene,V(.63,4-math.abs(i)*.45,.08),hit and gold or ice,arc,Enum.PartType.Block)
+            shard.Transparency=hit and .36 or .74
+            game:GetService("TweenService"):Create(shard,TweenInfo.new(hit and .24 or .55),
+                {Transparency=1,Size=V(.58,.2,.06)}):Play()
+            game.Debris:AddItem(shard,.56)
+        end
+        if hit and e.source==state.slot then
+            buttons.combo.Text="BLOCKED" buttons.combo.TextColor3=gold
+            buttons.combo.Visible=true buttons.comboUntil=os.clock()+.6
+        end
+        return
+    end
     if e.kind=="assist" or e.kind=="dash" then
         local start=Map.offset+e.pos
         local finish=Map.offset+e.target
@@ -204,7 +222,7 @@ local function effect(e)
         local at=Map.offset+e.target+V(0,2.7,0)
         local p=gem(scene,V(.1,.1,.1),c,F(at))
         p.Transparency=1
-        local light=Instance.new("PointLight",p) light.Color=c light.Range=9 light.Brightness=2.7
+        local light=Instance.new("PointLight",p) light.Color=c light.Range=7 light.Brightness=e.critical and 2 or 1.15
         local tween=game:GetService("TweenService")
         tween:Create(light,TweenInfo.new(.17),{Brightness=0}):Play()
         local sparks=Instance.new("ParticleEmitter",p)
@@ -212,9 +230,54 @@ local function effect(e)
         sparks.Lifetime=NumberRange.new(.11,.35) sparks.Speed=NumberRange.new(7,26)
         sparks.Acceleration=V(0,-42,0) sparks.SpreadAngle=Vector2.new(180,180)
         sparks.Color=ColorSequence.new(Color3.new(1,1,1),c)
-        sparks.LightEmission=1 sparks.Size=NumberSequence.new(.58,0) sparks.Rate=0 sparks:Emit(e.critical and 26 or 12)
+        sparks.LightEmission=1 sparks.Size=NumberSequence.new(.58,0) sparks.Rate=0 sparks:Emit(e.critical and 10 or 5)
+        -- One expanding rim per confirmed hit. Billboard scale is in studs.
+        local rim=Instance.new("BillboardGui",p)
+        rim.Size=UDim2.fromScale(.65,.65)
+        rim.MaxDistance=100
+        local disc=Instance.new("Frame",rim)
+        disc.BackgroundTransparency=1 disc.Size=UDim2.fromScale(1,1)
+        Instance.new("UICorner",disc).CornerRadius=UDim.new(.5,0)
+        local edge=Instance.new("UIStroke",disc)
+        edge.Color=c edge.Thickness=e.critical and 2.5 or 1.5 edge.Transparency=.18
+        local diameter=e.critical and 5 or 3.35
+        tween:Create(rim,TweenInfo.new(.19),{Size=UDim2.fromScale(diameter,diameter)}):Play()
+        tween:Create(edge,TweenInfo.new(.19),{Transparency=1}):Play()
+        -- Spread tapered streaks around the camera's sight line.
+        local basis=F(at)*workspace.CurrentCamera.CFrame.Rotation
+        local count=e.critical and 7 or 4
+        for i=1,count do
+            local ray=basis*R(0,0,math.pi*2*i/count+.38)*R(.25+i%3*.21,0,0)
+            local shard=gem(scene,V(.09,.7,.09),c,ray*F(0,.6,0),Enum.PartType.Block)
+            tween:Create(shard,TweenInfo.new(.18+i%3*.025),{
+                CFrame=ray*F(0,diameter*(.57+i%3*.13),0),
+                Size=V(.05,.15,.05),Transparency=1
+            }):Play()
+            game.Debris:AddItem(shard,.26)
+        end
         game.Debris:AddItem(p,.52)
         if e.source==state.slot then
+            if reticle and reticle.Parent then
+                local old=reticle:FindFirstChild("Contact")
+                if old then old:Destroy() end
+                local mark=Instance.new("Frame",reticle)
+                mark.Name="Contact" mark.BackgroundTransparency=1
+                mark.Size=UDim2.fromScale(1,1)
+                for i=1,4 do
+                    local angle=45+90*i
+                    local dx,dy=math.cos(math.rad(angle)),math.sin(math.rad(angle))
+                    local tickMark=Instance.new("Frame",mark)
+                    tickMark.AnchorPoint=Vector2.new(.5,.5)
+                    tickMark.Size=px(e.critical and 10 or 7,2)
+                    tickMark.Rotation=angle tickMark.BorderSizePixel=0
+                    tickMark.BackgroundColor3=c tickMark.ZIndex=reticle.ZIndex+1
+                    tickMark.Position=UDim2.new(.5,dx*12,.5,dy*12)
+                    tween:Create(tickMark,TweenInfo.new(.18),{
+                        Position=UDim2.new(.5,dx*20,.5,dy*20),BackgroundTransparency=1
+                    }):Play()
+                end
+                game.Debris:AddItem(mark,.2)
+            end
             local tag=Instance.new("BillboardGui",p)
             tag.Size=px(110,32) tag.StudsOffset=V(0,2.8,0)
             local number=text(tag,tostring(math.ceil(e.amount)),0,0,110,32,c)
@@ -411,7 +474,10 @@ local function crossbar(p,x,y,d,actionName,i)
     end
 end
 local firstPerson=false
+local viewChoice={}
+local currentCode,boom,lastDir=nil,1,Vector3.zero
 local function battle()
+    currentCode=nil boom=1 lastDir=Vector3.zero
     scene=Instance.new("Folder") scene.Name="Hero Duel" scene.Parent=workspace
     local court=Map.build(scene,script.Parent)
     buttons.combo=text(screen,"",0,0,232,35,gold)
@@ -439,6 +505,13 @@ local function battle()
     buttons.status=text(screen,"",0,7,360,42,ice)
     buttons.status.AnchorPoint=Vector2.new(.5,0) buttons.status.Position=UDim2.new(.5,0,0,7)
     if UIS.TouchEnabled then
+        buttons.guard=text(screen,"Guard",0,0,64,46,ice,function()send("guard",aim)end)
+        buttons.guard.Position=UDim2.new(1,-148,1,-208)
+        buttons.step=text(screen,"Dash",0,0,64,52,ice,function()send("dash",aim)end)
+        buttons.step.Position=UDim2.new(1,-148,1,-148)
+        buttons.view=text(screen,"View",0,0,58,44,ice,function()firstPerson=not firstPerson end)
+        buttons.view.Position=UDim2.new(1,-164,0,7)
+        buttons.hints.Visible=false
         local jump=text(screen,"Jump",0,0,68,46,ice,function()send("jump")end) jump.Position=UDim2.new(1,-78,1,-208)
         local shoot=text(screen,"Fire",0,0,68,52,gold,function()send("attack",aim)end) shoot.Position=UDim2.new(1,-78,1,-148)
         for i,d in {V(0,0,-1),V(-1,0,0),V(1,0,0),V(0,0,1)} do
@@ -695,13 +768,20 @@ local function talk(index,s,transmit)
     end
 end
 
-local function clear()
+local function clear(holdArena)
     updateGate(false)
     if screen then screen:Destroy() end
     if scene then
         DuelArt.duelRender(nil)
         table.clear(ramparts)
-        scene:Destroy() scene=nil
+        if holdArena then
+            local camera=workspace.CurrentCamera
+            camera.CameraType=Enum.CameraType.Scriptable
+            camera.CFrame=CFrame.lookAt(Map.offset+V(-58,37,54),Map.offset+V(0,4,0))
+            camera.Focus=F(Map.offset+V(0,4,0))
+        else
+            scene:Destroy() scene=nil
+        end
         UIS.MouseBehavior=mouse UIS.MouseIconEnabled=icon
         workspace.CurrentCamera.FieldOfView=fov
     end
@@ -713,7 +793,7 @@ local function refresh(s)
     state=s
     local nextPhase=s and s.phase or nil
     if nextPhase~=phase then
-        clear()
+        clear(nextPhase=="ended" and phase=="fight")
         phase=nextPhase
         leave.Visible=phase~=nil
         local base=G:FindFirstChild("Frostbound")
@@ -775,8 +855,13 @@ local function refresh(s)
     for i,score in s.scores or {} do table.insert(rows,string.format("%s %s    %d    %d",score.side==s.side and "+" or "–",s.roster[i]:sub(1,12),score.k,score.points)) end
     buttons.board.Size=px(190,20*#rows+8)
     buttons.board.Text=table.concat(rows,"\n")
-    buttons.hints.Text=string.format("C  Step %s     Z / X  Assist %s     V  View     RMB  Charge",s.dash>0 and math.ceil(s.dash).."s" or "",s.assist>0 and math.ceil(s.assist).."s" or "")
+    buttons.hints.Text=string.format("G Guard %s   C Dash %s   Z/X Assist %s   V View   RMB Charge",s.guard>0 and math.ceil(s.guard).."s" or "",s.dash>0 and math.ceil(s.dash).."s" or "",s.assist>0 and math.ceil(s.assist).."s" or "")
     if os.clock()>(buttons.comboUntil or 0) then buttons.combo.Visible=false end
+    if buttons.guard then
+        buttons.guard.Text=s.guard>0 and ("Guard "..math.ceil(s.guard)) or "Guard"
+        buttons.step.Text=s.dash>0 and ("Dash "..math.ceil(s.dash)) or "Dash"
+        for _,control in {buttons.guard,buttons.step,buttons.view} do control.Visible=not bagOpen end
+    end
     buttons.updateHero(active)
     syncCover(s.broken)
     items(active) inventory() updateDrops()
@@ -793,6 +878,7 @@ UIS.InputBegan:Connect(function(i,busy)
         local t=state.teams[state.side]
         heldAt=os.clock() chargeCode=t.heroes[t.active].code fire=false send("charge")
     elseif k==keys.V then firstPerson=not firstPerson
+    elseif k==keys.G and not bagOpen then send("guard",aim)
     elseif k==keys.C then send("dash",aim)
     elseif k==keys.Z or k==keys.X then send("assist",k==keys.Z and 1 or 2,aim)
     elseif k==keys.B then toggle()
@@ -811,6 +897,7 @@ UIS.InputEnded:Connect(function(i)
     end
 end)
 UIS.WindowFocusReleased:Connect(function()
+    if phase=="fight" then send("move",0,0) lastDir=V() end
     fire=false
     if heldAt then heldAt=nil send("cancel") end
 end)
@@ -824,7 +911,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     if phase~="fight" then return end
     local s=state
     local camera=workspace.CurrentCamera
-    local free=bagOpen or UIS.TouchEnabled or UIS:GetFocusedTextBox()~=nil or held(keys.LeftAlt)>0 or game:GetService("GuiService").MenuIsOpen
+    local free=bagOpen or (UIS.TouchEnabled and not UIS.MouseEnabled) or UIS:GetFocusedTextBox()~=nil or held(keys.LeftAlt)>0 or game:GetService("GuiService").MenuIsOpen
     UIS.MouseBehavior=free and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
     UIS.MouseIconEnabled=free
     if not free then
@@ -848,8 +935,14 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     zoomBlend+=((heldAt and not hero.melee and 1 or 0)-zoomBlend)*(1-math.exp(-14*dt))
     local basis=R(0,yaw,0)
     local look=basis*R(pitch,0,0)
-    local eye=mine.pos+V(0,if firstPerson then 4.7 else 3.6,0)
-    local arm=if firstPerson then look.LookVector*.12 else look:VectorToWorldSpace(V(3.35,1.85,12.6))
+    if currentCode~=hero.code then
+        currentCode=hero.code
+        firstPerson=viewChoice[currentCode]==true
+        boom=1
+    end
+    viewChoice[currentCode]=firstPerson
+    local eye=mine.pos+V(0,if firstPerson then 4.7 else 3.85,0)
+    local arm=if firstPerson then look.LookVector*.12 else look:VectorToWorldSpace(if hero.melee then V(4.25,3.2,15.4) else V(3.5,2.1,11.6))
     local conceal=firstPerson or not Map.clear(eye,eye+arm*.55,s.broken)
     if mine.firstPerson~=conceal then
         mine.firstPerson=conceal
@@ -857,8 +950,10 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     end
     local zoom=1
     while zoom>.08 and not Map.clear(eye,eye+arm*zoom,s.broken) do zoom-=.08 end
-    local from=eye+arm*zoom
-    camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=70-33*zoomBlend
+    -- Snap inward for cover. Ease back out to avoid a hard cut.
+    boom=math.min(zoom,boom+(zoom-boom)*(1-math.exp(-13*dt)))
+    local from=eye+arm*boom
+    camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=(if firstPerson then 78 elseif hero.melee then 76 else 72)-33*zoomBlend
     camera.CFrame=F(from+Map.offset)*look camera.Focus=F(eye+Map.offset)
     local viewport=camera.ViewportSize
     local inset2=game:GetService("GuiService"):GetGuiInset()
@@ -905,11 +1000,14 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     buttons.power.Visible=heldAt~=nil
     if heldAt then buttons.power.Text=(hero.melee and "SWING  " or "SCOPE  ")..math.floor(charge*100).."%" end
     buttons.zoom.Scale=math.min(1,screen.AbsoluteSize.X/918,screen.AbsoluteSize.Y/490)
-    if now-lastMove>.09 then
+    do
         local d=V(held(keys.D)-held(keys.A),0,held(keys.S)-held(keys.W))+touchDir
         if UIS:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then d=V() fire=false end
         local dir=basis:VectorToWorldSpace(d/math.max(1,d.Magnitude))
-        send("move",dir.X,dir.Z) lastMove=now
+        if (dir-lastDir).Magnitude>.08 or now-lastMove>.085 then
+            send("move",dir.X,dir.Z)
+            lastDir=dir lastMove=now
+        end
     end
     if fire and not free and now-attack>.12 then send("attack",aim) attack=now end
 end)

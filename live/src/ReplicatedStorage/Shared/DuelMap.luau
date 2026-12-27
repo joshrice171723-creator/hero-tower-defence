@@ -398,7 +398,20 @@ function Map.build(parent,client)
                     local face=f*CF(0,h*.51,0)
                     part("House shield",face*rot(0,0,pi/4),r*1.33,r*1.33,.18,trim,M.Metal)
                     part("House enamel",face*CF(0,0,.12)*rot(0,0,pi/4),r*1.15,r*1.15,.17,accent,M.Slate)
-                    part("North star",face*CF(0,0,.24)*rot(0,0,pi/4),r*.5,r*.5,.1,trim,M.Metal)
+                    local lightColor=x<0 and Color3.fromRGB(255,174,61) or Color3.fromRGB(116,210,255)
+                    local star=part("North star",face*CF(0,0,.24)*rot(0,0,pi/4),r*.5,r*.5,.1,lightColor,M.Neon)
+                    if span>=10 and axis==0 then
+                        local lamp=Instance.new("PointLight",star)
+                        lamp.Brightness=.68 lamp.Range=8 lamp.Color=lightColor
+                        for _,sgn in {-1,1} do
+                            local mast=face*CF(sgn*(span*.5-1.3),0,.01)
+                            part("Vault pilaster",mast,.62,h*.78,.34,basalt,M.Slate)
+                            part("Inlaid channel",mast*CF(0,0,.19),.09,h*.66,.05,lightColor,M.Neon)
+                            for _,dy in {-1,1} do
+                                part("Gilt capital",mast*CF(0,dy*h*.36,.06),.92,.31,.39,trim,M.Metal)
+                            end
+                        end
+                    end
                 end
             end
         end

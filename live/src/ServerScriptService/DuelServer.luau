@@ -21,7 +21,7 @@ local duelDesigns={}
 for _,list in C.heroes do
     for _,code in list do
         local d=table.clone(C.units[code])
-        d.pace=1.22
+        d.pace=(C.units.efon.speed/16)*scale/math.max(1,d.speed or 300)
         d.chargeTime=1.05
         d.powerBonus=if d.range and d.range>220 then .75 else 1.1
         duelDesigns[code]=d
@@ -474,6 +474,22 @@ local function fight(m)
         return (finish-v.pos).Magnitude<=3 and Map.clear(start+eye,finish+eye,E.broken)
     end
     E.dashFX=function(u,p,q) table.insert(m.fx,{kind="dash",side=u.t,pos=p,target=q}) end
+    local resolveHit=E.hit
+    function E.hit(a,b,amount,kind,...)
+        if b and b.guardUntil and E.time<b.guardUntil and b.alive and b.inDuel
+            and a and a.pos and a.t~=b.t and amount>0 and kind~="pure" then
+            local delta=a.pos-b.pos
+            local flat=V(delta.X,0,delta.Z)
+            if flat.Magnitude>.01 and b.guardDir:Dot(flat.Unit)>=.5 then
+                if not b.guardFlash and #m.fx<40 then
+                    b.guardFlash=true
+                    table.insert(m.fx,{kind="blocked",source=b.duelSlot,pos=b.pos,dir=b.guardDir})
+                end
+                return 0
+            end
+        end
+        return resolveHit(a,b,amount,kind,...)
+    end
     E.duelContact=function(a,b,n,critical)
         local t=a.duelSlot and m.teams[a.duelSlot]
         if not t or not b.pos then return end
@@ -862,6 +878,7 @@ function Server.new(queue,event)
             if not t.p then continue end
             local packet=table.clone(state)
             packet.side,packet.slot=t.side,i
+            packet.guard=math.max(0,(t.guardAt or 0)-(m.E and m.E.time or 0))
             packet.dash=math.max(0,(t.dashAt or 0)-(m.E and m.E.time or 0)) packet.assist=math.max(0,(t.assistAt or 0)-(m.E and m.E.time or 0))
             local other=3-t.side
             if m.phase=="fight" then other=targetFor(m.E,m.E.contestants[i]).duelSlot end
@@ -977,9 +994,18 @@ function Server.new(queue,event)
             local E=m.E
             local u=E.contestants[t.slot]
             if t.out or not u.alive then return end
+            if (u.guardUntil or 0)>E.time and action~="move" and action~="cancel" then return end
             local v=targetFor(E,u,if action=="attack" or action=="release" then a else b)
             if action=="stash" or action=="equip" then transfer(m,t,action,a,b)
             elseif action=="loot" then collect(m,t,u,a)
+            elseif action=="guard" then
+                if E.time<(t.guardAt or 0) or math.max(u.stunUntil,u.frozenUntil,u.channelUntil)>E.time
+                    or (u.dashSteps or 0)>0 or typeof(a)~="Vector3" or not (math.abs(a.Magnitude-1)<.05) then return end
+                local flat=V(a.X,0,a.Z)
+                if flat.Magnitude<.05 then return end
+                t.guardAt=E.time+3.5
+                u.guardUntil,u.guardDir,u.guardFlash,u.chargeStart=E.time+.55,flat.Unit,false,nil
+                if #m.fx<40 then table.insert(m.fx,{kind="guard",source=t.slot,pos=u.pos,dir=u.guardDir}) end
             elseif action=="dash" then
                 if E.time<(t.dashAt or 0) or math.max(u.stunUntil,u.frozenUntil,u.channelUntil,u.rootUntil)>E.time then return end
                 local dir=t.dir

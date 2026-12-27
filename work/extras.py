@@ -50,3 +50,6 @@ if name=='DuelDraft':
             end
         end''')
  after('if not root.Visible then\n','            if canvas then canvas:Destroy() canvas=nil end\n')
+if name in ('DuelClient','DuelServer'): exec(Path('guard.py').read_text())
+if name=='DuelClient': exec(Path('duelimpact.py').read_text())
+if name in ('DuelMap','DuelClient','DuelServer'): exec(Path('feel.py').read_text())
