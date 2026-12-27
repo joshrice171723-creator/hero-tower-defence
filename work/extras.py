@@ -9,7 +9,7 @@ if name=='PlazaArt':
  change('26.5,15.6,.12,ink,M.Slate,play)','26.5,15.6,.12,ink,M.Slate)')
  start=s.index('    local brand=b("Studio crest"')
  end=s.index('    for i,c in wings do',start)
- s=s[:start]+'''    local brand=b("Hero Wars fallback",base*F(0,31,-22)*R(math.rad(11),0,0),31.5,10,.12,ink,M.Slate)
+ s=s[:start]+'''    local brand=b("Hero Wars fallback",base*F(0,58,-22)*R(math.rad(11),0,0),31.5,10,.12,ink,M.Slate)
     brand.Transparency=1
     local sign=face(brand,756,240,206)
     local label=title(sign,.18,.64,"HERO WARS",ivory,Enum.Font.GothamBlack)
@@ -27,3 +27,5 @@ if name=='Pilot':
 if name=='DuelClient':change('if phase=="draft" or phase=="fight" then loadRoster(s) end','if (phase=="draft" and not s.editor) or phase=="fight" then loadRoster(s) end')
 if name in ('DuelDraft','DuelClient'): exec(Path('preset.py').read_text())
 exec(Path('studiotest.py').read_text())
+if name=='Hud': exec(Path('bottom.py').read_text())
+if name=='DuelServer': exec(Path('replace.py').read_text())

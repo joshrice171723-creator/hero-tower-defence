@@ -59,6 +59,20 @@ poly('Castle shadow',crown,.32,.44,ink,.045)
 poly('Castle',[(x*.92,4+(z-4)*.9) for x,z in crown],.5,.28,steel,.08)
 poly('Battlement sill',sym([(0,3.9),(1.31,3.72),(1.18,3.48),(0,3.65)]),.55,.14,steel,.044)
 poly('Arch',[(-.15,3.36),(0,3.59),(.15,3.36)],.51,.05,ink)
+# Folded enamel ribbon
+azure=['154EC1','559BFF','0F3186','081C54']
+for s in (-1,1):
+ def tail(n,P,d,c,b=.04):poly(n,[(x*s,z) for x,z in P],d,.135,c,b)
+ tail('Tail outline',[(4.1,-.77),(5.16,-.74),(6.11,-1.4),(5.39,-1.68),(5.7,-2.64),(4,-2.18)],.28,ink)
+ tail('Swallowtail',[(4.13,-.85),(5.1,-.84),(5.93,-1.37),(5.26,-1.63),(5.56,-2.5),(4.14,-2.09)],.33,steel)
+ tail('Swallowtail silk',[(4.21,-.97),(5.1,-.93),(5.72,-1.34),(5.14,-1.57),(5.4,-2.36),(4.23,-2)],.35,azure)
+ tail('Turnback',[(4.19,-.65),(5.14,-.97),(4.86,-2.66),(4.33,-2.12)],.38,blue)
+def ribbon(w,top,bottom):
+ P=[(w*i/10,top-.019*(w*i/10)**2) for i in range(-10,11)]
+ return P+[(w-.17,-.93)]+[(w*i/10,bottom-.019*(w*i/10)**2) for i in range(10,-11,-1)]+[(-w+.17,-.93)]
+poly('Ribbon shadow',ribbon(4.93,.65,-2.23),.405,.14,ink,.034)
+poly('Silver piping',ribbon(4.81,.57,-2.14),.47,.14,steel,.052)
+poly('Royal blue silk',ribbon(4.64,.445,-2.015),.52,.12,azure,.045)
 def diamond(r):return [(0,-3.53+r),(r,-3.53),(0,-3.53-r),(-r,-3.53)]
 poly('Socket',diamond(1.22),.36,.4,ink,.05)
 poly('Setting',diamond(1.076),.47,.24,steel,.092)
@@ -80,7 +94,7 @@ for word,w,h,mid,pal in [('HERO',6.22,1.76,1.66,['FFAD11','FFFF98','EC8205','9B4
  for v in mesh.vertices:
   x,y,z=v.co
   x=w*((x-min(X))/(max(X)-min(X))-.5)
-  v.co=(x,-.51-z*3.4,mid+h*((y-min(Y))/(max(Y)-min(Y))-.5))
+  v.co=(x,-.51-z*3.4-(.245 if word=="WARS" else 0),mid+h*((y-min(Y))/(max(Y)-min(Y))-.5))
  for shadow in (True,False):
   m=mesh.copy()
   if shadow:

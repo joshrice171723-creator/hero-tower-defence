@@ -482,7 +482,7 @@ box.Active,box.ZIndex=true,15
             ui.board.Visible=false
             ui.guideOpen=false
             ui.playOpen=false
-            ui.moreOpen=not ui.moreOpen
+            ui.moreOpen=not S.hub and not ui.moreOpen
             refresh()
         end,navy,U.text,16)
         function ui.openRoster(freeFirst,initial)
@@ -520,6 +520,15 @@ box.Active,box.ZIndex=true,15
         ui.best=label(ui.board,"",8,4,w-16,235,15,U.text,U.bold)
 		local utilitySize=input.TouchEnabled and clamp(math.ceil(44/hudScale),46,80) or 46
         utilities(W-23-2*utilitySize,12,utilitySize,false)
+        if S.hub then
+            ui.lobbyTools=action(ui.menu,"Lobby tools",16,28,318,40,"cyan",function()
+                ui.menu.Visible=false
+                ui.board.Visible=false
+                ui.guideOpen=false
+                ui.moreOpen=true
+                refresh()
+            end)
+        end
     else
         button(layer,"Return to Lobby",14,16,164,43,returnLobby,U.card,U.text,16)
 	end
@@ -736,7 +745,9 @@ local function socialDock(hub,seat,claimed,queued,choosingTeam)
         b.UIStroke.Color=play and rgb(255,239,168) or picked and accent or rgb(102,158,191)
         b.UIStroke.Thickness=primary and 2.2 or 1.5
     end
-    ui.stepTitle.Visible=main
+    ui.partyAvailable=main
+    ui.lobbyTools.Visible=not queued and not hub.transfer
+    ui.stepTitle.Visible=main and (hub.dummy or queued or hub.transfer~=nil or not hub.left)
     local titleW=math.min(W-2*(max(74,height)+22),420,math.ceil(280*typeScale))
     local titleH=math.ceil(34*math.min(typeScale,1.48))
     local titleY=y-(wideTouch and 0 or gap)-titleH-6
@@ -767,23 +778,23 @@ local function socialDock(hub,seat,claimed,queued,choosingTeam)
     ui.side1.Caption.Text,ui.side2.Caption.Text="Light","Dark"
     ui.side0.Visible=false
     ui.side1.Position,ui.side2.Position=px(84,55),px(228,55)
+    local toolsY=math.max(12,math.floor((H-4*gap)/2))
     for side,b in ui.factions do
         local on=hub.team==side
         local title=(on and "✓ " or "")..(side==1 and "Light" or "Dark")
-        local x=wideTouch and (side==1 and -232 or 106) or (side==1 and -152 or 4)
-        dock(b,main,x,wideTouch and y or y-gap,wideTouch and 126 or 148,title,on)
+        dock(b,extra,side==1 and -210 or 4,toolsY,206,title,on)
     end
-    dock(ui.play,main,-98,y,196,queued and "Queued · Cancel" or grouped and "Ready" or wideTouch and ("PLAY   "..clock) or "PLAY",not queued)
+    dock(ui.play,main and (queued or grouped or hub.transfer~=nil),-98,y,196,queued and "Queued · Cancel" or "Ready",not queued)
     ui.options.Visible=false
-    dock(ui.more,open and not queued,wideTouch and 240 or 106,y,104,ui.moreOpen and "Back" or "More")
-    dock(ui.galleryButton,(main and not queued) or extra,wideTouch and -344 or -210,y,104,hub.gallery and "Return" or "Gallery")
     ui.changeTeam.Visible=false
-    dock(ui.choose,extra and claimed,-210,y-gap,132,"Change hero")
-    dock(ui.spar,extra and claimed,-72,y-gap,128,"Warm-up")
     ui.match.Visible=false
-    dock(ui.guide,extra,-210,y-2*gap,132,"Guide")
-    dock(ui.profile,extra,-72,y-2*gap,128,"Scores")
-    dock(ui.browse,extra and not claimed,62,y-2*gap,148,"Hero shop")
+    dock(ui.galleryButton,extra,-210,toolsY+gap,132,hub.gallery and "Return" or "Gallery")
+    dock(ui.guide,extra,-72,toolsY+gap,128,"Guide")
+    dock(ui.profile,extra,62,toolsY+gap,148,"Scores")
+    dock(ui.choose,extra and claimed,-210,toolsY+2*gap,206,"Change hero")
+    dock(ui.spar,extra and claimed,4,toolsY+2*gap,206,"Warm-up")
+    dock(ui.browse,extra and not claimed,-210,toolsY+2*gap,420,"Hero shop")
+    dock(ui.more,extra or (open and ui.board.Visible),-80,ui.board.Visible and y or toolsY+3*gap,160,"Close")
     ui.studioAnchor.Position,ui.studioAnchor.Size=px(W/2-72,y-220),px(128,50)
     ui.board.Position=px((W-310)/2,y-256)
     ui.jump.Visible=main and input.TouchEnabled
@@ -1018,7 +1029,7 @@ local function updatePens()
             for _,b in ui.factions do b.Visible=false end
         end
         if ui.partyPanel and hub.party then
-            ui.partyPanel(hub.party,q.epoch,ui.play.Visible and not hub.transfer,queued)
+            ui.partyPanel(hub.party,q.epoch,ui.partyAvailable and not hub.transfer,queued)
             if hub.party.ready and not queued and not hub.transfer then ui.play.Caption.Text="Ready ✓ · Undo" end
         end
         for i,b in ui.modes do b.Visible=false ui.handicaps[i].Visible=false end

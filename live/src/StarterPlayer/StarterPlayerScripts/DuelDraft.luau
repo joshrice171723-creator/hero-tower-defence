@@ -10,8 +10,8 @@ local U = require(script.Parent.FrostUI)
 local Art = require(script.Parent.ShopIllustration)
 local Icons = require(script.Parent.Icons)
 local rgb = Color3.fromRGB
-local night, panel, slate = rgb(5,5,24), rgb(22,30,90), rgb(38,57,134)
-local edge, lit, teal = rgb(131,151,217), rgb(148,231,255), rgb(119,45,190)
+local night, panel, slate = rgb(5,5,24), rgb(14,21,58), rgb(23,36,82)
+local edge, lit, teal = rgb(80,102,158), rgb(148,231,255), rgb(119,45,190)
 local gold, ink, dim = rgb(255,211,118), rgb(235,242,251), rgb(161,184,207)
 local function place(o,x,y,w,h)
 	o.Position = UDim2.fromOffset(x,y)
@@ -132,6 +132,18 @@ return function(parent,send)
 	local heading = label(squad,"",gold,15)
 	local cards = {}
 	local page,slot,state = 1,1,nil
+    local pinned=false
+    local function goldTrim(b)
+        local inset=box(b,"GoldInset",night)
+        inset.BackgroundTransparency=1
+        inset.Position=UDim2.fromOffset(4,4)
+        inset.Size=UDim2.new(1,-8,1,-8)
+        Instance.new("UICorner",inset).CornerRadius=UDim.new(0,4)
+        local stroke=Instance.new("UIStroke",inset)
+        stroke.Color=gold
+        stroke.Transparency=.32
+        return inset
+    end
 	local refresh
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
@@ -183,22 +195,37 @@ return function(parent,send)
 		if filter then filters[page]=filter end
 		refresh(true)
 	end
-	for i=1,3 do
-		local b = box(squad,"Hero"..i,slate,edge,function()
-			if state.teams[state.side].heroes[i] then
-				slot = i
-				refresh(false)
-			else
-				switch(1)
-			end
-		end)
-		cards[i] = {
-			b=b, art=box(b,"Portrait",night,edge),
-			number=label(b,tostring(i),gold,14,center),
-			name=label(b,"",ink,18), stats=label(b,"",dim,13),
-		}
-	end
-	local buttons = {}
+	local function focusSlot(i)
+        slot,pinned=i,true
+        refresh(false)
+    end
+    local remove=box(squad,"RemoveHero",rgb(85,26,51),rgb(218,128,145),function()
+        local team=state.teams[state.side]
+        local current=team.heroes[slot]
+        if current and not team.ready then
+            pinned=false
+            send("pick",current.code)
+        end
+    end)
+    local removeLabel=label(remove,"Remove",ink,14,center)
+    removeLabel.Size=UDim2.fromScale(1,1)
+    for i=1,3 do
+        local b=box(squad,"Hero"..i,slate,edge,function()
+            if state.teams[state.side].heroes[i] then
+                focusSlot(i)
+            else
+                pinned=false
+                switch(1)
+            end
+        end)
+        local art=box(b,"Portrait",night,edge)
+        local badge=box(b,"Number",panel,gold)
+        local number=label(badge,tostring(i),gold,15,center)
+        number.Size=UDim2.fromScale(1,1)
+        cards[i]={b=b,art=art,badge=badge,number=number,trim=goldTrim(b),
+            name=label(b,"",ink,20),stats=label(b,"",rgb(207,223,255),16)}
+    end
+    local buttons = {}
 	for i,text in ipairs(tabs) do
 		local b = box(root,text,slate,edge,function() switch(i) end)
 		local l = label(b,text,ink,16,center)
@@ -231,7 +258,10 @@ return function(parent,send)
 		if not state then return end
 		local team = state.teams[state.side]
 		local heroes = team.heroes
-		slot = math.clamp(slot,1,math.max(1,#heroes))
+		if artSide~=state.side or slot>#heroes then pinned=false end
+        slot = math.clamp(slot,1,math.max(1,#heroes))
+        local replacing=#heroes==3 or pinned
+        local destination=replacing and slot or #heroes+1
 		local hero = heroes[slot]
 		local size = root.AbsoluteSize
 		local w,h = math.floor(size.X),math.floor(size.Y)
@@ -264,8 +294,12 @@ return function(parent,send)
 		local sw = stacked and width or math.floor(width*.34)
 		local sh = stacked and math.clamp(math.floor(h*.22),116,202) or bottom-top
 		place(squad,x,top,sw,sh)
-		local head = compact and 25 or 34
-		place(heading,10,2,sw-20,head-4)
+		local head = compact and 33 or 42
+		local rw=math.min(108,math.floor(sw*.42))
+        remove.Visible=hero~=nil and not team.ready and page==1 and replacing
+        removeLabel.Text="Remove "..slot
+        place(remove,sw-rw-8,4,rw,head-9)
+        place(heading,10,2,sw-20-(remove.Visible and rw or 0),head-4)
 		heading.Text = team.name.."   /   "..#heroes.." OF 3"
 		if artSide~=state.side then
             release()
@@ -277,21 +311,28 @@ return function(parent,send)
 			local ch = stacked and sh-head-8 or math.floor((sh-head-24)/3)
 			place(c.b,8+(stacked and (i-1)*(cw+8) or 0),head+(stacked and 0 or (i-1)*(ch+8)),cw,ch)
 			local u = heroes[i]
-			local on = u and i==slot
-			c.b.BackgroundColor3 = on and teal or slate
-			c.b.UIStroke.Color = on and gold or edge
-			local a = stacked and math.min(ch-38,cw-10) or math.min(ch-8,math.floor(cw*.36))
-			place(c.art,stacked and (cw-a)/2 or 5,stacked and 4 or (ch-a)/2,a,a)
-			place(c.number,3,2,16,16)
-			local tx = stacked and 4 or a+10
-			local tw = cw-tx-4
-			place(c.name,tx,stacked and ch-34 or ch*.17,tw,stacked and 17 or ch*.32)
-			place(c.stats,tx,stacked and ch-17 or ch*.52,tw,stacked and 14 or ch*.28)
-			c.name.TextXAlignment = stacked and center or Enum.TextXAlignment.Left
-			c.stats.TextXAlignment = c.name.TextXAlignment
-			c.name.Text = u and u.name or "Pick hero"
-			c.stats.Text = u and (stacked and (countItems(u.items).." items") or (u.maxHp.." HP   "..u.maxMp.." MP")) or "Open slot"
-			if u then selected[u.code]=i end
+			local on=i==(page==1 and destination or slot)
+            c.trim.Visible=on
+            c.b.BackgroundColor3=on and rgb(76,43,145) or u and slate or panel
+            c.b.UIStroke.Color=on and gold or edge
+            c.b.UIStroke.Thickness=on and 2.5 or 1
+            c.badge.BackgroundColor3=on and gold or panel
+            c.number.TextColor3=on and night or ink
+            c.name.TextColor3=on and gold or ink
+            local a=math.max(1,stacked and math.min(ch-46,cw-16) or math.min(ch-16,math.floor(cw*.38)))
+            c.art.Visible=u~=nil
+            place(c.art,stacked and (cw-a)/2 or 8,stacked and 7 or (ch-a)/2,a,a)
+            local n=math.clamp(math.floor(ch*.28),17,26)
+            place(c.badge,6,6,n,n)
+            local tx=stacked and 6 or a+16
+            local tw=cw-tx-7
+            place(c.name,tx,stacked and ch-38 or ch*.16,tw,stacked and 17 or ch*.35)
+            place(c.stats,tx,stacked and ch-21 or ch*.52,tw,stacked and 14 or ch*.29)
+            c.name.TextXAlignment=stacked and center or Enum.TextXAlignment.Left
+            c.stats.TextXAlignment=c.name.TextXAlignment
+            c.name.Text=u and u.name or (on and "Pick hero" or "Open slot")
+            c.stats.Text=u and (u.maxHp.." HP   "..u.maxMp.." MP") or ""
+            if u then selected[u.code]=i end
 			local code = u and u.code
 			if code~=c.code or c.diameter~=a then
                 if c.face then c.face:Destroy() c.face=nil end
@@ -312,6 +353,8 @@ return function(parent,send)
 			place(b,px+(i-1)*(bw+8),py,bw,bh)
 			b.BackgroundColor3 = i==page and teal or panel
 			b.UIStroke.Color = i==page and gold or edge
+            b.UIStroke.Thickness=i==page and 2 or 1
+            b:FindFirstChildOfClass("TextLabel").TextColor3=i==page and gold or ink
 		end
 		local labels = page==1 and tiers or page==2 and categories or {}
 		local sy = py+bh+6
@@ -325,11 +368,13 @@ return function(parent,send)
 				v.caption.TextColor3 = on and gold or ink
 				v.button.BackgroundColor3 = on and teal or panel
 				v.button.UIStroke.Color = on and gold or edge
+                v.button.UIStroke.Enabled=on
+                v.button.BackgroundTransparency=on and .12 or .62
 			end
 		end
 		if #labels>0 then sy+=bh+2 end
 		place(target,px,sy,pw,compact and 19 or 26)
-		target.Text = page==1 and "Choose 3 in battle order. Tap again to remove."
+		target.Text = page==1 and (replacing and ("Replacing slot "..slot.."   •   "..hero.name) or ("Choose a hero for slot "..destination))
 			or (hero and ((page==2 and "Buying for " or "Equipping ")..hero.name.."   •   "..countItems(hero.items).."/6 slots") or "Pick a hero first")
 		sy+=compact and 22 or 29
 		place(scroll,px,sy,pw,bottom-sy)
@@ -341,7 +386,7 @@ return function(parent,send)
 		readyText.Text = state.editor and "Close" or team.ready and "Ready ✓" or (ok and "Ready" or "Pick 3 heroes")
 		place(notice,x+inset,bottom+4,width-rw-2*inset-9,(h-bottom-margin)*.52)
 		place(enemy,x+inset,bottom+(h-bottom-margin)*.55,width-rw-2*inset-9,(h-bottom-margin)*.43)
-		local key = {w,h,scrollKey(),slot,table.concat(team.bag or {},"|"),team.gold,tostring(team.ready),state.side}
+		local key = {w,h,scrollKey(),slot,destination,table.concat(team.bag or {},"|"),team.gold,tostring(team.ready),state.side}
 		for _,u in ipairs(heroes) do
 			table.insert(key,u.code)
 			table.insert(key,table.concat(u.items,"|"))
@@ -413,21 +458,30 @@ return function(parent,send)
 				local v=options[code]
 				if not v then continue end
 				local pick=selected[code]
-				local canPick=not team.ready and not v.locked and (pick or #heroes<3)
-				local b=entry(code,pick,function() if canPick then send("pick",code) end end)
-				b.AutoButtonColor=not not canPick
-				b.UICorner.CornerRadius=UDim.new(0,13)
-				local art=place(box(b,"Portrait",panel,edge),4,4,cell-8,row-56)
+				local canPick=not team.ready and not v.locked
+                local b=entry(code,pick,function()
+                    if pick then
+                        focusSlot(pick)
+                    elseif canPick then
+                        if replacing then send("replace",slot,code)
+                        else send("pick",code) end
+                    end
+                end)
+                b.AutoButtonColor=canPick or pick~=nil
+                b.UICorner.CornerRadius=UDim.new(0,9)
+                b.UIStroke.Color=pick and gold or edge
+                b.UIStroke.Thickness=pick and 2 or 1
+                local art=place(box(b,"Portrait",panel,edge),4,4,cell-8,row-56)
 				U.shade(art,tier=="Legendary" and rgb(90,57,42) or rgb(28,57,93),rgb(3,10,26))
 				local d=math.min(cell-10,row-58)
 				local ax,ay=(cell-8-d)/2,(row-56-d)/2
 				drawHero(art,code,ax,ay,d)
                 place(label(b,v.name,ink,17,center),3,row-51,cell-6,22)
-				local strip=place(box(b,"State",panel,edge),5,row-27,cell-10,22)
-				local status=v.locked and "Locked" or pick and ("✓  "..pick.."  •  Remove") or #heroes==3 and "Squad full" or "Select hero"
-				place(label(strip,status,pick and lit or canPick and gold or dim,14,center),2,0,cell-14,22)
-			end
-		elseif page==2 then
+				local status=pick and ("Slot "..pick) or v.locked and "Locked"
+                    or team.ready and "Ready" or replacing and ("Replace "..slot) or "Select hero"
+                place(label(b,status,pick and gold or canPick and lit or dim,14,center),3,row-29,cell-6,23)
+            end
+        elseif page==2 then
 			cols=math.max(1,math.floor((pw-4)/315))
 			cell=math.floor((pw-10-(cols-1)*8)/cols)
 			row=compact and 72 or 86

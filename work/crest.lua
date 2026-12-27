@@ -64,7 +64,7 @@ end
 
 local function mountCrest(root)
     local F,R=CFrame.new,CFrame.Angles
-    local base=F(0,31,-Plaza.center/16-22)
+    local base=F(0,58,-Plaza.center/16-22)
     local scale=2.1
     local model=Instance.new("Model")
     model.Name="Hero Wars shield"

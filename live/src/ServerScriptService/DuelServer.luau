@@ -93,6 +93,27 @@ local function slot(i)
     return type(i)=="number" and i>=1 and i<=6 and i%1==0
 end
 
+local function replaceHero(m,t,index,code)
+    if m.phase~="draft" or t.ready or not t.p or not slot(index) or index>3 or index>#t.heroes+1 then return end
+    if type(code)~="string" or Tiers.team[code]~=t.side or not allowed(t.p,code) then return end
+    for _,u in t.heroes do if u.code==code then return end end
+    local old=t.heroes[index]
+    local u=hero(m.E,t,code)
+    if old then
+        -- The slot keeps paid upgrades and their preset history. No sale or refund.
+        u.items,u.itemTimers,u.itemCds=old.items,old.itemTimers,old.itemCds
+        u.tomes,u.duelBooks,u.tomeCost=old.tomes,old.duelBooks,old.tomeCost
+        old.items,old.itemTimers,old.itemCds={},{},{}
+        old.tomes,old.duelBooks,old.tomeCost={},{},0
+        Economy.gear(m.E,u)
+        u.hp,u.mp=u.maxHp,u.maxMp
+        m.E.remove(old)
+        local at=table.find(m.E.heroes,old)
+        if at then table.remove(m.E.heroes,at) end
+    end
+    t.heroes[index]=u
+end
+
 local function purchase(m,t,index,code,sell)
     if not slot(index) then return end
     local u,E=t.heroes[index],m.E
@@ -811,6 +832,7 @@ function Server.new(queue,event)
         local t=m.owner
         if action=="changeFaction" then m.owner=team(p,3-t.side) initDraft(m)
         elseif action=="pick" then pick(m,t,a)
+        elseif action=="replace" then replaceHero(m,t,a,b)
         elseif action=="stash" or action=="equip" then transfer(m,t,action,a,b)
         elseif action=="buy" or action=="sell" then purchase(m,t,a,b,action=="sell")
         else presets(p,m,t,action,a) end
@@ -942,6 +964,7 @@ function Server.new(queue,event)
             m.dirty=true
             if action=="savePreset" or action=="loadPreset" or action=="extraSlot" then presets(p,m,t,action,a)
             elseif action=="pick" then pick(m,t,a)
+            elseif action=="replace" then replaceHero(m,t,a,b)
             elseif action=="stash" or action=="equip" then transfer(m,t,action,a,b)
             elseif action=="buy" or action=="sell" then purchase(m,t,a,b,action=="sell")
             elseif action=="ready" and #t.heroes==3 then

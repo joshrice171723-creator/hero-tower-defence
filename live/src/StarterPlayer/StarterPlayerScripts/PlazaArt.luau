@@ -1090,7 +1090,7 @@ function A.hall(parent,hits)
         mountain(original,base)
         paving(original,base)
     end)
-    local brand=b("Hero Wars fallback",base*F(0,31,-22)*R(math.rad(11),0,0),31.5,10,.12,ink,M.Slate)
+    local brand=b("Hero Wars fallback",base*F(0,58,-22)*R(math.rad(11),0,0),31.5,10,.12,ink,M.Slate)
     brand.Transparency=1
     local sign=face(brand,756,240,206)
     local label=title(sign,.18,.64,"HERO WARS",ivory,Enum.Font.GothamBlack)
