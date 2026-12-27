@@ -50,3 +50,35 @@ if name=='DuelClient':
             scene:Destroy() scene=nil
         end''')
  change('        clear()\n        phase=nextPhase','        clear(nextPhase=="ended" and phase=="fight")\n        phase=nextPhase')
+
+if name=='DuelClient':
+ change('''    if mine.firstPerson~=conceal then
+        mine.firstPerson=conceal
+        for _,p in mine.model:GetDescendants() do if p:IsA("BasePart") then p.LocalTransparencyModifier=conceal and 1 or 0 end end
+    end
+''','')
+ after('    local from=eye+arm*boom','''
+    -- Fade only our silhouette when it crosses a clear sightline to a nearby rival.
+    local fade=conceal and 1 or 0
+    if not conceal then
+        local chest=mine.pos+V(0,2.8,0)
+        local radius=mine.selfFade==.78 and 2.35 or 2.05
+        for i,h in s.fighters do
+            if h.side==s.side or h.out or not actors[i] then continue end
+            local point=actors[i].pos+V(0,2.8,0)
+            local ray=point-from
+            if (point-chest).Magnitude>14 or ray:Dot(look.LookVector)<=0 then continue end
+            local t=(chest-from):Dot(ray)/ray:Dot(ray)
+            if t<=0 or t>=1 or (from+ray*t-chest).Magnitude>radius then continue end
+            if Map.clear(from,point,s.broken) and Map.clear(chest,point,s.broken) then
+                fade=.78
+                break
+            end
+        end
+    end
+    if mine.selfFade~=fade then
+        mine.selfFade=fade
+        for _,part in mine.model:GetDescendants() do
+            if part:IsA("BasePart") then part.LocalTransparencyModifier=fade end
+        end
+    end''')

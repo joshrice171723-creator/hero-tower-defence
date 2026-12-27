@@ -944,15 +944,35 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     local eye=mine.pos+V(0,if firstPerson then 4.7 else 3.85,0)
     local arm=if firstPerson then look.LookVector*.12 else look:VectorToWorldSpace(if hero.melee then V(4.25,3.2,15.4) else V(3.5,2.1,11.6))
     local conceal=firstPerson or not Map.clear(eye,eye+arm*.55,s.broken)
-    if mine.firstPerson~=conceal then
-        mine.firstPerson=conceal
-        for _,p in mine.model:GetDescendants() do if p:IsA("BasePart") then p.LocalTransparencyModifier=conceal and 1 or 0 end end
-    end
     local zoom=1
     while zoom>.08 and not Map.clear(eye,eye+arm*zoom,s.broken) do zoom-=.08 end
     -- Snap inward for cover. Ease back out to avoid a hard cut.
     boom=math.min(zoom,boom+(zoom-boom)*(1-math.exp(-13*dt)))
     local from=eye+arm*boom
+    -- Fade only our silhouette when it crosses a clear sightline to a nearby rival.
+    local fade=conceal and 1 or 0
+    if not conceal then
+        local chest=mine.pos+V(0,2.8,0)
+        local radius=mine.selfFade==.78 and 2.35 or 2.05
+        for i,h in s.fighters do
+            if h.side==s.side or h.out or not actors[i] then continue end
+            local point=actors[i].pos+V(0,2.8,0)
+            local ray=point-from
+            if (point-chest).Magnitude>14 or ray:Dot(look.LookVector)<=0 then continue end
+            local t=(chest-from):Dot(ray)/ray:Dot(ray)
+            if t<=0 or t>=1 or (from+ray*t-chest).Magnitude>radius then continue end
+            if Map.clear(from,point,s.broken) and Map.clear(chest,point,s.broken) then
+                fade=.78
+                break
+            end
+        end
+    end
+    if mine.selfFade~=fade then
+        mine.selfFade=fade
+        for _,part in mine.model:GetDescendants() do
+            if part:IsA("BasePart") then part.LocalTransparencyModifier=fade end
+        end
+    end
     camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=(if firstPerson then 78 elseif hero.melee then 76 else 72)-33*zoomBlend
     camera.CFrame=F(from+Map.offset)*look camera.Focus=F(eye+Map.offset)
     local viewport=camera.ViewportSize

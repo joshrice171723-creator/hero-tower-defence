@@ -15,3 +15,9 @@ G raises a server-checked forward guard for 0.55 seconds. Cooldown is 3.5 second
 
 Confirmed on desktop: the guard registered a block, the mage switched to first person and the archer returned to third person. Close combat can still obscure the target. Touch and network latency remain untested. No live ranked storage changes.
 The [first result screen](result-before.jpg) lost the arena. The client now retains it through the countdown. The follow-up test returned to the lobby, but missed the countdown capture. Visual confirmation remains open.
+
+## Close-range visibility follow-up
+
+The Studio client joined Casual 1v1 through DuelEvent with the same three heroes. The [melee capture](duel-fade.jpg) shows Rift Slayer fading in front of Horn Warchief. The client checks sightlines from both camera and hero and changes only local transparency. The [defeat countdown](result-after.jpg) shows the arena at 12 seconds. Crossroads returned afterward.
+
+Desktop visual review, subjective. Target visibility 7/10. The rival is visible, though overlapping armor still adds clutter. Result readability 8/10. The countdown is clear and the arena remains visible. No new ranked, touch or network tests.
