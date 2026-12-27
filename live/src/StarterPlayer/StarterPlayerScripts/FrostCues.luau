@@ -1,0 +1,23 @@
+-- Generated from the same score registry as bank.csv. No asset IDs.
+return {
+    lobby = {bus = "Music", gain = 0.54, cooldown = 0},
+    battle = {bus = "Music", gain = 0.52, cooldown = 0},
+    duel = {bus = "Music", gain = 0.5, cooldown = 0},
+    victory = {bus = "Music", gain = 0.68, cooldown = 0},
+    defeat = {bus = "Music", gain = 0.64, cooldown = 0},
+    confirm = {bus = "UI", gain = 0.44, cooldown = 0.13},
+    purchase_preview = {bus = "UI", gain = 0.41, cooldown = 0.31},
+    portal = {bus = "Effects", gain = 0.54, cooldown = 0.65},
+    sword = {bus = "Effects", gain = 0.43, cooldown = 0.21},
+    axe = {bus = "Effects", gain = 0.45, cooldown = 0.28},
+    bow = {bus = "Effects", gain = 0.47, cooldown = 0.23},
+    staff = {bus = "Effects", gain = 0.43, cooldown = 0.32},
+    ice_spell = {bus = "Effects", gain = 0.37, cooldown = 0.47},
+    stomp = {bus = "Effects", gain = 0.41, cooldown = 0.62},
+    cannon = {bus = "Effects", gain = 0.36, cooldown = 0.68},
+    tower = {bus = "Effects", gain = 0.39, cooldown = 0.55},
+    aura_on = {bus = "Effects", gain = 0.45, cooldown = 0.69},
+    aura_off = {bus = "Effects", gain = 0.39, cooldown = 0.69},
+    objective = {bus = "UI", gain = 0.48, cooldown = 2.5},
+    wave = {bus = "UI", gain = 0.43, cooldown = 3.0},
+}

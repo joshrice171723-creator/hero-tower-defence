@@ -1,0 +1,1682 @@
+{
+ "name": "Hero Tower Defence",
+ "tree": {
+  "ReplicatedStorage": {
+   "$className": "ReplicatedStorage",
+   "$ignoreUnknownInstances": true,
+   "Shared": {
+    "$className": "Folder",
+    "$ignoreUnknownInstances": true,
+    "Deployment": {
+     "$path": "src/ReplicatedStorage/Shared/Deployment.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "BuildSites": {
+     "$path": "src/ReplicatedStorage/Shared/BuildSites.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "DuelMap": {
+     "$path": "src/ReplicatedStorage/Shared/DuelMap.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Catalog": {
+     "$path": "src/ReplicatedStorage/Shared/Catalog.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Circles": {
+     "$path": "src/ReplicatedStorage/Shared/Circles.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CombatMath": {
+     "$path": "src/ReplicatedStorage/Shared/CombatMath.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Frame": {
+     "$path": "src/ReplicatedStorage/Shared/Frame.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "HeroTiers": {
+     "$path": "src/ReplicatedStorage/Shared/HeroTiers.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "HubLayout": {
+     "$path": "src/ReplicatedStorage/Shared/HubLayout.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Layout": {
+     "$path": "src/ReplicatedStorage/Shared/Layout.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Selection": {
+     "$path": "src/ReplicatedStorage/Shared/Selection.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopRules": {
+     "$path": "src/ReplicatedStorage/Shared/ShopRules.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "SpellBook": {
+     "$path": "src/ReplicatedStorage/Shared/SpellBook.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TerrainData": {
+     "$path": "src/ReplicatedStorage/Shared/TerrainData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TrainingRoster": {
+     "$path": "src/ReplicatedStorage/Shared/TrainingRoster.luau",
+     "$ignoreUnknownInstances": true
+    }
+   }
+  },
+  "ServerScriptService": {
+   "$className": "ServerScriptService",
+   "$ignoreUnknownInstances": true,
+   "UnitOrders": {
+    "$path": "src/ServerScriptService/UnitOrders.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "RepickWallet": {
+    "$path": "src/ServerScriptService/RepickWallet.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Commerce": {
+    "$path": "src/ServerScriptService/Commerce.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "PlazaParty": {
+    "$path": "src/ServerScriptService/PlazaParty.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "BotOrders": {
+    "$path": "src/ServerScriptService/BotOrders.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Cluster": {
+    "$path": "src/ServerScriptService/Cluster.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Economy": {
+    "$path": "src/ServerScriptService/Economy.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "DuelServer": {
+    "$path": "src/ServerScriptService/DuelServer.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "DuelDrops": {
+    "$path": "src/ServerScriptService/DuelDrops.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Engine": {
+    "$path": "src/ServerScriptService/Engine.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "GroundSignals": {
+    "$path": "src/ServerScriptService/GroundSignals.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "HeroAccess": {
+    "$path": "src/ServerScriptService/HeroAccess.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "LocalQueue": {
+    "$path": "src/ServerScriptService/LocalQueue.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Main": {
+    "$path": "src/ServerScriptService/Main.server.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Mastery": {
+    "$path": "src/ServerScriptService/Mastery.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Motion": {
+    "$path": "src/ServerScriptService/Motion.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Path": {
+    "$path": "src/ServerScriptService/Path.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Pool": {
+    "$path": "src/ServerScriptService/Pool.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "PracticeStore": {
+    "$path": "src/ServerScriptService/PracticeStore.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "RepickTokens": {
+    "$path": "src/ServerScriptService/RepickTokens.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Room": {
+    "$path": "src/ServerScriptService/Room.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "SocialHub": {
+    "$path": "src/ServerScriptService/SocialHub.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Spells": {
+    "$path": "src/ServerScriptService/Spells.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "TrainingArena": {
+    "$path": "src/ServerScriptService/TrainingArena.luau",
+    "$ignoreUnknownInstances": true
+   },
+   "Warmup": {
+    "$path": "src/ServerScriptService/Warmup.luau",
+    "$ignoreUnknownInstances": true
+   }
+  },
+  "StarterPlayer": {
+   "$className": "StarterPlayer",
+   "$ignoreUnknownInstances": true,
+   "StarterPlayerScripts": {
+    "$className": "StarterPlayerScripts",
+    "$ignoreUnknownInstances": true,
+    "PassFX_MawTide": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_MawTide.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_MawSkull": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_MawSkull.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "BastionFall": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/BastionFall.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "BastionPaint": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/BastionPaint.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaCarving": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaCarving.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShowroomIdle": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShowroomIdle.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeAbilityFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeAbilityFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_fire": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_fire.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_fracture": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_fracture.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_frost": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_frost.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_guard": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_guard.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_heal": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_heal.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_slash": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_slash.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_storm": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_storm.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_summon": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_summon.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FreeFX_void": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FreeFX_void.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "HeroAbilityFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/HeroAbilityFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "HeroStandby": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/HeroStandby.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_EC02": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_EC02.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_EC14": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_EC14.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_HC10": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_HC10.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_HC22": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_HC22.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_HC24": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_HC24.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_HC33": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_HC33.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_OC32": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_OC32.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_UC28": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_UC28.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_Udre": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_Udre.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendFX_Ulic": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendFX_Ulic.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LegendaryAbilityFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LegendaryAbilityFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassAbilityFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassAbilityFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Arc": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Arc.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Bloom": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Bloom.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Briar": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Briar.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Ember": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Ember.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Frost": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Frost.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Gale": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Gale.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Gate": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Gate.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Orb": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Orb.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Quake": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Quake.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Slash": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Slash.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Veil": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Veil.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PassFX_Ward": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PassFX_Ward.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TouchLayout": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/TouchLayout.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TowerSpellAtlas": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/TowerSpellAtlas.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TowerSpellFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/TowerSpellFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TowerSpellProfiles": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/TowerSpellProfiles.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "VisualBudget": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/VisualBudget.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAuraArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAuraArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAuraManifest": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAuraManifest.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC27_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC27_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC27_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC27_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC23_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC23_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC23_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC23_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_Edem_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_Edem_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_Edem_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_Edem_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_H00R_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_H00R_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_H00R_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_H00R_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_E00D_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_E00D_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_E00D_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_E00D_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_H00U_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_H00U_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_H00U_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_H00U_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC01_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC01_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC01_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC01_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC11_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC11_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC11_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC11_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_E00B_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_E00B_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_E00B_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_E00B_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC34_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC34_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC34_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC34_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC25_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC25_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC25_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC25_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_E00C_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_E00C_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_E00C_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_E00C_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_UC31_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_UC31_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_UC31_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_UC31_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC26_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC26_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC26_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC26_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_O00D_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_O00D_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_O00D_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_O00D_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC04_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC04_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC04_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC04_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC35_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC35_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC35_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC35_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_U006_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_U006_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_U006_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_U006_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC36_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC36_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC36_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC36_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_U005_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_U005_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_U005_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_U005_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC10_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC10_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC10_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC10_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC02_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC02_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC02_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC02_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC24_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC24_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC24_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC24_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC33_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC33_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC33_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC33_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC14_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC14_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_EC14_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_EC14_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_UC28_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_UC28_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_UC28_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_UC28_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC32_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC32_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_OC32_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_OC32_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_Udre_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_Udre_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_Udre_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_Udre_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC22_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC22_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_HC22_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_HC22_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_Ulic_front": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_Ulic_front.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PaidAura_Ulic_back": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PaidAura_Ulic_back.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "BoneScribeFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/BoneScribeFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CinderVowFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CinderVowFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "DraftCourt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/DraftCourt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaEnvironment": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaEnvironment.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaGarden": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaGarden.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaLight": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaLight.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaPeaks": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaPeaks.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaVisitors": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaVisitors.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "RegentFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/RegentFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "RootElderFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/RootElderFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "SilkMatronFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/SilkMatronFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "VeilWalkerFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/VeilWalkerFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WarrenFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WarrenFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WinterHawkFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WinterHawkFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WolfBinderFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WolfBinderFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "UnitPanel": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/UnitPanel.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TyrantFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/TyrantFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopPrices": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopPrices.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FrostMusic": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FrostMusic.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FrostIds": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FrostIds.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FrostCues": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FrostCues.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FrostAudio": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FrostAudio.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaChat": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaChat.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PlazaArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PlazaArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PartyPanel": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PartyPanel.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "AbilityCue": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/AbilityCue.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Alpine": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Alpine.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ArmyData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ArmyData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "AuraArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/AuraArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "AuraLegend": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/AuraLegend.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "BattleArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/BattleArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "BoltDisplay": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/BoltDisplay.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Bowstring": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Bowstring.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Buildings03C": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Buildings03C.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Cast": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Cast.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CastData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CastData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CastData02": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CastData02.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CastData03": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CastData03.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CastData04": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CastData04.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CastData05": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CastData05.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CastFamilies": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CastFamilies.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CombatPulse": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CombatPulse.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CombatRibbons": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CombatRibbons.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ContactArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ContactArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Crown": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Crown.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CrownArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CrownArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "CrystalGlints": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/CrystalGlints.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Facade": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Facade.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Feedback": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Feedback.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Field": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Field.client.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FieldArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FieldArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FieldData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FieldData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Figures": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Figures.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FirstView": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FirstView.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FirstViewData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FirstViewData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FootSurface": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FootSurface.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FrameProbe": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FrameProbe.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "FrostUI": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/FrostUI.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "HeroGallery": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/HeroGallery.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "DuelClient": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/DuelClient.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "DuelDraft": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/DuelDraft.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "HubScene": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/HubScene.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Hud": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Hud.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Icons": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Icons.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Impact": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Impact.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LobbyOffer": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LobbyOffer.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "LobbyView": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/LobbyView.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Masonry": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Masonry.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "MasonryData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/MasonryData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "MoonBiome": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/MoonBiome.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Pieces": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Pieces.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Pilot": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Pilot.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PilotData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PilotData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PortalLight": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PortalLight.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PortraitData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PortraitData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PowerArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PowerArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PremiumMoonLegendary": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PremiumMoonLegendary.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PremiumMoonPass": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PremiumMoonPass.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PremiumProfiles": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PremiumProfiles.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PremiumSunLegendary": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PremiumSunLegendary.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "PremiumSunPass": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/PremiumSunPass.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Relief": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Relief.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "RepickPanel": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/RepickPanel.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "RoseContours": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/RoseContours.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopArt": {
+     "$className": "Folder",
+     "$ignoreUnknownInstances": true,
+     "I000": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I000.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I001": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I001.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I002": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I002.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I003": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I003.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I004": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I004.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I006": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I006.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I007": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I007.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I008": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I008.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00A": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00A.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00B": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00B.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00C": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00C.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00D": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00D.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00E": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00E.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00F": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00F.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00G": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00G.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00I": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00I.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00J": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00J.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00K": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00K.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00M": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00M.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00O": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00O.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00P": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00P.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00Q": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00Q.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00R": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00R.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00T": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00T.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00U": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00U.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00V": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00V.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00W": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00W.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00X": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00X.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "I00Z": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/I00Z.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "bspd": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/bspd.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "ciri": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/ciri.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "clfm": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/clfm.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e000": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/e000.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e001": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/e001.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e006": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/e006.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "evtl": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/evtl.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h000": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h000.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h001": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h001.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h002": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h002.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h003": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h003.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h004": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h004.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h005": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h005.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h009": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h009.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00D": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h00D.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00M": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/h00M.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hctw": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/hctw.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hmtm": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/hmtm.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hpea": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/hpea.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hsor": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/hsor.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "lgdh": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/lgdh.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n000": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/n000.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n005": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/n005.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n007": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/n007.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n008": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/n008.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n009": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/n009.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n00D": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/n00D.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n00G": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/n00G.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "nhea": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/nhea.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "nvlk": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/nvlk.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o000": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o000.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o001": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o001.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o002": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o002.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o003": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o003.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o004": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o004.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o005": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o005.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o006": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o006.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o007": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o007.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o008": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o008.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00B": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o00B.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00E": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o00E.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00F": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o00F.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00J": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o00J.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00K": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o00K.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00L": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/o00L.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "ofir": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/ofir.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "ofro": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/ofro.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "ogru": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/ogru.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "opeo": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/opeo.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "owtw": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/owtw.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "pghe": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/pghe.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "pgma": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/pgma.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "rde4": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/rde4.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "rhth": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/rhth.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "rlif": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/rlif.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "rwiz": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/rwiz.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "tdex": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/tdex.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "tdx2": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/tdx2.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "tgxp": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/tgxp.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "tin2": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/tin2.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "tint": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/tint.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "tst2": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/tst2.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "tstr": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/tstr.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "u001": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/u001.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "whwd": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/whwd.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "wneg": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/ShopArt/wneg.luau",
+      "$ignoreUnknownInstances": true
+     }
+    },
+    "ShopBuildings": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopBuildings.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopDecor": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopDecor.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopIllustration": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopIllustration.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopMesh": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopMesh.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopMeshData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopMeshData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopPortrait": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopPortrait.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopStats": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopStats.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "ShopWindow": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/ShopWindow.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "SkillIntent": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/SkillIntent.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "SnowCarving": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/SnowCarving.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "StandArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/StandArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "StaticArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/StaticArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Structures02": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Structures02.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Structures03": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Structures03.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TowerProfiles": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/TowerProfiles.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Towers": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Towers.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "Towers03C": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/Towers03C.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "TrainingPanel": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/TrainingPanel.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "UnitArt": {
+     "$className": "Folder",
+     "$ignoreUnknownInstances": true,
+     "e003": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/e003.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e004": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/e004.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e005": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/e005.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e007": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/e007.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e008": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/e008.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "e009": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/e009.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "eC17": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/eC17.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "earc": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/earc.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "esen": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/esen.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h005": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h005.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h006": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h006.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h009": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h009.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00D": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00D.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00E": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00E.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00F": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00F.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00I": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00I.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00K": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00K.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00L": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00L.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00M": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00M.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00N": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00N.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "h00O": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/h00O.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hcth": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/hcth.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hfoo": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/hfoo.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hkni": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/hkni.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hmil": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/hmil.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hmtm": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/hmtm.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "hmtt": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/hmtt.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n007": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/n007.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n009": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/n009.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n00A": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/n00A.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n00F": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/n00F.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "n00H": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/n00H.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "nass": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/nass.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "nhea": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/nhea.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o005": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o005.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o006": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o006.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00E": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o00E.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00F": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o00F.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00G": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o00G.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00I": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o00I.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00J": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o00J.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00K": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o00K.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "o00L": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/o00L.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "ogru": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/ogru.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "ohun": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/ohun.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "opeo": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/opeo.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "u000": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/u000.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "u003": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/u003.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "u004": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/u004.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "uC18": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/uC18.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "uC19": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/uC19.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "uC20": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/uC20.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "uC21": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/uC21.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "uaco": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/uaco.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "uban": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/uban.luau",
+      "$ignoreUnknownInstances": true
+     },
+     "ugho": {
+      "$path": "src/StarterPlayer/StarterPlayerScripts/UnitArt/ugho.luau",
+      "$ignoreUnknownInstances": true
+     }
+    },
+    "UnitMotion": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/UnitMotion.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "VertexCounts": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/VertexCounts.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WeaponFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WeaponFX.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WellLight": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WellLight.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WhitepineData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WhitepineData.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WinterArt": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WinterArt.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "World": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/World.luau",
+     "$ignoreUnknownInstances": true
+    },
+    "WorldData": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/WorldData.luau",
+     "$ignoreUnknownInstances": true
+    }
+   }
+  },
+  "Workspace": {
+   "$className": "Workspace",
+   "$ignoreUnknownInstances": true,
+   "$properties": {
+    "StreamingEnabled": false,
+    "Gravity": 196.2
+   }
+  },
+  "$className": "DataModel"
+ }
+}

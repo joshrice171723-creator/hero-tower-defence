@@ -1,0 +1,577 @@
+local RS=game:GetService("RunService")
+local UIS=game:GetService("UserInputService")
+local P=game.Players.LocalPlayer
+local G=P:WaitForChild("PlayerGui")
+local S=game.ReplicatedStorage.Shared
+local Map=require(S:WaitForChild("DuelMap"))
+local Event=S:WaitForChild("DuelEvent")
+local Pieces=require(script.Parent.Pieces)
+local Draft=require(script.Parent.DuelDraft)
+local V,F,R=Vector3.new,CFrame.new,CFrame.Angles
+local px,rgb=UDim2.fromOffset,Color3.fromRGB
+local gold,ice,navy=rgb(255,206,102),rgb(155,228,255),rgb(15,26,46)
+local colors={health=rgb(96,255,136),mana=rgb(58,183,255),focus=rgb(230,120,255)}
+local function send(...) Event:FireServer(...) end
+local gui=Instance.new("ScreenGui")
+gui.Name="HeroDuel" gui.DisplayOrder=16 gui.ResetOnSpawn=false gui.Parent=G
+local function text(parent,title,x,y,w,h,color,click)
+    local o=Instance.new(click and "TextButton" or "TextLabel")
+    o.Text=title o.Font=Enum.Font.GothamBold o.TextSize=14 o.TextWrapped=true
+    o.BackgroundColor3=navy o.BackgroundTransparency=.13 o.TextColor3=color
+    o.BorderSizePixel=0 o.Position=px(x,y) o.Size=px(w,h)
+    Instance.new("UICorner",o).CornerRadius=UDim.new(0,7)
+    local line=Instance.new("UIStroke",o) line.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    line.Color=color line.Transparency=.58
+    if click then o.Activated:Connect(click) end
+    o.Parent=parent
+    return o
+end
+local join=text(gui,"HERO DUEL",12,0,130,40,gold,function() send("join") end)
+join.Position=UDim2.new(0,12,.5,-20) join.Visible=false
+local leave=text(gui,"Leave",0,0,88,34,ice,function() send("leave") end)
+leave.Position=UDim2.new(1,-98,0,7) leave.ZIndex=90 leave.Visible=false
+local state,phase,screen,scene,draft,mouse,icon,fov,reticle
+local yaw,pitch,lastMove,fire,attack=0,-.1,0,false,0
+local actors,drops,buttons={},{},{}
+local aim=V(1,0,0)
+local function gem(parent,size,c,frame,shape)
+    local p=Instance.new("Part") p.Anchored=true p.CastShadow=false
+    p.CanTouch=false p.CanQuery=false p.CanCollide=false p.Material=Enum.Material.Neon
+    p.Color=c p.Size=size p.CFrame=frame p.Shape=shape or Enum.PartType.Ball p.Parent=parent
+    return p
+end
+local function shift(at,col)
+    local tween=game:GetService("TweenService")
+    for i=1,12 do
+        local a=i*math.pi/6
+        local f=F(at)*R(0,a,0)
+        local p=gem(scene,V(.36,2,.36),col,f*F(0,.25,3))
+        tween:Create(p,TweenInfo.new(.48,Enum.EasingStyle.Quad),{CFrame=f*R(0,1.5,0)*F(0,6,.7),Transparency=1,Size=V(.06,3,.06)}):Play()
+        game.Debris:AddItem(p,.51)
+    end
+end
+local Pilot=require(script.Parent.Pilot)
+local FieldArt=require(script.Parent.FieldArt)
+local Motion=require(script.Parent.UnitMotion)
+local stands={}
+local heldAt,zoomBlend,chargeCode=nil,0,nil
+local function loadRoster(s)
+    local units={}
+    for side,t in s.teams do
+        for index,h in t.heroes do
+            local at=Map.offset+(h.pos or V())
+            table.insert(units,{uid=side*10+index,t=side,hero=true,code=h.code,mine=index==t.active,
+                x=at.X*16,y=-at.Z*16})
+        end
+    end
+    Pilot.observe({phase="fight",units=units,training=true,self={t=s.side}},Map.offset,stands,{},{})
+    Pieces.duelPreviews()
+end
+local function spawnHero(side,h)
+    local old=actors[side]
+    local m,view,rig,size,center,detail=Pieces.preview(screen,h.code,side,false,true)
+    if not m then return end
+    m.Parent=scene view:Destroy()
+    if old then old.model:Destroy() end
+    local at=F(Map.offset+h.pos)
+    local motion=Motion.stand({code=h.code,t=side,modelX=side*16,modelY=0},rig,at)
+    if motion then motion.m=m motion.stand=false motion.strike=h.strike end
+    local a={model=m,code=h.code,pos=h.pos,rig=rig,base=size.Y*.5-center.Y,detail=detail,motion=motion,
+        birth=os.clock(),yaw=side==1 and -math.pi/2 or math.pi/2}
+    actors[side]=a
+    if old and old.code==h.code then a.birth=old.birth a.pos=old.pos
+    else shift(Map.offset+h.pos,side==1 and gold or ice) end
+end
+local function renderHero(side,h,dt,now)
+    local a=actors[side]
+    if not a then return end
+    if a.sample~=h then
+        a.start=a.pos a.sample=h a.since=now
+        if (h.pos-a.pos).Magnitude>13 then a.start=h.pos end
+    end
+    a.pos=a.start:Lerp(h.pos,math.min(1,(now-a.since+dt)/.1))
+    local dir=side==state.side and aim or h.facing
+    if dir and dir.Magnitude>.01 then
+        local turn=math.atan2(-dir.X,-dir.Z)-a.yaw
+        a.yaw+=math.atan2(math.sin(turn),math.cos(turn))*(1-math.exp(-24*dt))
+    end
+    local intro=math.max(0,1-(now-a.birth)/.36)
+    local base=F(Map.offset+a.pos+V(0,a.base+intro*1.2,0))*R(0,a.yaw+intro^2*math.pi*2,0)
+    local r=a.motion
+    if not r then a.model:PivotTo(base) return end
+    if r.strike~=h.strike then r.strike=h.strike Motion.duelStrike(r,now) end
+    r.from=r.now r.to=base r.runTarget=1 r.motionActive=true
+    local body=Motion.advance(r,now) or base
+    if h.charging then r.engage=1 r.wind=.3+.7*h.charging r.drive=0 r.follow=0 end
+    a.model:PivotTo(body)
+    Motion.pose(r,body)
+end
+local function updateDrops()
+    local live={}
+    for _,d in state.drops or {} do
+        live[d.id]=true
+        if drops[d.id] then continue end
+        local f=F(Map.offset+d.pos)
+        local group=Instance.new("Model") group.Parent=scene
+        local col=colors[d.kind]
+        local flask=gem(group,V(1.55,1.75,1.55),col,f*F(0,1.7,0))
+        gem(group,V(.55,.72,.55),gold,f*F(0,2.56,0),Enum.PartType.Block)
+        local light=Instance.new("PointLight",flask) light.Color=col light.Range=8 light.Brightness=1.7
+        local tag=Instance.new("BillboardGui",flask) tag.Size=px(90,21) tag.StudsOffset=V(0,2.1,0) tag.MaxDistance=52
+        text(tag,string.upper(d.kind),0,0,90,21,col)
+        drops[d.id]=group
+    end
+    for i,o in drops do if not live[i] then o:Destroy() drops[i]=nil end end
+end
+local DuelArt=require(script.Parent.BattleArt)
+local lootModels={}
+local ramparts={}
+local function syncCover(broken)
+    for index,model in ramparts do
+        if not broken or not broken[index] then continue end
+        local cf,size=model:GetBoundingBox()
+        local tween=game:GetService("TweenService")
+        for i=1,12 do
+            local dir=V(math.cos(i*2.4),0,math.sin(i*2.4))
+            local at=cf.Position+dir*size*.35+V(0,(i%4-1.5)*size.Y*.2,0)
+            local shard=gem(scene,V(1.9,1.4,1.6),if i%3==0 then ice else rgb(117,122,154),F(at),Enum.PartType.Block)
+            shard.Material=Enum.Material.Slate
+            local finish=V(at.X,Map.offset.Y+.45,at.Z)+dir*4
+            tween:Create(shard,TweenInfo.new(.48,Enum.EasingStyle.Quad,Enum.EasingDirection.In),
+                {CFrame=F(finish)*R(i,2*i,1),Transparency=1}):Play()
+            game.Debris:AddItem(shard,.52)
+        end
+        model:Destroy()
+        ramparts[index]=nil
+        -- Rebuild pickups at their new server heights before drawing this frame.
+        for _,group in drops do group:Destroy() end
+        for _,group in lootModels do group:Destroy() end
+        drops,lootModels={},{}
+    end
+end
+local function effect(e)
+    if e.cover then
+        DuelArt.duelFlash(scene,e.kind,Map.offset+e.pos,Map.offset+e.target,e.side==1 and gold or ice,.12)
+        local wall=ramparts[e.cover]
+        local face=wall and wall:FindFirstChild("Cover")
+        if face then face.Color=if e.hits==1 then rgb(113,104,132) else rgb(83,66,93) end
+        return
+    end
+    if colors[e.kind] then shift(Map.offset+e.pos,colors[e.kind]) return end
+    if not e.pos or not e.target then return end
+    local start=Map.offset+e.pos+V(0,3,0)
+    local finish=Map.offset+e.target+V(0,3,0)
+    for _,a in actors do
+        local at=Map.offset+a.pos+V(0,3,0)
+        if (V(a.pos.X,0,a.pos.Z)-e.pos).Magnitude<4 then start=at end
+        if (V(a.pos.X,0,a.pos.Z)-e.target).Magnitude<4 then finish=at end
+    end
+    DuelArt.duelFlash(scene,e.kind,start,finish,e.side==1 and gold or ice,e.flight)
+end
+local function fireSlot(i) send("cast",i,aim) end
+local touchDir=Vector3.zero
+
+local function duelConsole(bar,teamId)
+    local shared,input=S,UIS
+    local C=require(shared.Catalog)
+    local U=require(script.Parent.FrostUI)
+    local Icons=require(script.Parent.Icons)
+    local Art=require(script.Parent.ShopIllustration)
+    local Crown=require(script.Parent.Crown)
+    local rect,label,button=U.rect,U.textAt,U.button
+    local min,max,clamp=math.min,math.max,math.clamp
+    local theme=Crown.team(teamId)
+    local keySlots={"Q","E","R","T","Y","U"}
+    local function activate(action,i)
+        if action=="cast" then fireSlot(i) else send("use",i) end
+    end
+local function nameOf(code)
+	local obj = C.units[code] or C.items[code]
+	return obj and obj.name or code or "Unknown"
+end
+local coal,navy,steel,ice,gold=rgb(6,14,25),rgb(25,46,65),rgb(100,138,162),rgb(185,232,247),rgb(240,201,127)
+local function well(p,name,x,y,w,h,edge,callback)
+	local f=callback and button(p,"",x,y,w,h,callback,navy,U.text,17) or U.round(rect(p,name,x,y,w,h,navy),6)
+	f.Name=name
+	U.shade(f,callback and rgb(41,69,89) or name=="BattleConsole" and rgb(34,61,83) or navy,coal)
+	if callback then
+		f.UICorner.CornerRadius=UDim.new(0,6)
+		f.UIStroke.Color=edge
+		f.Caption.Font=Enum.Font.GothamBold
+		if f.Caption:FindFirstChildOfClass("UIStroke") then f.Caption.UIStroke.Enabled=false end
+	else U.stroke(f,edge,1) end
+	rect(f,"Lip",5,1,w-10,1,ice).BackgroundTransparency=.43
+	if w>=40 then rect(f,"Bevel",5,h-3,w-10,1,steel).BackgroundTransparency=.52 end
+	return f
+end
+local function legend(p,text,x,y,w,h,size,col,alignment)
+	return label(p,text,x,y,w,h,size,col,Enum.Font.GothamBold,alignment)
+end
+-- The artwork is rasterized from the same ID, sockets and textures as the
+-- battlefield. Decode one tile per visible portrait, independent of Pilot.
+local faces=require(script.Parent:WaitForChild("PortraitData"))
+local function portrait(parent,code,team,x,y,side)
+	local key=team==2 and faces[code.."2"] and code.."2" or code
+	local tile=faces[key]
+	local texture,photo
+	if tile then
+		local ok=pcall(function()
+			local codec=game:GetService("EncodingService")
+			local data=codec:DecompressBuffer(codec:Base64Decode(buffer.fromstring(tile[2])),Enum.CompressionAlgorithm.Zstd)
+			local size=Vector2.new(tile[1],tile[1])
+			texture=assert(game:GetService("AssetService"):CreateEditableImage({Size=size}))
+			texture:WritePixelsBuffer(Vector2.zero,size,data)
+			photo=U.round(rect(parent,"Portrait_"..key,x,y,side,side,nil,"ImageLabel"),side/2)
+			photo.Active=false
+			photo.ImageContent=Content.fromObject(texture)
+		end)
+		if ok then
+			photo.Destroying:Connect(function() texture:Destroy() end)
+			return photo
+		end
+		if photo then photo:Destroy() end
+		if texture then texture:Destroy() end
+	end
+	-- Never suggest a different unit when the editable-image budget is full.
+	local d=C.units[code]
+	if d and d.hero then return legend(parent,nameOf(code),x+side*.08,y,side*.84,side,16,U.frost) end
+	local mark=legend(parent,string.upper(nameOf(code):sub(1,2)),x,y,side,side,21,U.frost)
+	return mark
+end
+local function meter(p,x,y,w,h,col,resource)
+	local m=rect(p,"Meter",x,y,w,h)
+	local fill=Crown.meter(m,w,h,col)
+	local icon=resource and w>=h+111 and min(21,h*.74) or 0
+	if icon>0 then Crown.mark(m,resource,h/2,h/2,icon,U.text) end
+	local left=icon>0 and h or 2
+	local txt=resource and legend(m,"",left,0,w-left-3,h,max(13,math.ceil(h*.66)),U.text)
+	if txt then
+        txt.Name=resource.."Value"
+        txt.TextStrokeColor3=coal
+        txt.TextStrokeTransparency=.28
+    end
+	return function(value,capacity)
+		fill.Size=px((w-4)*clamp(value/max(capacity,1),0,1),h-4)
+		if txt then txt.Text=resource.." "..math.ceil(max(value,0)).."/"..math.ceil(capacity) end
+	end,m
+end
+local function crossbar(p,x,y,d,actionName,i)
+	local skill=actionName=="cast"
+	local held=false
+	local b=well(p,actionName..i,x,y,d,d,steel,function()
+		if not held then activate(actionName,i) end
+	end)
+	
+	local tagSize=skill and clamp(d*.27,14,20) or clamp(d*.24,12,15)
+	if not skill then
+		-- Dark recessed sockets keep items distinct from the illuminated spells.
+		U.round(rect(b,"Socket",2,2,d-4,d-4,coal),4)
+		Crown.mark(b,"Bag",d*.5,(d-tagSize)*.5,d-tagSize-4,rgb(40,60,82))
+	end
+	local art=rect(b,"Art",0,0,d,d)
+	local shade=U.round(rect(b,"Cooldown",0,0,d,d,coal),6)
+	if not skill then b.MouseButton2Click:Connect(function() buttons.openBag() end) end
+	
+	local tagWidth=skill and tagSize+3 or d-4
+	local tag=U.round(rect(b,"Key",skill and 1 or 2,d-tagSize-1,tagWidth,tagSize,coal),3)
+	if skill then U.stroke(tag,theme.edge,1.5) end
+	legend(tag,skill and keySlots[i] or input.KeyboardEnabled and "Shift+"..i or tostring(i),1,0,tagWidth-2,tagSize,skill and 16 or 12,U.text)
+	local count=legend(b,"",1,1,d-2,skill and min(d*.29,18) or tagSize,15,U.text)
+	count.Name="SlotState"
+	count.BackgroundColor3=coal
+	count.ZIndex=2
+	U.round(count,3)
+	
+        local last,icon
+        return function(id,seconds)
+            if id~=last then
+                if icon then icon:Destroy() end
+                icon=id and (not skill and Art.item(art,id) or Icons.draw(art,skill and "skill" or "item",id,0,0,d,d))
+                last=id
+            end
+            shade.Visible=seconds>0
+            shade.BackgroundTransparency=.38
+            count.Visible=seconds>0
+            count.Text=seconds>0 and string.format("%.1f",seconds) or ""
+            b.Visible=not skill or id~=nil
+        end
+    end
+    Crown.console(bar,910,142,theme,{312,506,742})
+    local hero=well(bar,"Focus",12,18,106,106,gold)
+    Crown.portrait(hero,106,theme)
+    local title=legend(bar,"",123,18,179,32,16,theme.light)
+    local hp=meter(bar,123,52,178,30,rgb(28,167,80),"HP")
+    local mp=meter(bar,123,86,178,30,rgb(19,125,227),"MP")
+    for i=1,3 do
+        buttons["tag"..i]=button(bar,"",324,14+39*(i-1),171,36,function()send("swap",i)end,theme.field,theme.light,13).Caption
+    end
+    local spells,items={},{}
+    local bag=rect(bar,"Inventory",751,0,154,142)
+    button(bag,"BACKPACK [B]",0,12,150,20,function()buttons.openBag()end,theme.field,theme.light,13)
+    for i=1,6 do
+        local col,row=(i-1)%3,math.floor((i-1)/3)
+        spells[i]=crossbar(bar,529+col*66,12+row*60,57,"cast",i)
+        items[i]=crossbar(bag,2+col*50,35+row*49,47,"use",i)
+    end
+    local last,photo
+    return function(h)
+        if last~=h.code then
+            if photo then photo:Destroy() end
+            photo=portrait(hero,h.code,teamId,7,7,92)
+            last=h.code
+        end
+        title.Text=h.name.."  ·  Lv "..h.level
+        hp(h.hp,h.maxHp)
+        mp(h.mp,h.maxMp)
+        for i=1,6 do
+            local sk=h.skills[i]
+            spells[i](sk and sk.code,sk and sk.cd or 0)
+            items[i](h.itemCodes[i]~="" and h.itemCodes[i] or nil,h.itemCooldowns[i])
+        end
+    end
+end
+local function battle()
+    scene=Instance.new("Folder") scene.Name="Hero Duel" scene.Parent=workspace
+    local court=Map.build(scene,script.Parent)
+    for _,model in court:GetChildren() do
+        local index=model:GetAttribute("DuelCover")
+        if index then ramparts[index]=model end
+    end
+    yaw=state.side==1 and -math.pi/2 or math.pi/2 pitch=-.09
+    mouse,icon,fov=UIS.MouseBehavior,UIS.MouseIconEnabled,workspace.CurrentCamera.FieldOfView
+    reticle=text(screen,"+",0,0,30,30,Color3.new(1,1,1))
+    reticle.TextSize=28 reticle.BackgroundTransparency=1 reticle.UIStroke.Enabled=false
+    buttons.power=text(screen,"",0,0,132,24,gold)
+    buttons.power.Position=UDim2.new(.5,-66,.5,20) buttons.power.Visible=false
+    reticle.AnchorPoint=Vector2.new(.5,.5)
+    local bar=Instance.new("Frame",screen) bar.BackgroundTransparency=1 bar.Size=px(910,142)
+    bar.AnchorPoint=Vector2.new(.5,1) bar.Position=UDim2.new(.5,0,1,-2)
+    buttons.zoom=Instance.new("UIScale",bar)
+    buttons.updateHero=duelConsole(bar,state.side)
+    buttons.status=text(screen,"",0,7,360,42,ice)
+    buttons.status.AnchorPoint=Vector2.new(.5,0) buttons.status.Position=UDim2.new(.5,0,0,7)
+    if UIS.TouchEnabled then
+        local jump=text(screen,"Jump",0,0,68,46,ice,function()send("jump")end) jump.Position=UDim2.new(1,-78,1,-208)
+        local shoot=text(screen,"Fire",0,0,68,52,gold,function()send("attack",aim)end) shoot.Position=UDim2.new(1,-78,1,-148)
+        for i,d in {V(0,0,-1),V(-1,0,0),V(1,0,0),V(0,0,1)} do
+            local key=text(screen,({"▲","◀","▶","▼"})[i],0,0,44,44,ice,function()end)
+            key.Position=UDim2.new(0,55+d.X*44,1,-202+d.Z*44)
+            key.InputBegan:Connect(function(v)if v.UserInputType==Enum.UserInputType.Touch then touchDir=d end end)
+            key.InputEnded:Connect(function(v)if v.UserInputType==Enum.UserInputType.Touch then touchDir=V() end end)
+        end
+    end
+end
+local bagOpen,bagPanel,bagKey,nearLoot=false,nil,nil,nil
+
+local function inventory()
+    if not state or phase~="fight" then return end
+    if not bagOpen then
+        if bagPanel then bagPanel:Destroy() bagPanel=nil end
+        return
+    end
+    local t=state.teams[state.side]
+    local h=t.heroes[t.active]
+    local key=t.active..":"..table.concat(t.bag or {},"|").."/"..table.concat(h.items,"|")
+    if bagPanel and key==bagKey then return end
+    bagKey=key
+    if bagPanel then bagPanel:Destroy() end
+    local panel=Instance.new("ScrollingFrame",screen)
+    bagPanel=panel
+    panel.Position=UDim2.new(1,-12,.5,0) panel.AnchorPoint=Vector2.new(1,.5)
+    panel.Size=UDim2.new(0,330,.67,0) panel.BackgroundColor3=navy panel.BackgroundTransparency=.08
+    panel.BorderSizePixel=0 panel.ScrollBarThickness=5
+    text(panel,"BACKPACK   /   Combat stays live",6,6,272,32,gold)
+    text(panel,"×",282,6,37,32,ice,function() bagOpen=false inventory() end)
+    text(panel,h.name.."    •    Tap gear to stow",6,44,313,28,ice)
+    for i=1,6 do
+        local n=h.items[i]
+        text(panel,n~="" and n or "Empty",6+(i-1)%2*158,77+math.floor((i-1)/2)*37,154,33,ice,function()
+            if n and n~="" then send("stash",t.active,i) end
+        end)
+    end
+    text(panel,"Shared gear    •    Tap to equip",6,191,313,28,gold)
+    for i,n in ipairs(t.bag or {}) do
+        text(panel,n,6,224+(i-1)*36,313,32,gold,function() send("equip",t.active,i) end)
+    end
+    panel.CanvasSize=px(0,228+#(t.bag or {})*36)
+end
+local function toggle() bagOpen=not bagOpen fire=false inventory() end
+local function pickup() if nearLoot then send("loot",nearLoot.id) end end
+local function items(h)
+    local keep={}
+    local range=6.01 nearLoot=nil
+    for _,l in ipairs(state.loot or {}) do
+        keep[l.id]=true
+        if not lootModels[l.id] then
+            local at=Map.offset+l.pos+V(0,.7,0)
+            local chest=gem(scene,V(1.8,1.1,1.2),gold,F(at),Enum.PartType.Block)
+            chest.Material=Enum.Material.Metal
+            gem(chest,V(.42,1.18,1.25),ice,F(at),Enum.PartType.Block)
+            lootModels[l.id]=chest
+        end
+        local dist=(l.pos-h.pos).Magnitude
+        if dist<range then nearLoot=l range=dist end
+    end
+    for id,m in lootModels do if not keep[id] then m:Destroy() lootModels[id]=nil end end
+    buttons.loot.Visible=nearLoot~=nil
+    if nearLoot then buttons.loot.Text="[F]  Take "..nearLoot.name end
+end
+local function clear()
+    if screen then screen:Destroy() end
+    if scene then
+        DuelArt.duelRender(nil)
+        table.clear(ramparts)
+        scene:Destroy() scene=nil
+        UIS.MouseBehavior=mouse UIS.MouseIconEnabled=icon
+        workspace.CurrentCamera.FieldOfView=fov
+    end
+    actors,drops,buttons,lootModels={},{},{},{}
+    fire,bagOpen,bagPanel,nearLoot,draft=false,false,nil,nil,nil
+    touchDir=V() heldAt=nil zoomBlend=0
+end
+local function refresh(s)
+    state=s
+    local nextPhase=s and s.phase or nil
+    if nextPhase~=phase then
+        clear()
+        phase=nextPhase
+        leave.Visible=phase~=nil
+        local base=G:FindFirstChild("Frostbound")
+        if base then base.Enabled=not phase end
+        join.Visible=false
+        if not phase then return end
+        screen=Instance.new("Frame",gui) screen.Size=UDim2.fromScale(1,1) screen.BackgroundTransparency=1
+        if phase=="draft" then draft=Draft(screen,send)
+        elseif phase=="fight" then
+            battle()
+            buttons.openBag=toggle
+            buttons.bag=text(screen,"[B]  Bag",0,49,88,36,gold,toggle)
+            buttons.bag.Position=UDim2.new(1,-98,0,49)
+            buttons.loot=text(screen,"",0,0,225,38,gold,pickup)
+            buttons.loot.Position=UDim2.new(.5,-112,.65,0)
+        else
+            buttons.info=text(screen,"",0,0,350,76,gold)
+            buttons.info.Position=UDim2.new(.5,-175,.5,-38)
+        end
+    end
+    if not phase then return end
+    if phase=="draft" or phase=="fight" then loadRoster(s) end
+    if phase=="draft" then draft(s) return end
+    if phase=="queue" then buttons.info.Text="HERO DUEL   /   Waiting for a rival   "..s.time.."s" return end
+    if phase=="ended" then
+        buttons.info.Text=(s.winner==0 and "Draw" or s.winner==s.side and "Victory" or "Defeat").."   •   Lobby in "..s.time.."s"
+        return
+    end
+    local team=s.teams[s.side]
+    local active=team.heroes[team.active]
+    local enemy=s.teams[3-s.side]
+    local rival=enemy.heroes[enemy.active]
+    for i,t in s.teams do
+        local h=t.heroes[t.active]
+        if not actors[i] or actors[i].code~=h.code or (not actors[i].detail and Pilot.fieldReady({code=h.code,t=i,hero=true})) then spawnHero(i,h) end
+    end
+    buttons.status.Text=string.format("%s   %d / %d HP     •     %d:%02d\n%s   %d / %d HP    %d MP",rival.name,rival.hp,rival.maxHp,math.floor(s.time/60),s.time%60,active.name,active.hp,active.maxHp,active.mp)
+    for i,h in team.heroes do
+        local b=buttons["tag"..i]
+        b.Text=string.format("%d   %s   %d HP",i,h.name,math.max(0,h.hp))
+        b.TextColor3=h.hp<=0 and Color3.fromRGB(150,150,150) or i==team.active and gold or ice
+    end
+    buttons.updateHero(active)
+    syncCover(s.broken)
+    items(active) inventory() updateDrops()
+    for _,e in s.fx or {} do effect(e) end
+end
+local keys=Enum.KeyCode
+local skills={[keys.Q]=1,[keys.E]=2,[keys.R]=3,[keys.T]=4,[keys.Y]=5,[keys.U]=6}
+local slots={[keys.One]=1,[keys.Two]=2,[keys.Three]=3,[keys.Four]=4,[keys.Five]=5,[keys.Six]=6}
+local function held(k) return UIS:IsKeyDown(k) and 1 or 0 end
+UIS.InputBegan:Connect(function(i,busy)
+    if phase~="fight" or busy or UIS:GetFocusedTextBox() then return end
+    local k=i.KeyCode
+    if i.UserInputType==Enum.UserInputType.MouseButton2 and not bagOpen and held(keys.LeftAlt)==0 then
+        local t=state.teams[state.side]
+        heldAt=os.clock() chargeCode=t.heroes[t.active].code fire=false send("charge")
+    elseif k==keys.B then toggle()
+    elseif k==keys.F then pickup()
+    elseif k==keys.Space then send("jump")
+    elseif skills[k] then fireSlot(skills[k])
+    elseif slots[k] then
+        if held(keys.LeftShift)>0 then send("use",slots[k]) else send("swap",slots[k]) end
+    elseif i.UserInputType==Enum.UserInputType.MouseButton1 and not bagOpen and not heldAt and held(keys.LeftAlt)==0 then fire=true send("attack",aim) attack=os.clock() end
+end)
+UIS.InputEnded:Connect(function(i)
+    if i.UserInputType==Enum.UserInputType.MouseButton1 then fire=false end
+    if i.UserInputType==Enum.UserInputType.MouseButton2 and heldAt then
+        heldAt=nil
+        if phase=="fight" then send(if bagOpen then "cancel" else "release",aim) end
+    end
+end)
+UIS.WindowFocusReleased:Connect(function()
+    fire=false
+    if heldAt then heldAt=nil send("cancel") end
+end)
+UIS.InputChanged:Connect(function(i,busy)
+    if phase=="fight" and not busy and not bagOpen and i.UserInputType==Enum.UserInputType.Touch then
+        yaw-=i.Delta.X*.005 pitch=math.clamp(pitch-i.Delta.Y*.005,-1.1,.84)
+    end
+end)
+RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
+    if phase=="draft" or phase=="fight" then FieldArt.render(os.clock()) end
+    if phase~="fight" then return end
+    local s=state
+    local camera=workspace.CurrentCamera
+    local free=bagOpen or UIS.TouchEnabled or UIS:GetFocusedTextBox()~=nil or held(keys.LeftAlt)>0 or game:GetService("GuiService").MenuIsOpen
+    UIS.MouseBehavior=free and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+    UIS.MouseIconEnabled=free
+    if not free then
+        local delta=UIS:GetMouseDelta()*(1-.52*zoomBlend)
+        yaw-=delta.X*.0036 pitch=math.clamp(pitch-delta.Y*.0036,-1.1,.84)
+    end
+    local now=os.clock()
+    DuelArt.duelRender(now)
+    for i,t in s.teams do renderHero(i,t.heroes[t.active],dt,now) end
+    local mine=actors[s.side]
+    if not mine then return end
+    local team=s.teams[s.side]
+    local hero=team.heroes[team.active]
+    if heldAt and (free or hero.code~=chargeCode or now-heldAt>5.95) then heldAt=nil send("cancel") end
+    local charge=heldAt and math.min(1,(now-heldAt)/hero.chargeTime) or 0
+    zoomBlend+=((heldAt and not hero.melee and 1 or 0)-zoomBlend)*(1-math.exp(-14*dt))
+    local basis=R(0,yaw,0)
+    local look=basis*R(pitch,0,0)
+    local eye=mine.pos+V(0,3.6,0)
+    local arm=look:VectorToWorldSpace(V(2.35,1.45,10.5))
+    local zoom=1
+    while zoom>.08 and not Map.clear(eye,eye+arm*zoom,s.broken) do zoom-=.08 end
+    local from=eye+arm*zoom
+    camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=70-33*zoomBlend
+    camera.CFrame=F(from+Map.offset)*look camera.Focus=F(eye+Map.offset)
+    local target=s.teams[3-s.side]
+    local opponent=(actors[3-s.side] and actors[3-s.side].pos or target.heroes[target.active].pos)+V(0,2.4,0)
+    local origin=mine.pos+V(0,2.4,0)
+    local depth=math.max(1,(opponent-from):Dot(look.LookVector))
+    aim=(from+look.LookVector*depth-origin).Unit
+    local inset=game:GetService("GuiService"):GetGuiInset()
+    reticle.Position=px(camera.ViewportSize.X*.5-inset.X,camera.ViewportSize.Y*.5-inset.Y)
+    local delta=opponent-origin
+    local onTarget=delta.Magnitude<.1 or aim:Dot(delta.Unit)>=math.cos(math.rad(if hero.melee then 28 else 1.6)+math.atan2(2.35,delta.Magnitude))
+    local clear=Map.clear(origin,opponent,s.broken)
+    reticle.TextColor3=if charge>=1 then gold elseif onTarget and clear and delta.Magnitude<=hero.range then Color3.fromRGB(255,90,65) else Color3.new(1,1,1)
+    reticle.TextSize=if heldAt then 21 else 28
+    buttons.power.Visible=heldAt~=nil
+    if heldAt then buttons.power.Text=(hero.melee and "SWING  " or "SCOPE  ")..math.floor(charge*100).."%" end
+    buttons.zoom.Scale=math.min(1,screen.AbsoluteSize.X/918,screen.AbsoluteSize.Y/490)
+    if now-lastMove>.09 then
+        local d=V(held(keys.D)-held(keys.A),0,held(keys.S)-held(keys.W))+touchDir
+        if UIS:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then d=V() fire=false end
+        local dir=basis:VectorToWorldSpace(d/math.max(1,d.Magnitude))
+        send("move",dir.X,dir.Z) lastMove=now
+    end
+    if fire and not free and now-attack>.12 then send("attack",aim) attack=now end
+end)
+Event.OnClientEvent:Connect(refresh)
+return {
+    active=function() return phase~=nil end,
+    lobby=function(show) join.Visible=show and not phase end
+}
+
