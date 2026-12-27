@@ -1,5 +1,5 @@
+local wingedSheet=require(script.Parent.Crown).wingedSheet
 -- The server owns picks, prices, inventory and ready status.
-local Pieces = require(script.Parent.Pieces)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local C = require(Shared.Catalog)
 local Rules = require(Shared.ShopRules)
@@ -10,8 +10,8 @@ local U = require(script.Parent.FrostUI)
 local Art = require(script.Parent.ShopIllustration)
 local Icons = require(script.Parent.Icons)
 local rgb = Color3.fromRGB
-local night, panel, slate = rgb(7,14,29), rgb(9,18,30), rgb(26,46,67)
-local edge, lit, teal = rgb(63,103,153), rgb(109,231,255), U.card
+local night, panel, slate = rgb(5,5,24), rgb(22,30,90), rgb(38,57,134)
+local edge, lit, teal = rgb(131,151,217), rgb(148,231,255), rgb(119,45,190)
 local gold, ink, dim = rgb(255,211,118), rgb(235,242,251), rgb(161,184,207)
 local function place(o,x,y,w,h)
 	o.Position = UDim2.fromOffset(x,y)
@@ -32,6 +32,24 @@ local function box(parent,name,color,outline,click)
 		local line = Instance.new("UIStroke",b)
 		line.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		line.Color = outline
+        if name~="Portrait" and name~="Art" then
+            line.Thickness=1.4
+            local rim=Instance.new("UIGradient",line)
+            rim.Rotation=90
+            rim.Color=ColorSequence.new({
+                ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),
+                ColorSequenceKeypoint.new(.52,rgb(147,157,201)),
+                ColorSequenceKeypoint.new(1,rgb(250,227,200))})
+            local enamel=Instance.new("UIGradient",b)
+            enamel.Rotation=90
+            enamel.Color=ColorSequence.new({
+                ColorSequenceKeypoint.new(0,rgb(171,188,254)),
+                ColorSequenceKeypoint.new(.07,Color3.new(1,1,1)),
+                ColorSequenceKeypoint.new(.49,rgb(202,213,255)),
+                ColorSequenceKeypoint.new(.51,rgb(166,182,238)),
+                ColorSequenceKeypoint.new(.93,rgb(100,117,192)),
+                ColorSequenceKeypoint.new(1,rgb(59,65,133))})
+        end
 	end
 	b.Parent = parent
 	return b
@@ -66,6 +84,34 @@ local function countItems(items)
 	end
 	return count
 end
+-- Stretch the two plain rails and the middle row only.
+local function wingedBorder(host)
+    local sheet=wingedSheet(host)
+    if not sheet then return end
+    local xs,ys={0,132,254,706,828,960},{0,130,235,346}
+    local parts={}
+    for j=1,3 do
+        for i=1,5 do
+            local p=Instance.new("ImageLabel")
+            p.BackgroundTransparency=1
+            p.ImageContent=sheet
+            p.ImageRectOffset=Vector2.new(xs[i],ys[j])
+            p.ImageRectSize=Vector2.new(xs[i+1]-xs[i],ys[j+1]-ys[j])
+            p.Parent=host
+            table.insert(parts,p)
+        end
+    end
+    return function(w,h,k)
+        local corner,half=math.round(132*k),math.round(226*k)
+        local x={0,corner,math.floor(w/2)-half,math.floor(w/2)+half,w-corner,w}
+        local y={0,math.round(130*k),h-math.round(111*k),h}
+        for j=1,3 do
+            for i=1,5 do
+                place(parts[(j-1)*5+i],x[i],y[j],x[i+1]-x[i],y[j+1]-y[j])
+            end
+        end
+    end
+end
 return function(parent,send)
 	local root = box(parent,"HeroDraft",night)
 	root.Size = UDim2.fromScale(1,1)
@@ -73,11 +119,14 @@ return function(parent,send)
 	root.BackgroundColor3 = Color3.new(1,1,1)
 	gradient.Color = ColorSequence.new(rgb(20,39,63),night)
 	gradient.Rotation = 80
-	local banner = box(root,"Header",slate,gold)
-	U.shade(banner,rgb(117,58,48),slate)
-	U.gem(banner,17,20,14,U.frost)
-	local title = label(root,"Hero Duel",gold,25)
-	local timer = label(root,"",lit,21,center)
+	root.Active=true
+    local frame=box(root,"WingedBorder",night)
+    frame.BackgroundTransparency=1
+    local border
+    local title = label(root,"Hero Duel",gold,25)
+	title.Font=Enum.Font.GothamBlack
+    title.TextStrokeTransparency=.3
+    local timer = label(root,"",lit,21,center)
 	local balance = label(root,"",gold,18,right)
 	local squad = box(root,"Squad",panel,edge)
 	local heading = label(squad,"",gold,15)
@@ -93,12 +142,41 @@ return function(parent,send)
 	scroll.Parent = root
 	local offsets,filters = {},{1,1,1,1}
 	local function scrollKey() return page*10+filters[page] end
-	local atlas,image,unit,atlasKey
-	local function release()
-		if atlas then atlas:Destroy() end
-		atlas,image,atlasKey=nil,nil,nil
-	end
-	root.Destroying:Connect(release)
+	local sheets,artSide={},nil
+    local function release()
+        for _,sheet in sheets do
+            if sheet.texture then sheet.texture:Destroy() end
+        end
+        table.clear(sheets)
+        artSide=nil
+        for _,c in ipairs(cards) do
+            if c.face then c.face:Destroy() c.face=nil end
+            c.code=nil
+        end
+    end
+    local function drawHero(host,code,ax,ay,d)
+        local tier=Tiers.byCode[code]
+        local list=Tiers.groups[state.side][tier]
+        local index=table.find(list,code)
+        local sheet=sheets[tier]
+        if not sheet then
+            local texture,image,unit=Gallery.art(list,Faces,state.side,tier)
+            sheet={texture=texture,image=image,unit=unit}
+            sheets[tier]=sheet
+        end
+        if sheet.image then
+            local unit=sheet.unit
+            local portrait=place(Instance.new("ImageLabel"),ax,ay,d,d)
+            portrait.BackgroundTransparency=1
+            portrait.ImageRectSize=Vector2.new(unit,unit)
+            portrait.ImageRectOffset=Vector2.new((index-1)%5*unit,math.floor((index-1)/5)*unit)
+            portrait.ImageContent=sheet.image
+            portrait.Parent=host
+        else
+            Icons.draw(host,"hero",code,ax,ay,d,d)
+        end
+    end
+    root.Destroying:Connect(release)
 	local function switch(to,filter)
 		offsets[scrollKey()] = scroll.CanvasPosition.Y
 		page = to
@@ -161,27 +239,39 @@ return function(parent,send)
 		local compact = h < 490
 		local stacked = w < 620 and h >= 490
 		local pad = compact and 7 or math.clamp(math.floor(w*.018),10,26)
-		local width = math.min(w-2*pad,1230)
-		local x = math.floor((w-width)/2)
-		local top = compact and 49 or 65
-		local bottom = h-pad-(compact and 44 or 56)
-		local header = math.min(width,w-x-108)
-		place(banner,x,3,width,top-10)
-		place(title,x+31,5,header*.43-31,top-12)
-		place(timer,x+header*.43,5,header*.23,top-12)
+		local outer=math.min(w,1380)
+        local k=math.min(outer/960,h/940,1.12)
+        local margin=math.ceil(55*k)
+        local width=outer-2*margin
+        local x=math.floor((w-width)/2)
+        place(frame,x-margin,0,outer,h)
+        if border==nil then border=wingedBorder(frame) or false end
+        if border then border(outer,h,k) end
+        local y=math.ceil(100*k)+3
+        local bar=compact and 33 or 45
+        local top=y+bar+pad
+        local bottom=h-margin-(compact and 44 or 56)
+        local inset=math.ceil(30*k)
+        local header=width-2*inset
+        place(title,x+inset,y,header*.34,bar)
+        place(timer,x+header*.35+inset,y,header*.30,bar)
         factionButton.Visible=state.editor==true
         timer.Visible=not state.editor
-        place(factionButton,x+header*.40,7,header*.28,top-16)
+        place(factionButton,x+inset+header*.35,y,header*.30,bar)
         factionLabel.Text=state.side==1 and "Switch to Dark" or "Switch to Light"
         title.Text=state.editor and "Duel presets" or "Hero Duel"
-		place(balance,x+header*.66,5,header*.34,top-12)
+		place(balance,x+inset+header*.66,y,header*.34,bar)
 		local sw = stacked and width or math.floor(width*.34)
 		local sh = stacked and math.clamp(math.floor(h*.22),116,202) or bottom-top
 		place(squad,x,top,sw,sh)
 		local head = compact and 25 or 34
 		place(heading,10,2,sw-20,head-4)
 		heading.Text = team.name.."   /   "..#heroes.." OF 3"
-		local selected = {}
+		if artSide~=state.side then
+            release()
+            artSide=state.side
+        end
+        local selected = {}
 		for i,c in ipairs(cards) do
 			local cw = stacked and math.floor((sw-32)/3) or sw-16
 			local ch = stacked and sh-head-8 or math.floor((sh-head-24)/3)
@@ -189,7 +279,7 @@ return function(parent,send)
 			local u = heroes[i]
 			local on = u and i==slot
 			c.b.BackgroundColor3 = on and teal or slate
-			c.b.UIStroke.Color = on and lit or edge
+			c.b.UIStroke.Color = on and gold or edge
 			local a = stacked and math.min(ch-38,cw-10) or math.min(ch-8,math.floor(cw*.36))
 			place(c.art,stacked and (cw-a)/2 or 5,stacked and 4 or (ch-a)/2,a,a)
 			place(c.number,3,2,16,16)
@@ -203,14 +293,17 @@ return function(parent,send)
 			c.stats.Text = u and (stacked and (countItems(u.items).." items") or (u.maxHp.." HP   "..u.maxMp.." MP")) or "Open slot"
 			if u then selected[u.code]=i end
 			local code = u and u.code
-			if code ~= c.code or c.side ~= state.side then
-				c.code,c.side = code,state.side
-				local old = c.art:FindFirstChild("ModelPreview")
-				if old then old:Destroy() end
-				if u then Pieces.preview(c.art,code,state.side,false) end
-			end
-		end
-		local px = stacked and x or x+sw+pad
+			if code~=c.code or c.diameter~=a then
+                if c.face then c.face:Destroy() c.face=nil end
+                c.code,c.diameter=code,a
+                if code then
+                    c.face=place(box(c.art,"HeroArt",night),0,0,a,a)
+                    c.face.BackgroundTransparency=1
+                    drawHero(c.face,code,0,0,a)
+                end
+            end
+        end
+        local px = stacked and x or x+sw+pad
 		local py = stacked and top+sh+pad or top
 		local pw = x+width-px
 		local bh = compact and 32 or 40
@@ -218,7 +311,7 @@ return function(parent,send)
 		for i,b in ipairs(buttons) do
 			place(b,px+(i-1)*(bw+8),py,bw,bh)
 			b.BackgroundColor3 = i==page and teal or panel
-			b.UIStroke.Color = i==page and lit or edge
+			b.UIStroke.Color = i==page and gold or edge
 		end
 		local labels = page==1 and tiers or page==2 and categories or {}
 		local sy = py+bh+6
@@ -241,13 +334,13 @@ return function(parent,send)
 		sy+=compact and 22 or 29
 		place(scroll,px,sy,pw,bottom-sy)
 		local rw = math.min(width*.34,200)
-		place(ready,x+width-rw,bottom+6,rw,h-bottom-pad-6)
+		place(ready,x+width-rw-inset,bottom+6,rw,h-bottom-margin-6)
 		local ok = #heroes==3 and not team.ready
-		ready.BackgroundColor3 = ok and gold or slate
-		readyText.TextColor3 = ok and night or ink
+		ready.BackgroundColor3 = state.editor and teal or ok and gold or slate
+		readyText.TextColor3 = ok and not state.editor and night or ink
 		readyText.Text = state.editor and "Close" or team.ready and "Ready ✓" or (ok and "Ready" or "Pick 3 heroes")
-		place(notice,x,bottom+4,width-rw-9,(h-bottom-pad)*.52)
-		place(enemy,x,bottom+(h-bottom-pad)*.55,width-rw-9,(h-bottom-pad)*.43)
+		place(notice,x+inset,bottom+4,width-rw-2*inset-9,(h-bottom-margin)*.52)
+		place(enemy,x+inset,bottom+(h-bottom-margin)*.55,width-rw-2*inset-9,(h-bottom-margin)*.43)
 		local key = {w,h,scrollKey(),slot,table.concat(team.bag or {},"|"),team.gold,tostring(team.ready),state.side}
 		for _,u in ipairs(heroes) do
 			table.insert(key,u.code)
@@ -311,12 +404,6 @@ return function(parent,send)
         elseif page==1 then
 			local tier = tiers[filters[1]]
 			local list = Tiers.groups[state.side][tier]
-			local nextKey = state.side..tier
-			if nextKey~=atlasKey then
-				release()
-				atlas,image,unit=Gallery.art(list,Faces,state.side,tier)
-				atlasKey=nextKey
-			end
 			cols=math.clamp(math.floor((pw-5)/128),2,5)
 			cell=math.floor((pw-10-(cols-1)*8)/cols)
 			row=math.clamp(math.floor((bottom-sy-4)/math.ceil(#list/cols))-8,compact and 110 or 139,215)
@@ -334,17 +421,8 @@ return function(parent,send)
 				U.shade(art,tier=="Legendary" and rgb(90,57,42) or rgb(28,57,93),rgb(3,10,26))
 				local d=math.min(cell-10,row-58)
 				local ax,ay=(cell-8-d)/2,(row-56-d)/2
-				if image then
-					local portrait=place(Instance.new("ImageLabel"),ax,ay,d,d)
-					portrait.BackgroundTransparency=1
-					portrait.ImageRectSize=Vector2.new(unit,unit)
-					portrait.ImageRectOffset=Vector2.new((index-1)%5*unit,math.floor((index-1)/5)*unit)
-					portrait.ImageContent=image
-					portrait.Parent=art
-				else
-					Icons.draw(art,"hero",code,ax,ay,d,d)
-				end
-				place(label(b,v.name,ink,17,center),3,row-51,cell-6,22)
+				drawHero(art,code,ax,ay,d)
+                place(label(b,v.name,ink,17,center),3,row-51,cell-6,22)
 				local strip=place(box(b,"State",panel,edge),5,row-27,cell-10,22)
 				local status=v.locked and "Locked" or pick and ("✓  "..pick.."  •  Remove") or #heroes==3 and "Squad full" or "Select hero"
 				place(label(strip,status,pick and lit or canPick and gold or dim,14,center),2,0,cell-14,22)

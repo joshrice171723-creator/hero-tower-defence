@@ -11,6 +11,11 @@ db=[]
 def add(group,title,desc,file='',src='',crop=None,kind='Game asset',key=''):
  db.append(dict(group=group,title=title,desc=desc,file=file,src=src,crop=crop,kind=kind,key=key))
 for title,desc,file,src,kind in [
+ ('Winged Amethyst · All modals','Silver frame, centered gold wings, amethyst gems and navy panel. Preserve corners and extend edges. Use Crown.wingedSheet.','../outputs/WingedDesk.png','Crown','Design standard'),
+ ('Duel presets','Selected slots reuse the shop portrait across Free, Pass and Legendary.','presets.jpg','DuelDraft','Studio capture'),
+ ('Hero Duel stall','Direct choices with illustrated archer.','duel-menu.jpg','DuelClient','Studio capture'),
+ ('Hero Wars shield','Swiveling lobby crest · Blender source in outputs/HeroWars.blend','../outputs/HeroWars.png','HubScene','Render'),
+ ('Hero Duel · Archer source','Archer frame, three action buttons and close icon','../outputs/ArcherDesk.png','DuelClient','Sprite sheet'),
  ('Stall attendants','Comet Archer and Argent Knight at their counters','attendants.jpg','HubScene','Studio capture'),
  ('Lobby','Both registration stalls at player distance','lobby.jpg','HubScene','Studio capture'),
  ('Hero Duel draft','Previous layout • scheduled for redesign','../outputs/Draft.jpg','DuelDraft','Earlier build'),

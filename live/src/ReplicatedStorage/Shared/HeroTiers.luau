@@ -31,7 +31,7 @@ end
 function T.available(code,rights,enemyDraft)
     local tier=byCode[code]
     if tier=="Free" then return true end
-    if enemyDraft or not rights then return false end
+    if not rights or (enemyDraft and not (rights.test and game:GetService("RunService"):IsStudio())) then return false end
     if tier=="Pass" then return rights.passes~=nil and rights.passes[team[code]]==true end
     return tier=="Legendary" and rights.individual~=nil and rights.individual[code]==true
 end

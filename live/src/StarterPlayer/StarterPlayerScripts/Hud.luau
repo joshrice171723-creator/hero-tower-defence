@@ -941,7 +941,7 @@ local function updatePens()
             if seat.ready then ui.play.Caption.Text="Standby  ·  Cancel" end
         end
         ui.subtitle.Text=string.format("%d ready",q.ready)
-        if enemy and not countdown and seat.selecting then ui.title.Text="Rival pick · Free heroes" end
+        if enemy and not countdown and seat.selecting then ui.title.Text=game:GetService("RunService"):IsStudio() and "Rival pick" or "Rival pick · Free heroes" end
         if not seat.id then ui.title.Text="All seats taken" ui.subtitle.Text="Queue for the next opening" end
         if q.parked then
             ui.title.Text="Lobby  ·  Both fields busy"

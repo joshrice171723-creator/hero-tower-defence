@@ -908,10 +908,10 @@ local function lectern(b,base)
     b("Landing",gate*F(0,1.5,-4.5),27,3,9,chalk,M.Marble,play)
     b("Finish inlay",gate*F(0,3.06,-8.78),15.86,.11,.28,champagne,M.Metal,play)
     -- Floating lettering only. No opaque panel or overhead structure.
-    local shade=b("Match clock",gate*F(0,11.9,-4.5),26.5,15.6,.12,ink,M.Slate,play)
+    local shade=b("Match clock",gate*F(0,11.9,-4.5),26.5,15.6,.12,ink,M.Slate)
     shade.Transparency=1
     local time=face(shade,424,250,220)
-    time.Brightness=1.32
+    time.Enabled=false
     local word=title(time,0,.54,"TOWER",rgb(255,246,207),Enum.Font.GothamBlack)
     local clock=title(time,.54,.46,"--:--",rgb(255,206,99),Enum.Font.GothamBlack)
     for _,label in {word,clock} do
@@ -1090,48 +1090,15 @@ function A.hall(parent,hits)
         mountain(original,base)
         paving(original,base)
     end)
-    local brand=b("Studio crest",base*F(0,57,-34),46,17,.12,ink,M.Slate)
-    brand.Transparency=.999
-    -- Keep the gilded skyline mark readable from the rear arrival rows.
-    -- The lettering stays on its world plane and disappears behind stone.
-    local sign=face(brand,874,323,206)
-    local crest=brand.CFrame*F(0,8.17,0)
-    local amber=rgb(255,188,79)
-    b("Crown keep",crest*F(0,2.63,0),1.95,4.78,.38,amber,M.Neon)
-    b("Crown battlement",crest*F(0,5,0),2.53,.94,.46,ivory,M.Neon)
-    for _,s in {-1,1} do
-        local arm=crest*F(2.67*s,.68,0)*R(0,0,-s*.27)
-        b("Crown sweep",arm,5.53,.94,.34,amber,M.Neon)
-        b("Crown turret",arm*F(1.15*s,1.12,0),1.68,2.72,.38,amber,M.Neon)
-        b("Crown battlement",arm*F(1.15*s,2.44,0),2.07,.81,.46,ivory,M.Neon)
-        b("Gilded rule",brand.CFrame*F(14.13*s,3.9,0),6.9,.17,.23,gilt,M.Metal)
-    end
-    local function logo(y,h,t,colour)
-        local studio=y>.7
-        local tint=studio and ivory or rgb(255,246,193)
-        local width=studio and .68 or .84
-        local text=title(sign,y,h,t,tint,studio and Enum.Font.GothamBold or Enum.Font.Garamond,(1-width)/2,width)
-        text.TextStrokeTransparency=0
-        text.TextStrokeColor3=studio and ink or colour
-        local edge=Instance.new("UIStroke")
-        edge.Color=rgb(50,29,31)
-        edge.Thickness=studio and 2 or 5
-        edge.Transparency=.08
-        edge.Parent=text
-        if studio then
-            text.BackgroundTransparency=.19
-            text.BackgroundColor3=ink
-            text.BorderSizePixel=0
-        else
-            local leaf=Instance.new("UIGradient")
-            leaf.Rotation=90
-            leaf.Color=ColorSequence.new(ivory,amber)
-            leaf.Parent=text
-        end
-    end
-    logo(.005,.403,"HERO",warm)
-    logo(.39,.37,"TOWER DEFENCE",ivory)
-    logo(.78,.16,"BY TRASHY PANDA STUDIOS",warm)
+    local brand=b("Hero Wars fallback",base*F(0,31,-22)*R(math.rad(11),0,0),31.5,10,.12,ink,M.Slate)
+    brand.Transparency=1
+    local sign=face(brand,756,240,206)
+    local label=title(sign,.18,.64,"HERO WARS",ivory,Enum.Font.GothamBlack)
+    label.TextStrokeColor3=ink
+    label.TextStrokeTransparency=0
+    local leaf=Instance.new("UIGradient",label)
+    leaf.Rotation=90
+    leaf.Color=ColorSequence.new(ivory,warm)
     for i,c in wings do
         local colour=table.clone(c)
         if i==1 then colour.cloth=rgb(175,108,34) end

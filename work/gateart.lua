@@ -125,43 +125,70 @@ local function battleGates(root,hits)
             end
         end
         model.Parent=root
-        -- The champion preview yields an independent rig. Release the temporary
-        -- viewport immediately and upgrade the standby once the gallery loads.
         local team=Tiers.team[g.code]
         local actor,anchor,offset
         local archer=index==1
-        local greeted=-1
-        function site.greet()
-            greeted=os.clock()
-        end
         local function pose(now)
             local phase=now*(archer and 1.65 or 1.31)+index*2
-            local progress=math.clamp((now-greeted)/.72,0,1)
-            local bow=math.sin(progress*pi)^2
             local breath=math.sin(phase)*.045
             local turn=math.sin(phase*.57)*.052
-            -- Pivot at the counter so the shoulders lean toward the visitor.
-            local lean=archer and .12 or .18
-            local tilt=archer and .065*bow or 0
-            actor:PivotTo(anchor*F(0,breath-.1*bow,0)*R(-lean*bow,turn,tilt)*offset)
+            actor:PivotTo(anchor*F(0,breath,0)*R(0,turn,0)*offset)
         end
         local nextPose=0
         local motion=game:GetService("RunService").Heartbeat:Connect(function()
             if not actor or not model.Parent then return end
             local now=os.clock()
             if now<nextPose then return end
-            nextPose=now+(now-greeted<.75 and 1/30 or 1/15)
+            nextPose=now+1/15
             pose(now)
         end)
         model.Destroying:Once(function()
             motion:Disconnect()
-            site.greet=nil
         end)
+        -- Reuse the painted stand geometry without allocating another mesh or atlas.
+        local function galleryHero()
+            local pieces=workspace:FindFirstChild("Frostbound pieces")
+            local hall=pieces and pieces:FindFirstChild("Crossroads")
+            if not hall then return end
+            for _,stand in hall:GetChildren() do
+                if not stand:IsA("Model") or stand:GetAttribute("GalleryHero")~=g.code
+                    or stand:GetAttribute("GalleryState")~="Detailed" then continue end
+                local valid,parts=pcall(Pilot.standParts,g.code,stand)
+                if not valid then continue end
+                local pivot=stand:GetPivot()
+                local hero=Instance.new("Model")
+                hero.Name=g.attendant
+                hero.WorldPivot=F()
+                for _,part in parts do
+                    if part:GetAttribute("ArtStorage")~="Opaque" or part.TextureContent.SourceType.Name~="Opaque"
+                        or part.Transparency~=0 or part.LocalTransparencyModifier~=0 or not part.Archivable then
+                        hero:Destroy()
+                        return
+                    end
+                    local copy=part:Clone()
+                    copy:ClearAllChildren()
+                    copy.CFrame=pivot:ToObjectSpace(part.CFrame)
+                    copy.Parent=hero
+                end
+                local complete=pcall(Pilot.standParts,g.code,hero)
+                if complete then return hero end
+                hero:Destroy()
+            end
+        end
         local function mount()
-            local hero,view,_,size,center,ready=Pieces.preview(nil,g.code,team,false,true)
-            if not model.Parent or (actor and not ready) then view:Destroy() return false end
-            hero.Parent=nil
-            view:Destroy()
+            local hero=galleryHero()
+            local source="Gallery"
+            if not hero then
+                if actor then return false end
+                local preview,view,_rig,_size,_center,ready=Pieces.preview(nil,g.code,team,false,true)
+                preview.Parent=nil
+                view:Destroy()
+                hero=preview
+                source=ready and "Preview" or "Standby"
+            end
+            if not model.Parent then hero:Destroy() return false end
+            local box,size=hero:GetBoundingBox()
+            local center=box.Position
             -- The desk ends at 3.95 and the hanging trim starts near 7.4.
             -- Align the top even when the bow or shield limits the scale.
             local scale=math.min(6.6/size.Y,8.6/size.X,5.75/size.Z)
@@ -176,16 +203,14 @@ local function battleGates(root,hits)
             actor=hero
             pose(os.clock())
             hero.Parent=model
-            return ready
+            model:SetAttribute("AttendantSource",source)
+            return source=="Gallery"
         end
         task.defer(function()
-                if not model.Parent or mount() then return end
-                local unit={code=g.code,t=team,hero=true}
-                for _,delay in {.5,1,2,4,8,15,30} do
-                    task.wait(delay)
-                    if not model.Parent then return end
-                    if Pilot.fieldReady(unit) and mount() then return end
-                end
+            while model.Parent do
+                if mount() then return end
+                task.wait(1)
+            end
         end)
     end
 end

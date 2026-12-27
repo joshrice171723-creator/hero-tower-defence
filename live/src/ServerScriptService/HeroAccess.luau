@@ -37,13 +37,12 @@ function Access.join(p,waitForRights)
     active[p.UserId]=state
     local rights=state.rights
     if Run:IsStudio() then
-        local mode=script:GetAttribute("HeroTestMode")
-        local code=script:GetAttribute("HeroTestIndividual")
         rights.test=true
-        rights.passes[1]=mode=="Light" or mode=="Both"
-        rights.passes[2]=mode=="Dark" or mode=="Both"
-        if (mode=="Individual" or mode=="PassAndIndividual") and T.isLegendary(code) then
-            rights.individual[code]=true
+        for side,group in T.groups do
+            rights.passes[side]=true
+            for _,hero in group.Legendary do
+                rights.individual[hero]=true
+            end
         end
         return
     end

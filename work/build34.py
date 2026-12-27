@@ -17,7 +17,7 @@ def module(data,name):
  m=re.search(rb'<string name="Name">'+name.encode()+rb'</string>\s*<string name="Source"><!\[CDATA\[(.*?)\]\]>',data,re.S)
  assert m,name
  return m
-for name in ['Pilot','DuelMap','HubLayout','HubScene','SocialHub','Field','DuelClient','DuelServer','PlazaArt','Hud','Engine']:
+for name in ['Pilot','DuelMap','HubLayout','HubScene','SocialHub','Field','DuelClient','DuelServer','PlazaArt','Hud','Engine','Crown','DuelDraft','HeroAccess','HeroTiers']:
  m=module(data,name)
  s=m[1].decode().replace('\r\n','\n')
  if name=='DuelMap':
@@ -27,7 +27,6 @@ for name in ['Pilot','DuelMap','HubLayout','HubScene','SocialHub','Field','DuelC
   before('local function build()',lua('gateart').replace('M.Leather','M.Wood'))
   after('updateBoard=PlazaArt.hall(root,hits)','\n    battleGates(root,hits)')
  if name=='SocialHub':
-  after('local status={transfer=', '') 
   change('local status={transfer=', 'local status={gate=Plaza.gateAt(a.seat.x,a.seat.y),transfer=')
   before('    function hub.leave(p)','''    function hub.gate(p)
         local a=members[p]
@@ -135,6 +134,8 @@ for name in ['Pilot','DuelMap','HubLayout','HubScene','SocialHub','Field','DuelC
   change('mine.firstPerson=firstPerson','mine.firstPerson=conceal')
   change('p.LocalTransparencyModifier=firstPerson and 1 or 0','p.LocalTransparencyModifier=conceal and 1 or 0')
   change('.."   •   Lobby in "..s.time.."s"','.."   •   Level "..(P:GetAttribute("DuelLevel") or 1).."   •   Lobby in "..s.time.."s"')
+ if name=='DuelDraft':s='local wingedSheet=require(script.Parent.Crown).wingedSheet\n'+s
+ if name=='Crown':before('return Crown\n',lua('winged').replace('__ARCHER_TEXTURE__',__import__('base64').b64encode(Path('desk.zst').read_bytes()).decode()))
  exec(Path('extras.py').read_text())
  data=data[:m.start(1)]+s.encode()+data[m.end(1):]
 data=data.replace(b'v03.33',b'v03.37')
@@ -153,4 +154,3 @@ with zipfile.ZipFile('update.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
  for k in changed:z.writestr(k,module(data,k)[1])
  z.writestr('sha',hashlib.sha256(data).hexdigest())
 print(hashlib.sha256(data).hexdigest())
-
