@@ -21,3 +21,9 @@ This Windows workstation also has Start-Rojo.ps1 and a local Rojo executable in 
 
 Compiled places, local host configuration, credentials and executables stay outside Git.
 The Illustrations tab displays the original premium hero art. To refresh these 30 tiles, run python design/premium.py from the project root with Pillow and zstd, then run python design/index.py.
+
+## Live hero browser
+
+Run Start-Design-Studio.ps1 for the local watcher at http://127.0.0.1:49381/design/index.html. Use Node 26, Python 3.12 and the official Luau CLI at work/luau/luau.exe. Only run with trusted project code. The generator evaluates selected local game modules. Watch mode rebuilds supported Luau data after changes to live/src. Directly opening design/index.html shows the last built snapshot.
+
+Click a hero to inspect the detailed mesh, backup, artwork, linked modules, skills and estimated geometry cost. Drag either preview, use the wheel or zoom slider, and switch clips. Poses come from procedural game code sampled at 24 fps. The detailed model uses retargeted joint transforms. This preview excludes Roblox Animator tracks, named spell effects and bespoke external FX controllers. The gallery links matching source files without simulating an entire match. New heroes need matching tier, catalog, art and rig definitions. The viewer uses Three.js under design/vendor/THREE-LICENSE.txt.

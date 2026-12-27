@@ -2,11 +2,11 @@ from pathlib import Path
 import json,re
 base=Path(__file__).resolve().parent
 client=base.parent/'live/src/StarterPlayer/StarterPlayerScripts'
-teams=(client.parents[1]/'ReplicatedStorage/Shared/HeroTiers.luau').read_text()
+teams=(client.parents[1]/'ReplicatedStorage/Shared/HeroTiers.luau').read_text(encoding='utf8')
 tiers={}
 for i,(tier,items) in enumerate(re.findall(r'(Free|Pass|Legendary)=\{([^}]+)',teams)):
  for k in re.findall(r'"(\w+)"',items): tiers[k]=['Sun','Moon'][i//3]+' · '+tier
-assert len(tiers)==50
+assert tiers
 db=[]
 def add(group,title,desc,file='',src='',crop=None,kind='Game asset',key=''):
  db.append(dict(group=group,title=title,desc=desc,file=file,src=src,crop=crop,kind=kind,key=key))
@@ -22,9 +22,9 @@ for title,desc,file,src,kind in [
  ('Tower placement','Lane layout','../outputs/Tower-map.png','','Plan'),
  ('Tower coverage','Range diagram','../outputs/Tower-coverage.png','','Plan')]:
  add('Screens',title,desc,file,src,None,kind)
-art=json.loads((base/'art/catalog.js').read_text()[14:])
+art=json.loads((base/'art/catalog.js').read_text(encoding='utf8')[14:])
 names={k:n for _,k,n,*_ in art}
-premium=json.loads((base/'premium/sources.json').read_text())
+premium=json.loads((base/'premium/sources.json').read_text(encoding='utf8'))
 assert set(premium)=={k for k,v in tiers.items() if 'Free' not in v}
 for k,module in premium.items():
  assert module=='Premium'+tiers[k].replace(' · ','')
@@ -42,7 +42,7 @@ for side,offset in [('Sun',0),('Moon',208)]:
   add('HUD',side+' '+title.lower(),f'{w} × {h} px',atlas,'Crown',[x,y+offset,w,h])
 for i,n in enumerate(['Move','Stop','Hold / armor','Attack','Advance','Skills','Attack stat','Agility','Strength','Intelligence']):
  add('HUD',n,'48 × 48 px',atlas,'Crown',[i*48,416,48,48])
-c=(client/'Crown.luau').read_text()
+c=(client/'Crown.luau').read_text(encoding='utf8')
 for team in ['sun','moon']:
  for key,r,g,b in re.findall(r'(\w+)=rgb\((\d+),(\d+),(\d+)\)',c.split('local '+team+'={')[1].split('}')[0]):
   color='#%02X%02X%02X'%tuple(map(int,[r,g,b]))

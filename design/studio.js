@@ -31,8 +31,18 @@ function render(){
  if(a.group!=='Modules')b.append(preview(a));b.append(m);grid.append(b)
  })
 }
+let disposeProfile;
+function clearProfile(){
+ disposeProfile?.();disposeProfile=null;dlg.classList.remove('profile','moon');dlg.removeAttribute('aria-labelledby')
+}
+dlg.addEventListener('close',clearProfile);
 function openCard(i){
+ clearProfile();
  at=(i+list.length)%list.length;const a=list[at],d=$('#detail');d.replaceChildren();
+ if(['Heroes','Portraits'].includes(a.group)&&window.heroData?.[a.key]){
+   disposeProfile=showProfile(a,window.heroData[a.key],d);
+   if(!dlg.open)dlg.showModal();dlg.scrollTop=0;return
+ }
  if(a.group!=='Modules')d.append(preview(a));
  d.append(create('h2',a.title),create('p',[a.kind,a.desc,a.key!==a.desc?a.key:''].filter(Boolean).join('  ·  ')));
  if(a.functions?.length)d.append(create('pre',a.functions.join('\n')));
@@ -45,5 +55,29 @@ function openCard(i){
  if(!dlg.open)dlg.showModal();dlg.scrollTop=0
 }
 $('#prev').onclick=()=>openCard(at-1);$('#next').onclick=()=>openCard(at+1);$('#close').onclick=()=>dlg.close();
-dlg.addEventListener('keydown',e=>{if(e.key==='ArrowRight')openCard(at+1);if(e.key==='ArrowLeft')openCard(at-1)});
+dlg.addEventListener('keydown',e=>{if(e.target.matches('select,input,canvas'))return;if(e.key==='ArrowRight')openCard(at+1);if(e.key==='ArrowLeft')openCard(at-1)});
 $('#reset').onclick=()=>{q.value='';sel.selectedIndex=0;render()};q.oninput=()=>{if(q.value){tab='All';sel.selectedIndex=0}render()};sel.onchange=render;render()
+if(/^https?:$/.test(location.protocol)){
+ const url=new URL(location.href),key=url.searchParams.get('hero');
+ if(key){
+   const index=list.findIndex(a=>a.key===key);
+   if(index>=0)openCard(index);
+   url.searchParams.delete('hero');history.replaceState(null,'',url)
+ }
+ let version;
+ async function checkVersion(){
+   try{
+     const response=await fetch('/version',{cache:'no-store'});
+     if(response.ok){
+       const current=(await response.json()).version;
+       if(version!=null&&current&&current!==version){
+         if(dlg.open&&disposeProfile)url.searchParams.set('hero',list[at].key);
+         location.replace(url);return
+       }
+       version=current
+     }
+   }catch{/* The local server may be restarting. */}
+   setTimeout(checkVersion,4000)
+ }
+ checkVersion()
+}
