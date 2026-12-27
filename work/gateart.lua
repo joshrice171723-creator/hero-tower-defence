@@ -128,21 +128,53 @@ local function battleGates(root,hits)
         -- The champion preview yields an independent rig. Release the temporary
         -- viewport immediately and upgrade the standby once the gallery loads.
         local team=Tiers.team[g.code]
-        local actor
+        local actor,anchor,offset
+        local archer=index==1
+        local greeted=-1
+        function site.greet()
+            greeted=os.clock()
+        end
+        local function pose(now)
+            local phase=now*(archer and 1.65 or 1.31)+index*2
+            local progress=math.clamp((now-greeted)/.72,0,1)
+            local bow=math.sin(progress*pi)^2
+            local breath=math.sin(phase)*.045
+            local turn=math.sin(phase*.57)*.052
+            -- Pivot at the counter so the shoulders lean toward the visitor.
+            local lean=archer and .12 or .18
+            local tilt=archer and .065*bow or 0
+            actor:PivotTo(anchor*F(0,breath-.1*bow,0)*R(-lean*bow,turn,tilt)*offset)
+        end
+        local nextPose=0
+        local motion=game:GetService("RunService").Heartbeat:Connect(function()
+            if not actor or not model.Parent then return end
+            local now=os.clock()
+            if now<nextPose then return end
+            nextPose=now+(now-greeted<.75 and 1/30 or 1/15)
+            pose(now)
+        end)
+        model.Destroying:Once(function()
+            motion:Disconnect()
+            site.greet=nil
+        end)
         local function mount()
             local hero,view,_,size,center,ready=Pieces.preview(nil,g.code,team,false,true)
             if not model.Parent or (actor and not ready) then view:Destroy() return false end
             hero.Parent=nil
             view:Destroy()
-            local scale=math.min(8.45/size.Y,9.1/size.X,6.3/size.Z)
+            -- The desk ends at 3.95 and the hanging trim starts near 7.4.
+            -- Align the top even when the bow or shield limits the scale.
+            local scale=math.min(6.6/size.Y,8.6/size.X,5.75/size.Z)
             hero:ScaleTo(hero:GetScale()*scale)
-            hero:PivotTo(base*F(center.X*scale,.68+(size.Y/2-center.Y)*scale,-7.58+center.Z*scale)*R(0,pi,0))
+            anchor=base*F(0,3.95,-7.15)*R(0,pi,0)
+            offset=F(-center.X*scale,3.43-(center.Y+size.Y/2)*scale,-center.Z*scale)
             for _,p in hero:GetDescendants() do register(p) end
             if actor then
                 for _,p in actor:GetDescendants() do hits[p]=nil end
                 actor:Destroy()
             end
             actor=hero
+            pose(os.clock())
             hero.Parent=model
             return ready
         end

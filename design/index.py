@@ -11,6 +11,7 @@ db=[]
 def add(group,title,desc,file='',src='',crop=None,kind='Game asset',key=''):
  db.append(dict(group=group,title=title,desc=desc,file=file,src=src,crop=crop,kind=kind,key=key))
 for title,desc,file,src,kind in [
+ ('Stall attendants','Comet Archer and Argent Knight at their counters','attendants.jpg','HubScene','Studio capture'),
  ('Lobby','Both registration stalls at player distance','lobby.jpg','HubScene','Studio capture'),
  ('Hero Duel draft','Previous layout • scheduled for redesign','../outputs/Draft.jpg','DuelDraft','Earlier build'),
  ('Dialogue & trio picker','Visual direction only • layout unapproved','../outputs/Dialogue-concept.png','','Concept'),
