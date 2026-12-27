@@ -99,7 +99,7 @@ local function template(name,source,precise)
 end
 -- Keep landmark terrain resident. Stream complete display sets as the camera moves.
 -- Limits apply to unique dynamic templates, never to instance counts or gameplay.
-local ceiling,slotLimit=56000,42
+local ceiling,slotLimit=84000,63
 local capacity,blockedUntil,readyAt,misses=ceiling,0,0,0
 local recoverAt=0
 local paintRefs,pinned={}, {ArmyColor=true}

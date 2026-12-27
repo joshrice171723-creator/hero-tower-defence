@@ -17,7 +17,7 @@ def module(data,name):
  m=re.search(rb'<string name="Name">'+name.encode()+rb'</string>\s*<string name="Source"><!\[CDATA\[(.*?)\]\]>',data,re.S)
  assert m,name
  return m
-for name in ['DuelMap','HubLayout','HubScene','SocialHub','Field','DuelClient','DuelServer','PlazaArt','Hud','Engine']:
+for name in ['Pilot','DuelMap','HubLayout','HubScene','SocialHub','Field','DuelClient','DuelServer','PlazaArt','Hud','Engine']:
  m=module(data,name)
  s=m[1].decode().replace('\r\n','\n')
  if name=='DuelMap':

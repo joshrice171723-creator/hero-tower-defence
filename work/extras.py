@@ -8,3 +8,5 @@ if name=='DuelClient':before('lobby=function(show,s,transmit)','talk=talk,')
 s=s.replace('Step onto a portal to choose a battle','Click a battle stall to sign up').replace('Step onto a portal','Visit a battle stall')
 if name=='HubScene':
  change('    return result and hits[result.Instance]', '    local site=result and hits[result.Instance]\n    if site and site.greet then site.greet() end\n    return site')
+if name=='Pilot':
+ change('local ceiling,slotLimit=56000,42','local ceiling,slotLimit=84000,63')
