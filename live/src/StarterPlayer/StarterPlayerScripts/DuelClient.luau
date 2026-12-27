@@ -33,6 +33,7 @@ leave.Position=UDim2.new(1,-98,0,7) leave.ZIndex=90 leave.Visible=false
 local state,phase,screen,scene,draft,mouse,icon,fov,reticle
 local yaw,pitch,lastMove,fire,attack=0,-.1,0,false,0
 local actors,drops,buttons={},{},{}
+local reduced=false
 local aim=V(1,0,0)
 local function gem(parent,size,c,frame,shape)
     local p=Instance.new("Part") p.Anchored=true p.CastShadow=false
@@ -122,7 +123,7 @@ local function renderHero(side,h,dt,now)
         local turn=math.atan2(-dir.X,-dir.Z)-a.yaw
         a.yaw+=math.atan2(math.sin(turn),math.cos(turn))*(1-math.exp(-24*dt))
     end
-    local intro=math.max(0,1-(now-a.birth)/.36)
+    local intro=(reduced or game:GetService("GuiService").ReducedMotionEnabled) and 0 or math.max(0,1-(now-a.birth)/.36)
     local base=F(Map.offset+a.pos+V(0,a.base+intro*1.2,0))*R(0,a.yaw+intro^2*math.pi*2,0)
     local r=a.motion
     if not r then a.model:PivotTo(base) return end
@@ -221,7 +222,7 @@ local function contactDust(target,c)
 end
 -- Brief lens-edge response. Never rotate the camera or move the crosshair.
 local function lensCue(c)
-    if game:GetService("GuiService").ReducedMotionEnabled then return end
+    if reduced or game:GetService("GuiService").ReducedMotionEnabled then return end
     for i=0,1 do
         local edge=Instance.new("Frame")
         edge.BorderSizePixel=0 edge.BackgroundColor3=c edge.BackgroundTransparency=.78
@@ -550,6 +551,85 @@ end
 local firstPerson=false
 local viewChoice={}
 local currentCode,boom,lastDir=nil,1,Vector3.zero
+local function touchBattle()
+    local pad=Instance.new("Frame",screen)
+    pad.ZIndex=12 pad.Name="TouchCombat" pad.BackgroundTransparency=1 pad.Size=UDim2.fromScale(1,1)
+    buttons.pad=pad
+    local function control(label,w,h,fn)
+        local o=text(pad,label,0,0,w,h,ice,fn)
+        o.ZIndex=13 o.Name=label o.TextSize=13 o.BackgroundTransparency=.16
+        o.UICorner.CornerRadius=UDim.new(.4,0)
+        return o
+    end
+    local function stick(input)
+        local base=pad.Stick
+        local d=(Vector2.new(input.Position.X,input.Position.Y)-base.AbsolutePosition-base.AbsoluteSize/2)/(base.AbsoluteSize.X*.34)
+        d=d/math.max(1,d.Magnitude)
+        touchDir=d.Magnitude<.13 and V() or V(d.X,0,d.Y)
+        base.Thumb.Position=UDim2.fromScale(.5+.34*d.X,.5+.34*d.Y)
+    end
+    local base=control("Stick",106,106,function()end)
+    base.Text="" base.BackgroundTransparency=.48 base.UICorner.CornerRadius=UDim.new(.5,0)
+    local thumb=Instance.new("Frame",base)
+    thumb.ZIndex=14 thumb.Name="Thumb" thumb.Size=UDim2.fromScale(.39,.39) thumb.BackgroundColor3=ice
+    thumb.BackgroundTransparency=.22 thumb.AnchorPoint=Vector2.new(.5,.5)
+    thumb.Position=UDim2.fromScale(.5,.5)
+    Instance.new("UICorner",thumb).CornerRadius=UDim.new(.5,0)
+    base.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.Touch and not buttons.walkFinger then buttons.walkFinger=i stick(i) end
+    end)
+    buttons.stick=stick
+    local attackKey=control("Attack",72,62,function()end)
+    attackKey.TextColor3=gold attackKey.UIStroke.Color=gold
+    attackKey.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.Touch and not buttons.fireFinger then
+            buttons.fireFinger=i send("attack",aim) attack=os.clock()
+        end
+    end)
+    buttons.guard=control("Guard",66,46,function()send("guard",aim)end)
+    buttons.step=control("Dash",66,46,function()send("dash",aim)end)
+    local jump=control("Jump",62,44,function()send("jump")end)
+    local view=control("View",58,42,function()firstPerson=not firstPerson end)
+    local motion=control("Motion",88,42,function()reduced=not reduced end)
+    local swaps={}
+    for i=1,3 do
+        swaps[i]=control("Hero"..i,48,44,function()
+            local team=state.teams[state.side]
+            if team.swapCd<=0 and team.active~=i and team.heroes[i].hp>0 then send("swap",i) end
+        end)
+    end
+    local function layout()
+        local size=screen.AbsoluteSize
+        local scale=math.clamp(math.min(size.X/760,size.Y/394),.82,1.3)
+        local bottom=math.min(1,size.X/918,size.Y/490)*142+8
+        local function place(o,x,y,w,h,right,lower)
+            o.Size=px(math.round(w*scale),math.round(h*scale))
+            o.Position=UDim2.new(right and 1 or 0,math.round(x*scale),lower and 1 or 0,math.round(y*scale)-(lower and bottom or 0))
+            o.TextSize=math.max(11,math.round(13*scale))
+        end
+        place(base,15,-113,108,108,false,true)
+        place(attackKey,-83,-70,74,64,true,true)
+        place(buttons.guard,-155,-53,66,47,true,true)
+        place(buttons.step,-155,-106,66,47,true,true)
+        place(jump,-78,-121,66,45,true,true)
+        place(view,9,6,56,42)
+        place(motion,70,6,86,42)
+        for i,o in swaps do place(o,9+(i-1)*51,51,46,44) end
+        buttons.status.Size=px(math.max(120,math.min(360,size.X-326*scale)),43)
+        buttons.status.TextSize=size.X<715 and 10 or 13
+        buttons.board.Visible=false buttons.hints.Visible=false
+    end
+    buttons.mobileUpdate=function(team)
+        motion.Text=(reduced or game:GetService("GuiService").ReducedMotionEnabled) and "Motion: Low" or "Motion: Full"
+        for i,o in swaps do
+            local h=team.heroes[i]
+            o.Text=h.hp<=0 and "Out" or i==team.active and ("• "..i) or team.swapCd>0 and string.format("%.1f",math.ceil(team.swapCd*10)/10) or ("Tag "..i)
+            o.TextColor3=i==team.active and gold or h.hp<=0 and Color3.fromRGB(150,150,150) or ice
+        end
+    end
+    screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    layout()
+end
 local function battle()
     currentCode=nil boom=1 lastDir=Vector3.zero
     scene=Instance.new("Folder") scene.Name="Hero Duel" scene.Parent=workspace
@@ -578,23 +658,7 @@ local function battle()
     buttons.updateHero=duelConsole(bar,state.side)
     buttons.status=text(screen,"",0,7,360,42,ice)
     buttons.status.AnchorPoint=Vector2.new(.5,0) buttons.status.Position=UDim2.new(.5,0,0,7)
-    if UIS.TouchEnabled then
-        buttons.guard=text(screen,"Guard",0,0,64,46,ice,function()send("guard",aim)end)
-        buttons.guard.Position=UDim2.new(1,-148,1,-208)
-        buttons.step=text(screen,"Dash",0,0,64,52,ice,function()send("dash",aim)end)
-        buttons.step.Position=UDim2.new(1,-148,1,-148)
-        buttons.view=text(screen,"View",0,0,58,44,ice,function()firstPerson=not firstPerson end)
-        buttons.view.Position=UDim2.new(1,-164,0,7)
-        buttons.hints.Visible=false
-        local jump=text(screen,"Jump",0,0,68,46,ice,function()send("jump")end) jump.Position=UDim2.new(1,-78,1,-208)
-        local shoot=text(screen,"Fire",0,0,68,52,gold,function()send("attack",aim)end) shoot.Position=UDim2.new(1,-78,1,-148)
-        for i,d in {V(0,0,-1),V(-1,0,0),V(1,0,0),V(0,0,1)} do
-            local key=text(screen,({"▲","◀","▶","▼"})[i],0,0,44,44,ice,function()end)
-            key.Position=UDim2.new(0,55+d.X*44,1,-202+d.Z*44)
-            key.InputBegan:Connect(function(v)if v.UserInputType==Enum.UserInputType.Touch then touchDir=d end end)
-            key.InputEnded:Connect(function(v)if v.UserInputType==Enum.UserInputType.Touch then touchDir=V() end end)
-        end
-    end
+    if UIS.PreferredInput==Enum.PreferredInput.Touch then touchBattle() end
 end
 local bagOpen,bagPanel,bagKey,nearLoot=false,nil,nil,nil
 
@@ -630,7 +694,15 @@ local function inventory()
     end
     panel.CanvasSize=px(0,228+#(t.bag or {})*36)
 end
-local function toggle() bagOpen=not bagOpen fire=false inventory() end
+local function resetTouch()
+    buttons.walkFinger=nil buttons.fireFinger=nil touchDir=V()
+    if buttons.pad then buttons.pad.Stick.Thumb.Position=UDim2.fromScale(.5,.5) end
+end
+local function toggle()
+    bagOpen=not bagOpen fire=false resetTouch()
+    if buttons.pad then buttons.pad.Visible=not bagOpen end
+    inventory()
+end
 local function pickup() if nearLoot then send("loot",nearLoot.id) end end
 local function items(h)
     local keep={}
@@ -881,6 +953,11 @@ local function refresh(s)
             buttons.openBag=toggle
             buttons.bag=text(screen,"[B]  Bag",0,49,88,36,gold,toggle)
             buttons.bag.Position=UDim2.new(1,-98,0,49)
+            if buttons.pad then
+                buttons.bag.Text="Bag"
+                buttons.bag.ZIndex=13
+                buttons.bag.Position=UDim2.new(1,-98,0,44)
+            end
             buttons.loot=text(screen,"",0,0,225,38,gold,pickup)
             buttons.loot.Position=UDim2.new(.5,-112,.65,0)
         else
@@ -923,6 +1000,7 @@ local function refresh(s)
     for i,h in team.heroes do
         local b=buttons["tag"..i]
         b.Text=string.format("%d   %s   %d HP",i,h.name,math.max(0,h.hp))
+        if team.swapCd>0 and i~=team.active and h.hp>0 then b.Text=string.format("Swap in %.1fs",math.ceil(team.swapCd*10)/10) end
         b.TextColor3=h.hp<=0 and Color3.fromRGB(150,150,150) or i==team.active and gold or ice
     end
     local rows={"HERO DUEL    •    KOs    PTS"}
@@ -934,7 +1012,7 @@ local function refresh(s)
     if buttons.guard then
         buttons.guard.Text=s.guard>0 and ("Guard "..math.ceil(s.guard)) or "Guard"
         buttons.step.Text=s.dash>0 and ("Dash "..math.ceil(s.dash)) or "Dash"
-        for _,control in {buttons.guard,buttons.step,buttons.view} do control.Visible=not bagOpen end
+        buttons.mobileUpdate(team)
     end
     buttons.updateHero(active)
     syncCover(s.broken)
@@ -951,6 +1029,7 @@ UIS.InputBegan:Connect(function(i,busy)
     if i.UserInputType==Enum.UserInputType.MouseButton2 and not bagOpen and held(keys.LeftAlt)==0 then
         local t=state.teams[state.side]
         heldAt=os.clock() chargeCode=t.heroes[t.active].code fire=false send("charge")
+    elseif k==keys.M then reduced=not reduced
     elseif k==keys.V then firstPerson=not firstPerson
     elseif k==keys.G and not bagOpen then send("guard",aim)
     elseif k==keys.C then send("dash",aim)
@@ -971,11 +1050,20 @@ UIS.InputEnded:Connect(function(i)
     end
 end)
 UIS.WindowFocusReleased:Connect(function()
-    if phase=="fight" then send("move",0,0) lastDir=V() end
+    if phase=="fight" then resetTouch() send("move",0,0) lastDir=V() end
     fire=false
     if heldAt then heldAt=nil send("cancel") end
 end)
+UIS.InputEnded:Connect(function(i)
+    if i==buttons.walkFinger then
+        buttons.walkFinger=nil touchDir=V()
+        buttons.pad.Stick.Thumb.Position=UDim2.fromScale(.5,.5)
+    end
+    if i==buttons.fireFinger then buttons.fireFinger=nil end
+end)
 UIS.InputChanged:Connect(function(i,busy)
+    if i==buttons.walkFinger then buttons.stick(i) return end
+    if i==buttons.fireFinger then return end
     if phase=="fight" and not busy and not bagOpen and i.UserInputType==Enum.UserInputType.Touch then
         yaw-=i.Delta.X*.005 pitch=math.clamp(pitch-i.Delta.Y*.005,-1.1,.84)
     end
@@ -985,7 +1073,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     if phase~="fight" then return end
     local s=state
     local camera=workspace.CurrentCamera
-    local free=bagOpen or (UIS.TouchEnabled and not UIS.MouseEnabled) or UIS:GetFocusedTextBox()~=nil or held(keys.LeftAlt)>0 or game:GetService("GuiService").MenuIsOpen
+    local free=bagOpen or buttons.pad~=nil or (UIS.TouchEnabled and not UIS.MouseEnabled) or UIS:GetFocusedTextBox()~=nil or held(keys.LeftAlt)>0 or game:GetService("GuiService").MenuIsOpen
     UIS.MouseBehavior=free and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
     UIS.MouseIconEnabled=free
     if not free then
@@ -1103,7 +1191,8 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
             lastDir=dir lastMove=now
         end
     end
-    if fire and not free and now-attack>.12 then send("attack",aim) attack=now end
+    if buttons.pad and game:GetService("GuiService").MenuIsOpen then resetTouch() end
+    if ((fire and not free) or (buttons.fireFinger and not bagOpen)) and now-attack>.12 then send("attack",aim) attack=now end
 end)
 Event.OnClientEvent:Connect(refresh)
 return {

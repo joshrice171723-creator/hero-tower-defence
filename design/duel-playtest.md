@@ -27,3 +27,11 @@ Desktop visual review, subjective. Target visibility 7/10. The rival is visible,
 [Previous close combat](duel-fade.jpg) and [new swing](duel-sweep.jpg) show different moments in Studio at the same desktop view. The blade edge is clear against dark armor. The small floor streaks compete with the HUD. Subjective swing readability 7/10.
 
 The test used the Casual 1v1 remote with three heroes and scripted guard and attack inputs against the bot. It reached ended. The client received 42 melee cues, 66 contacts across both sides, four blocked events and at least one counter flag. Counts are events, not player damage totals. No changes to damage or cooldowns. The 1.55-second retaliation window is a feedback rule. The screen edge pulse respects Reduced Motion. The counter label, reduced-motion behavior and mobile performance still need visual checks.
+
+## Touch controls
+
+Studio desktop preview used a temporary 844 x 390 [phone frame](duel-phone-frame.jpg) and 1024 x 720 [tablet frame](duel-tablet-frame.jpg). The world and Leave button still use desktop bounds. These captures show the scaled interface, not a device emulator. The test override was removed.
+
+A Casual 1v1 reached the result phase. Studio mouse clicks selected Low motion, switched to Glass Magus and Comet Archer, and changed the camera to 78 degrees. The swap countdown displayed 0.1. Subjective layout grades are 6/10 phone, 7/10 tablet. The phone console still wraps some health values and shows keyboard shortcuts. Touch-only thumbstick and sustained attack, simultaneous fingers and device safe areas require a physical device test.
+
+Touch controls use preferred input at battle start. M toggles reduced motion on desktop. The system motion setting takes priority.
