@@ -483,6 +483,7 @@ local function fight(m)
             if flat.Magnitude>.01 and b.guardDir:Dot(flat.Unit)>=.5 then
                 if not b.guardFlash and #m.fx<40 then
                     b.guardFlash=true
+                    b.returnTarget,b.returnUntil=a,E.time+1.55
                     table.insert(m.fx,{kind="blocked",source=b.duelSlot,pos=b.pos,dir=b.guardDir})
                 end
                 return 0
@@ -497,7 +498,9 @@ local function fight(m)
         t.lastHit=E.time
         t.totalDamage=(t.totalDamage or 0)+n
         if b.hp<=0 then t.knockouts=(t.knockouts or 0)+1 end
-        if #m.fx<40 then table.insert(m.fx,{kind="contact",source=a.duelSlot,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
+        local counter=a.returnTarget==b and E.time<=a.returnUntil and a.inDuel and n>0
+        if counter then a.returnTarget=nil end
+        if #m.fx<40 then table.insert(m.fx,{kind="contact",counter=counter,source=a.duelSlot,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
     end
     E.heroDuel=function() tick(m) end
     for side,t in m.teams do

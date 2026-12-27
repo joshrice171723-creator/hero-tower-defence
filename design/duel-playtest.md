@@ -21,3 +21,9 @@ The [first result screen](result-before.jpg) lost the arena. The client now reta
 The Studio client joined Casual 1v1 through DuelEvent with the same three heroes. The [melee capture](duel-fade.jpg) shows Rift Slayer fading in front of Horn Warchief. The client checks sightlines from both camera and hero and changes only local transparency. The [defeat countdown](result-after.jpg) shows the arena at 12 seconds. Crossroads returned afterward.
 
 Desktop visual review, subjective. Target visibility 7/10. The rival is visible, though overlapping armor still adds clutter. Result readability 8/10. The countdown is clear and the arena remains visible. No new ranked, touch or network tests.
+
+## Melee feedback
+
+[Previous close combat](duel-fade.jpg) and [new swing](duel-sweep.jpg) show different moments in Studio at the same desktop view. The blade edge is clear against dark armor. The small floor streaks compete with the HUD. Subjective swing readability 7/10.
+
+The test used the Casual 1v1 remote with three heroes and scripted guard and attack inputs against the bot. It reached ended. The client received 42 melee cues, 66 contacts across both sides, four blocked events and at least one counter flag. Counts are events, not player damage totals. No changes to damage or cooldowns. The 1.55-second retaliation window is a feedback rule. The screen edge pulse respects Reduced Motion. The counter label, reduced-motion behavior and mobile performance still need visual checks.

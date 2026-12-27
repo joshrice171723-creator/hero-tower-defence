@@ -82,3 +82,90 @@ if name=='DuelClient':
             if part:IsA("BasePart") then part.LocalTransparencyModifier=fade end
         end
     end''')
+
+# Duel combat cues. The server classifies feedback without modifying damage.
+if name=='DuelServer':
+ change('b.guardFlash=true','''b.guardFlash=true
+                    b.returnTarget,b.returnUntil=a,E.time+1.55''')
+ change('if #m.fx<40 then table.insert(m.fx,{kind="contact",source=a.duelSlot,','''local counter=a.returnTarget==b and E.time<=a.returnUntil and a.inDuel and n>0
+        if counter then a.returnTarget=nil end
+        if #m.fx<40 then table.insert(m.fx,{kind="contact",counter=counter,source=a.duelSlot,''')
+if name=='DuelClient':
+ change('local function effect(e)', '''local function bladeArc(start,finish,color)
+    local d=finish-start
+    local dir=V(d.X,0,d.Z)
+    if dir.Magnitude<.05 then return end
+    local pivot=CFrame.lookAt(start,start+dir)*R(0,0,.34)
+    local radius=math.clamp(dir.Magnitude,2.6,6)
+    local tween=game:GetService("TweenService")
+    -- A curved, tapered edge with a wider translucent wake.
+    for layer=1,2 do
+        local function point(i)
+            return (pivot*R(0,1.08-i*.18,0)*F(0,0,-radius+(layer-1)*.26)).Position
+        end
+        for i=1,12 do
+            local a,b=point(i-1),point(i)
+            local width=.04+math.sin((i-.5)*math.pi/12)*.15
+            local p=gem(scene,V(width*layer,width*layer,(a-b).Magnitude+.045),
+                layer==1 and color:Lerp(Color3.new(1,1,1),.64) or color,
+                CFrame.lookAt((a+b)/2,b),Enum.PartType.Block)
+            p.Name="BladeSweep"
+            p.Transparency=1
+            local delay=i*.007
+            tween:Create(p,TweenInfo.new(.025,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,0,false,delay),
+                {Transparency=layer==1 and .08 or .48}):Play()
+            task.delay(delay+.03,function()
+                if p.Parent then tween:Create(p,TweenInfo.new(.19),{Transparency=1,Size=V(.02,.02,p.Size.Z)}):Play() end
+            end)
+            game.Debris:AddItem(p,.34)
+        end
+    end
+end
+local function contactDust(target,c)
+    local ground=Map.ground(target,state.broken)
+    if math.abs(target.Y-ground.Y)>1.7 then return end
+    local center=F(Map.offset+ground+V(0,.12,0))
+    for i=1,9 do
+        local axis=center*R(0,i*math.pi*2/9,0)
+        local p=gem(scene,V(.16,.09,.9),c,axis*F(0,0,-.85),Enum.PartType.Block)
+        p.Transparency=.25
+        game:GetService("TweenService"):Create(p,TweenInfo.new(.26),{
+            CFrame=axis*F(0,.03,-2.8-i%3*.29),Size=V(.04,.04,.24),Transparency=1}):Play()
+        game.Debris:AddItem(p,.3)
+    end
+end
+-- Brief lens-edge response. Never rotate the camera or move the crosshair.
+local function lensCue(c)
+    if game:GetService("GuiService").ReducedMotionEnabled then return end
+    for i=0,1 do
+        local edge=Instance.new("Frame")
+        edge.BorderSizePixel=0 edge.BackgroundColor3=c edge.BackgroundTransparency=.78
+        edge.Size=UDim2.fromScale(.05,1) edge.Position=UDim2.fromScale(.95*i,0)
+        local gradient=Instance.new("UIGradient",edge)
+        gradient.Rotation=i*180 gradient.Transparency=NumberSequence.new(0,1)
+        edge.Parent=screen
+        game:GetService("TweenService"):Create(edge,TweenInfo.new(.18),{BackgroundTransparency=1}):Play()
+        game.Debris:AddItem(edge,.2)
+    end
+end
+local function effect(e)''')
+ change('buttons.combo.Text="BLOCKED"','lensCue(ice)\n            buttons.combo.Text="BLOCKED  /  STRIKE BACK"')
+ change('local hit=e.kind=="blocked"', 'local hit=e.kind=="blocked"\n        if e.source==state.slot then heldAt=nil chargeCode=nil end')
+ change('local c=e.critical and gold or Color3.fromRGB(255,232,182)','''local c=(e.critical or e.counter) and gold or Color3.fromRGB(255,232,182)
+        contactDust(e.target,c)
+        if e.source==state.slot then lensCue(c) end''')
+ change('or e.chain.." HIT"', 'or e.counter and "COUNTER HIT" or e.chain.." HIT"')
+ change('    local start=Map.offset+e.pos+V(0,3,0)','''    if e.kind=="melee" then
+        -- Preserve distinct horizontal positions even when both heroes are within four studs.
+        local function raised(point)
+            local height,best=0,4
+            for _,actor in actors do
+                local distance=(V(actor.pos.X,0,actor.pos.Z)-point).Magnitude
+                if distance<best then height,best=actor.pos.Y,distance end
+            end
+            return Map.offset+point+V(0,height+2.7,0)
+        end
+        bladeArc(raised(e.pos),raised(e.target),e.side==1 and gold or ice)
+        return
+    end
+    local start=Map.offset+e.pos+V(0,3,0)''')
