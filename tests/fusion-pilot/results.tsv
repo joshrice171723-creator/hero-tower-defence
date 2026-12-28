@@ -1,0 +1,296 @@
+tray	fixed	desktop	1440	900	500	800	440
+box	fixed	desktop	HP	502	806	112	34	78
+box	fixed	desktop	MP	502	854	112	34	53
+box	fixed	desktop	Q	615	802	44	44	_
+box	fixed	desktop	E	661	802	44	44	2.4
+box	fixed	desktop	R	707	802	44	44	_
+box	fixed	desktop	T	753	802	44	44	_
+box	fixed	desktop	Y	799	802	44	44	_
+box	fixed	desktop	U	845	802	44	44	_
+box	fixed	desktop	1	615	850	44	44	_
+box	fixed	desktop	2	661	850	44	44	_
+box	fixed	desktop	3	707	850	44	44	_
+box	fixed	desktop	4	753	850	44	44	_
+box	fixed	desktop	5	799	850	44	44	5.2
+box	fixed	desktop	6	845	850	44	44	_
+box	fixed	desktop	Team	892	802	46	92	-
+check	fixed	desktop	13	13	0
+tray	fixed	tablet	1024	768	292	668	440
+box	fixed	tablet	HP	294	674	112	34	78
+box	fixed	tablet	MP	294	722	112	34	53
+box	fixed	tablet	Q	407	670	44	44	_
+box	fixed	tablet	E	453	670	44	44	2.4
+box	fixed	tablet	R	499	670	44	44	_
+box	fixed	tablet	T	545	670	44	44	_
+box	fixed	tablet	Y	591	670	44	44	_
+box	fixed	tablet	U	637	670	44	44	_
+box	fixed	tablet	1	407	718	44	44	_
+box	fixed	tablet	2	453	718	44	44	_
+box	fixed	tablet	3	499	718	44	44	_
+box	fixed	tablet	4	545	718	44	44	_
+box	fixed	tablet	5	591	718	44	44	5.2
+box	fixed	tablet	6	637	718	44	44	_
+box	fixed	tablet	Team	684	670	46	92	-
+check	fixed	tablet	13	13	0
+tray	fixed	landscape	844	390	202	290	440
+box	fixed	landscape	HP	204	296	112	34	78
+box	fixed	landscape	MP	204	344	112	34	53
+box	fixed	landscape	Q	317	292	44	44	_
+box	fixed	landscape	E	363	292	44	44	2.4
+box	fixed	landscape	R	409	292	44	44	_
+box	fixed	landscape	T	455	292	44	44	_
+box	fixed	landscape	Y	501	292	44	44	_
+box	fixed	landscape	U	547	292	44	44	_
+box	fixed	landscape	1	317	340	44	44	_
+box	fixed	landscape	2	363	340	44	44	_
+box	fixed	landscape	3	409	340	44	44	_
+box	fixed	landscape	4	455	340	44	44	_
+box	fixed	landscape	5	501	340	44	44	5.2
+box	fixed	landscape	6	547	340	44	44	_
+box	fixed	landscape	Team	594	292	46	92	-
+check	fixed	landscape	13	13	0
+tray	fixed	portrait	390	844	0	744	440
+box	fixed	portrait	HP	2	750	112	34	78
+box	fixed	portrait	MP	2	798	112	34	53
+box	fixed	portrait	Q	115	746	44	44	_
+box	fixed	portrait	E	161	746	44	44	2.4
+box	fixed	portrait	R	207	746	44	44	_
+box	fixed	portrait	T	253	746	44	44	_
+box	fixed	portrait	Y	299	746	44	44	_
+box	fixed	portrait	U	345	746	44	44	_
+box	fixed	portrait	1	115	794	44	44	_
+box	fixed	portrait	2	161	794	44	44	_
+box	fixed	portrait	3	207	794	44	44	_
+box	fixed	portrait	4	253	794	44	44	_
+box	fixed	portrait	5	299	794	44	44	5.2
+box	fixed	portrait	6	345	794	44	44	_
+box	fixed	portrait	Team	392	746	46	92	-
+check	fixed	portrait	12	12	0
+tray	fixed	small	360	800	0	700	440
+box	fixed	small	HP	2	706	112	34	78
+box	fixed	small	MP	2	754	112	34	53
+box	fixed	small	Q	115	702	44	44	_
+box	fixed	small	E	161	702	44	44	2.4
+box	fixed	small	R	207	702	44	44	_
+box	fixed	small	T	253	702	44	44	_
+box	fixed	small	Y	299	702	44	44	_
+box	fixed	small	U	345	702	44	44	_
+box	fixed	small	1	115	750	44	44	_
+box	fixed	small	2	161	750	44	44	_
+box	fixed	small	3	207	750	44	44	_
+box	fixed	small	4	253	750	44	44	_
+box	fixed	small	5	299	750	44	44	5.2
+box	fixed	small	6	345	750	44	44	_
+box	fixed	small	Team	392	702	46	92	-
+check	fixed	small	10	10	0
+repeat	fixed	14
+tray	diff	desktop	1440	900	500	800	440
+box	diff	desktop	HP	502	806	112	34	78
+box	diff	desktop	MP	502	854	112	34	53
+box	diff	desktop	Q	615	802	44	44	_
+box	diff	desktop	E	661	802	44	44	2.4
+box	diff	desktop	R	707	802	44	44	_
+box	diff	desktop	T	753	802	44	44	_
+box	diff	desktop	Y	799	802	44	44	_
+box	diff	desktop	U	845	802	44	44	_
+box	diff	desktop	1	615	850	44	44	_
+box	diff	desktop	2	661	850	44	44	_
+box	diff	desktop	3	707	850	44	44	_
+box	diff	desktop	4	753	850	44	44	_
+box	diff	desktop	5	799	850	44	44	5.2
+box	diff	desktop	6	845	850	44	44	_
+box	diff	desktop	Team	892	802	46	92	-
+check	diff	desktop	13	13	0
+tray	diff	tablet	1024	768	292	668	440
+box	diff	tablet	HP	294	674	112	34	78
+box	diff	tablet	MP	294	722	112	34	53
+box	diff	tablet	Q	407	670	44	44	_
+box	diff	tablet	E	453	670	44	44	2.4
+box	diff	tablet	R	499	670	44	44	_
+box	diff	tablet	T	545	670	44	44	_
+box	diff	tablet	Y	591	670	44	44	_
+box	diff	tablet	U	637	670	44	44	_
+box	diff	tablet	1	407	718	44	44	_
+box	diff	tablet	2	453	718	44	44	_
+box	diff	tablet	3	499	718	44	44	_
+box	diff	tablet	4	545	718	44	44	_
+box	diff	tablet	5	591	718	44	44	5.2
+box	diff	tablet	6	637	718	44	44	_
+box	diff	tablet	Team	684	670	46	92	-
+check	diff	tablet	13	13	0
+tray	diff	landscape	844	390	202	290	440
+box	diff	landscape	HP	204	296	112	34	78
+box	diff	landscape	MP	204	344	112	34	53
+box	diff	landscape	Q	317	292	44	44	_
+box	diff	landscape	E	363	292	44	44	2.4
+box	diff	landscape	R	409	292	44	44	_
+box	diff	landscape	T	455	292	44	44	_
+box	diff	landscape	Y	501	292	44	44	_
+box	diff	landscape	U	547	292	44	44	_
+box	diff	landscape	1	317	340	44	44	_
+box	diff	landscape	2	363	340	44	44	_
+box	diff	landscape	3	409	340	44	44	_
+box	diff	landscape	4	455	340	44	44	_
+box	diff	landscape	5	501	340	44	44	5.2
+box	diff	landscape	6	547	340	44	44	_
+box	diff	landscape	Team	594	292	46	92	-
+check	diff	landscape	13	13	0
+tray	diff	portrait	390	844	32	744	326
+box	diff	portrait	HP	117	670	112	34	78
+box	diff	portrait	MP	117	706	112	34	53
+box	diff	portrait	Q	34	746	44	44	_
+box	diff	portrait	E	80	746	44	44	2.4
+box	diff	portrait	R	126	746	44	44	_
+box	diff	portrait	T	172	746	44	44	_
+box	diff	portrait	Y	218	746	44	44	_
+box	diff	portrait	U	264	746	44	44	_
+box	diff	portrait	1	34	794	44	44	_
+box	diff	portrait	2	80	794	44	44	_
+box	diff	portrait	3	126	794	44	44	_
+box	diff	portrait	4	172	794	44	44	_
+box	diff	portrait	5	218	794	44	44	5.2
+box	diff	portrait	6	264	794	44	44	_
+box	diff	portrait	Team	310	746	46	92	-
+check	diff	portrait	13	13	0
+tray	diff	small	360	800	17	700	326
+box	diff	small	HP	102	626	112	34	78
+box	diff	small	MP	102	662	112	34	53
+box	diff	small	Q	19	702	44	44	_
+box	diff	small	E	65	702	44	44	2.4
+box	diff	small	R	111	702	44	44	_
+box	diff	small	T	157	702	44	44	_
+box	diff	small	Y	203	702	44	44	_
+box	diff	small	U	249	702	44	44	_
+box	diff	small	1	19	750	44	44	_
+box	diff	small	2	65	750	44	44	_
+box	diff	small	3	111	750	44	44	_
+box	diff	small	4	157	750	44	44	_
+box	diff	small	5	203	750	44	44	5.2
+box	diff	small	6	249	750	44	44	_
+box	diff	small	Team	295	702	46	92	-
+check	diff	small	13	13	0
+repeat	diff	0
+tray	fusion	desktop	1440	900	500	800	440
+box	fusion	desktop	HP	502	806	112	34	78
+box	fusion	desktop	MP	502	854	112	34	53
+box	fusion	desktop	Q	615	802	44	44	_
+box	fusion	desktop	E	661	802	44	44	2.4
+box	fusion	desktop	R	707	802	44	44	_
+box	fusion	desktop	T	753	802	44	44	_
+box	fusion	desktop	Y	799	802	44	44	_
+box	fusion	desktop	U	845	802	44	44	_
+box	fusion	desktop	1	615	850	44	44	_
+box	fusion	desktop	2	661	850	44	44	_
+box	fusion	desktop	3	707	850	44	44	_
+box	fusion	desktop	4	753	850	44	44	_
+box	fusion	desktop	5	799	850	44	44	5.2
+box	fusion	desktop	6	845	850	44	44	_
+box	fusion	desktop	Team	892	802	46	92	-
+check	fusion	desktop	13	13	0
+tray	fusion	tablet	1024	768	292	668	440
+box	fusion	tablet	HP	294	674	112	34	78
+box	fusion	tablet	MP	294	722	112	34	53
+box	fusion	tablet	Q	407	670	44	44	_
+box	fusion	tablet	E	453	670	44	44	2.4
+box	fusion	tablet	R	499	670	44	44	_
+box	fusion	tablet	T	545	670	44	44	_
+box	fusion	tablet	Y	591	670	44	44	_
+box	fusion	tablet	U	637	670	44	44	_
+box	fusion	tablet	1	407	718	44	44	_
+box	fusion	tablet	2	453	718	44	44	_
+box	fusion	tablet	3	499	718	44	44	_
+box	fusion	tablet	4	545	718	44	44	_
+box	fusion	tablet	5	591	718	44	44	5.2
+box	fusion	tablet	6	637	718	44	44	_
+box	fusion	tablet	Team	684	670	46	92	-
+check	fusion	tablet	13	13	0
+tray	fusion	landscape	844	390	202	290	440
+box	fusion	landscape	HP	204	296	112	34	78
+box	fusion	landscape	MP	204	344	112	34	53
+box	fusion	landscape	Q	317	292	44	44	_
+box	fusion	landscape	E	363	292	44	44	2.4
+box	fusion	landscape	R	409	292	44	44	_
+box	fusion	landscape	T	455	292	44	44	_
+box	fusion	landscape	Y	501	292	44	44	_
+box	fusion	landscape	U	547	292	44	44	_
+box	fusion	landscape	1	317	340	44	44	_
+box	fusion	landscape	2	363	340	44	44	_
+box	fusion	landscape	3	409	340	44	44	_
+box	fusion	landscape	4	455	340	44	44	_
+box	fusion	landscape	5	501	340	44	44	5.2
+box	fusion	landscape	6	547	340	44	44	_
+box	fusion	landscape	Team	594	292	46	92	-
+check	fusion	landscape	13	13	0
+tray	fusion	portrait	390	844	32	744	326
+box	fusion	portrait	HP	117	670	112	34	78
+box	fusion	portrait	MP	117	706	112	34	53
+box	fusion	portrait	Q	34	746	44	44	_
+box	fusion	portrait	E	80	746	44	44	2.4
+box	fusion	portrait	R	126	746	44	44	_
+box	fusion	portrait	T	172	746	44	44	_
+box	fusion	portrait	Y	218	746	44	44	_
+box	fusion	portrait	U	264	746	44	44	_
+box	fusion	portrait	1	34	794	44	44	_
+box	fusion	portrait	2	80	794	44	44	_
+box	fusion	portrait	3	126	794	44	44	_
+box	fusion	portrait	4	172	794	44	44	_
+box	fusion	portrait	5	218	794	44	44	5.2
+box	fusion	portrait	6	264	794	44	44	_
+box	fusion	portrait	Team	310	746	46	92	-
+check	fusion	portrait	13	13	0
+tray	fusion	small	360	800	17	700	326
+box	fusion	small	HP	102	626	112	34	78
+box	fusion	small	MP	102	662	112	34	53
+box	fusion	small	Q	19	702	44	44	_
+box	fusion	small	E	65	702	44	44	2.4
+box	fusion	small	R	111	702	44	44	_
+box	fusion	small	T	157	702	44	44	_
+box	fusion	small	Y	203	702	44	44	_
+box	fusion	small	U	249	702	44	44	_
+box	fusion	small	1	19	750	44	44	_
+box	fusion	small	2	65	750	44	44	_
+box	fusion	small	3	111	750	44	44	_
+box	fusion	small	4	157	750	44	44	_
+box	fusion	small	5	203	750	44	44	5.2
+box	fusion	small	6	249	750	44	44	_
+box	fusion	small	Team	295	702	46	92	-
+check	fusion	small	13	13	0
+repeat	fusion	0
+writes	fixed	50400
+writes	diff	1077
+writes	fusion	1077
+pass	3600 frames	91 widths	15 device cases
+us/frame	diff	1	1.893980000002355
+us/frame	fusion	1	14.529742222227545
+us/frame	fixed	1	2.291199444436466
+us/frame	fusion	2	13.804312500001162
+us/frame	fixed	2	2.3798047222259004
+us/frame	diff	2	1.4929550000096645
+us/frame	fixed	3	2.772333611113077
+us/frame	diff	3	1.2590730555454381
+us/frame	fusion	3	15.561913055550903
+us/frame	diff	4	2.6883241666711104
+us/frame	fusion	4	15.5777199999976
+us/frame	fixed	4	3.089899999998301
+us/frame	fusion	5	17.766454444433244
+us/frame	fixed	5	2.2226075000099224
+us/frame	diff	5	2.460022777784035
+us/frame	fixed	6	3.566772222222249
+us/frame	diff	6	2.84031361112448
+us/frame	fusion	6	11.55970000000808
+us/frame	diff	7	1.3785524999971384
+us/frame	fusion	7	12.556058888893377
+us/frame	fixed	7	2.2603391666741066
+us/frame	fusion	8	7.969715277782699
+us/frame	fixed	8	2.343007777767525
+us/frame	diff	8	1.1707430555595186
+us/frame	fixed	9	1.9670119444330996
+us/frame	diff	9	1.0402916666723487
+us/frame	fusion	9	9.755766666662186
+us/frame	diff	10	1.2993419444424288
+us/frame	fusion	10	8.950086111114944
+us/frame	fixed	10	1.4750394444402244
+us/frame	fusion	11	14.826896944444771
+us/frame	fixed	11	2.6869330555554267
+us/frame	diff	11	2.0230602777676014
+widget	13 button callbacks	resize	meter	cooldown	cleanup
