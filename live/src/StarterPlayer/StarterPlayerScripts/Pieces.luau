@@ -123,7 +123,7 @@ local figure=Figures.figure
 local selector=Figures.selector
 
 -- Preview actors never enter the battlefield, spatial index or input filters.
-function P.preview(parent,code,team,bust,champion)
+function P.preview(parent,code,team,bust,champion,approvedOnly)
     local portraitRig
     local d=C.units[code]
     if not d or (d.building and not Towers.has(code)) then return end
@@ -148,8 +148,17 @@ function P.preview(parent,code,team,bust,champion)
         end)
         if not mounted then m:Destroy() m=model(d.name) end
     end
+    if approvedOnly and not mounted then
+        m:Destroy()
+        viewport:Destroy()
+        return
+    end
     if not mounted then populate(false) end
     local box,size=m:GetBoundingBox()
+    if champion and approvedOnly then
+        -- Promotion is staged off-screen, without a throwaway portrait camera.
+        return m,viewport,portraitRig,size,box.Position,mounted
+    end
     viewport.Name="ModelPreview"
     viewport.Size=UDim2.fromScale(1,1)
     viewport.BackgroundTransparency=1

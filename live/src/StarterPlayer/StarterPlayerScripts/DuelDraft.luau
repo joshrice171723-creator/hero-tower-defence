@@ -1,4 +1,4 @@
-local wingedSheet=require(script.Parent.Crown).wingedSheet
+local Wardrobe=require(script.Parent.DuelWardrobe)
 -- The server owns picks, prices, inventory and ready status.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local C = require(Shared.Catalog)
@@ -7,7 +7,7 @@ local Tiers = require(Shared.HeroTiers)
 local Gallery = require(script.Parent.HeroGallery)
 local Faces = require(script.Parent.PortraitData)
 local U = require(script.Parent.FrostUI)
-local Art = require(script.Parent.ShopIllustration)
+local center,right = Enum.TextXAlignment.Center,Enum.TextXAlignment.Right
 local Icons = require(script.Parent.Icons)
 local rgb = Color3.fromRGB
 local night, panel, slate = rgb(5,5,24), rgb(14,21,58), rgb(23,36,82)
@@ -18,55 +18,7 @@ local function place(o,x,y,w,h)
 	o.Size = UDim2.fromOffset(math.max(1,w),math.max(1,h))
 	return o
 end
-local function box(parent,name,color,outline,click)
-	local b = Instance.new(click and "TextButton" or "Frame")
-	b.Name = name
-	b.BackgroundColor3 = color
-	b.BorderSizePixel = 0
-	if click then
-		b.Text = ""
-		b.Activated:Connect(click)
-	end
-	if outline then
-		Instance.new("UICorner",b).CornerRadius = UDim.new(0,6)
-		local line = Instance.new("UIStroke",b)
-		line.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		line.Color = outline
-        if name~="Portrait" and name~="Art" then
-            line.Thickness=1.4
-            local rim=Instance.new("UIGradient",line)
-            rim.Rotation=90
-            rim.Color=ColorSequence.new({
-                ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),
-                ColorSequenceKeypoint.new(.52,rgb(147,157,201)),
-                ColorSequenceKeypoint.new(1,rgb(250,227,200))})
-            local enamel=Instance.new("UIGradient",b)
-            enamel.Rotation=90
-            enamel.Color=ColorSequence.new({
-                ColorSequenceKeypoint.new(0,rgb(171,188,254)),
-                ColorSequenceKeypoint.new(.07,Color3.new(1,1,1)),
-                ColorSequenceKeypoint.new(.49,rgb(202,213,255)),
-                ColorSequenceKeypoint.new(.51,rgb(166,182,238)),
-                ColorSequenceKeypoint.new(.93,rgb(100,117,192)),
-                ColorSequenceKeypoint.new(1,rgb(59,65,133))})
-        end
-	end
-	b.Parent = parent
-	return b
-end
-local function label(parent,str,color,size,align)
-	local t = Instance.new("TextLabel")
-	t.BackgroundTransparency = 1
-	t.Text = str
-	t.TextScaled = true
-	t.TextColor3 = color
-	t.Font = Enum.Font.GothamBold
-	t.TextXAlignment = align or Enum.TextXAlignment.Left
-	Instance.new("UITextSizeConstraint",t).MaxTextSize = size
-	t.Parent = parent
-	return t
-end
-local center,right = Enum.TextXAlignment.Center,Enum.TextXAlignment.Right
+local box,label=Wardrobe.box,Wardrobe.label
 local tabs = {"Hero Shop","Item Shop","Backpack","Presets"}
 local tiers = {"Free","Pass","Legendary"}
 local categories = {"Tomes","Gear","Spells","All"}
@@ -84,34 +36,7 @@ local function countItems(items)
 	end
 	return count
 end
--- Stretch the two plain rails and the middle row only.
-local function wingedBorder(host)
-    local sheet=wingedSheet(host)
-    if not sheet then return end
-    local xs,ys={0,132,254,706,828,960},{0,130,235,346}
-    local parts={}
-    for j=1,3 do
-        for i=1,5 do
-            local p=Instance.new("ImageLabel")
-            p.BackgroundTransparency=1
-            p.ImageContent=sheet
-            p.ImageRectOffset=Vector2.new(xs[i],ys[j])
-            p.ImageRectSize=Vector2.new(xs[i+1]-xs[i],ys[j+1]-ys[j])
-            p.Parent=host
-            table.insert(parts,p)
-        end
-    end
-    return function(w,h,k)
-        local corner,half=math.round(132*k),math.round(226*k)
-        local x={0,corner,math.floor(w/2)-half,math.floor(w/2)+half,w-corner,w}
-        local y={0,math.round(130*k),h-math.round(111*k),h}
-        for j=1,3 do
-            for i=1,5 do
-                place(parts[(j-1)*5+i],x[i],y[j],x[i+1]-x[i],y[j+1]-y[j])
-            end
-        end
-    end
-end
+local wingedBorder=Wardrobe.border
 return function(parent,send)
 	local root = box(parent,"HeroDraft",night)
 	root.Size = UDim2.fromScale(1,1)
@@ -166,15 +91,17 @@ return function(parent,send)
             c.code=nil
         end
     end
-    local function drawHero(host,code,ax,ay,d)
+    local function drawHero(host,code,ax,ay,d,side)
+        side=side or state.side
         local tier=Tiers.byCode[code]
-        local list=Tiers.groups[state.side][tier]
+        local list=Tiers.groups[side][tier]
         local index=table.find(list,code)
-        local sheet=sheets[tier]
+        local key=side..tier
+        local sheet=sheets[key]
         if not sheet then
-            local texture,image,unit=Gallery.art(list,Faces,state.side,tier)
+            local texture,image,unit=Gallery.art(list,Faces,side,tier)
             sheet={texture=texture,image=image,unit=unit}
-            sheets[tier]=sheet
+            sheets[key]=sheet
         end
         if sheet.image then
             local unit=sheet.unit
@@ -317,8 +244,290 @@ return function(parent,send)
 
     -- Native buttons, independently placed sprites, live server state.
     local atlas,canvas,signature,failed
-    local function royal(team,heroes,destination,replacing,w,h)
-        if not state.editor or page~=1 or w/h<1.18 or failed then return false end
+    local function renderContents(team,heroes,hero,pw,compact,restore,selected,styled,bottom,sy,replacing,mobile)
+        local offset = restore and (offsets[scrollKey()] or 0) or scroll.CanvasPosition.Y
+		scroll:ClearAllChildren()
+		local function caption(parent,value,color,size,align)
+            local t=label(parent,value,color,mobile and (size+3) or styled and (size+9) or size,align)
+            if styled then t.Font=Enum.Font.Garamond t.TextStrokeTransparency=.55 end
+            return t
+        end
+        local y,col = 2,0
+        if mobile and state.message and state.message~="" and state.message~="Studio presets last for this session." then
+            place(caption(scroll,state.message,gold,16),3,y,pw-14,25)
+            y+=30
+        end
+		local cols = math.max(1,math.floor((pw-6)/246))
+		local cell = math.floor((pw-10-(cols-1)*8)/cols)
+		local row = compact and 40 or 49
+		local function itemIcon(parent,code,d)
+            -- Bag snapshots contain display names. Equipped slots also carry exact codes.
+            if not C.items[code] then
+                for _,v in state.shop do
+                    if v.name==code then code=v.code break end
+                end
+            end
+            Wardrobe.icon(parent,code,6,(row-d)/2,d)
+        end
+        local function newline()
+			if col>0 then col=0 y+=row+8 end
+		end
+		local function section(text)
+			newline()
+			place(caption(scroll,text,gold,15),3,y,pw-14,mobile and 25 or styled and 38 or 24)
+			y+=mobile and 28 or styled and 44 or 28
+		end
+		local function entry(name,chosen,fn)
+			local b = box(scroll,name,chosen and teal or slate,chosen and lit or (styled and rgb(164,155,119) or edge),fn)
+			place(b,2+col*(cell+8),y,cell,row)
+			col+=1
+			if col==cols then newline() end
+			return b
+		end
+		local function action(b,text,x,w,enabled,fn)
+			local active = enabled and not team.ready
+			local button = box(b,text,panel,active and gold or edge,function()
+				if active then fn() end
+			end)
+			button.AutoButtonColor=active
+			place(button,x,5,w,row-10)
+			place(caption(button,text,active and gold or dim,14,center),2,1,w-4,row-12)
+		end
+		if page==4 then
+            cols,cell,row=1,pw-10,mobile and 86 or styled and 96 or compact and 54 or 64
+            section(mobile and "Saved squads  ·  Load switches faction" or "One free preset  •  Save three heroes, tomes, gear and backpack")
+            for index,build in ipairs(state.presets or {}) do
+                local b=entry("Preset"..index,false)
+                local bw=math.min(mobile and 76 or styled and 154 or 82,cell*.23)
+                local tw=cell-2*bw-22
+                local inset=7
+                if styled and build.codes and #build.codes==3 then
+                    for j,code in build.codes do
+                        local size=mobile and 36 or 72
+                        local host=place(box(b,"Portrait",panel,gold),10+(j-1)*(size+6),mobile and 4 or 12,size,size)
+                        drawHero(host,code,1,1,size-2,build.side)
+                    end
+                    inset=mobile and 137 or 249
+                    if not mobile then tw-=242 end
+                end
+                local faction=build.side==1 and "Light" or "Dark"
+                place(caption(b,"#"..index.."  "..(build.side==0 and "Empty" or faction),gold,16),inset,2,mobile and tw-inset+7 or tw,row*.44)
+                local names=place(caption(b,build.label,ink,14),mobile and 7 or inset,row*.48,tw,row*.46)
+                names.TextWrapped=true
+                action(b,"Load",cell-2*bw-10,bw,build.side~=0,function() send("loadPreset",index) end)
+                action(b,build.side==0 and "Save" or "Replace",cell-bw-5,bw,#heroes==3,function() send("savePreset",index) end)
+            end
+            local extra=entry("ExtraSlot",false)
+            action(extra,state.slotSale and "Add preset  •  500 Robux" or "Extra preset  •  500 Robux  •  Unavailable",5,cell-10,state.slotSale,function() send("extraSlot") end)
+        elseif page==1 then
+			local tier = tiers[filters[1]]
+			local list = Tiers.groups[state.side][tier]
+			cols=math.clamp(math.floor((pw-5)/128),2,5)
+			cell=math.floor((pw-10-(cols-1)*8)/cols)
+			row=math.clamp(math.floor((bottom-sy-4)/math.ceil(#list/cols))-8,mobile and 108 or compact and 110 or 139,215)
+			local options={}
+			for _,v in ipairs(state.options) do options[v.code]=v end
+			for index,code in ipairs(list) do
+				local v=options[code]
+				if not v then continue end
+				local pick=selected[code]
+				local canPick=not team.ready and not v.locked
+                local b=entry(code,pick,function()
+                    if pick then
+                        focusSlot(pick)
+                    elseif canPick then
+                        if replacing then send("replace",slot,code)
+                        else send("pick",code) end
+                    end
+                end)
+                b.AutoButtonColor=canPick or pick~=nil
+                b.UICorner.CornerRadius=UDim.new(0,9)
+                b.UIStroke.Color=pick and gold or edge
+                b.UIStroke.Thickness=pick and 2 or 1
+                local art=place(box(b,"Portrait",panel,edge),4,4,cell-8,row-56)
+				U.shade(art,tier=="Legendary" and rgb(90,57,42) or rgb(28,57,93),rgb(3,10,26))
+				local d=math.min(cell-10,row-58)
+				local ax,ay=(cell-8-d)/2,(row-56-d)/2
+				drawHero(art,code,ax,ay,d)
+                place(caption(b,v.name,ink,17,center),3,row-51,cell-6,22)
+				local status=pick and ("Slot "..pick) or v.locked and "Locked"
+                    or team.ready and "Ready" or replacing and ("Replace "..slot) or "Select hero"
+                place(caption(b,status,pick and gold or canPick and lit or dim,14,center),3,row-29,cell-6,23)
+            end
+        elseif page==2 then
+			cols=math.max(1,math.floor((pw-4)/(styled and 460 or 315)))
+			cell=math.floor((pw-10-(cols-1)*8)/cols)
+			row=mobile and 82 or styled and 115 or compact and 72 or 86
+			local vendor
+			for _,v in ipairs(state.shop) do
+				local group=category[v.code]
+				if filters[2]~=4 and group~=filters[2] then continue end
+				if vendor~=v.vendor then
+					vendor=v.vendor
+					section(storefront[v.code] or vendor)
+				end
+				local b=entry(v.code,false)
+				local d=math.min(row-14,math.floor(cell*.2))
+				itemIcon(b,v.code,d)
+                local tx=d+13
+				local tw=cell-tx-81
+				place(caption(b,v.name,ink,16),tx,4,tw,mobile and 26 or styled and 35 or 22)
+				local desc=place(caption(b,C.items[v.code].desc or "",dim,14),tx,mobile and 31 or styled and 40 or 26,tw,row-(mobile and 35 or styled and 45 or 30))
+				desc.TextWrapped=true
+				desc.Font=Enum.Font.GothamMedium
+				local room=hero and (Rules.tomes[v.code] or countItems(hero.items)<6)
+				action(b,if v.code=="tgxp" then "Max level" else v.cost.." G",cell-74,68,room and v.code~="tgxp" and team.gold>=v.cost,function() send("buy",slot,v.code) end)
+			end
+		else
+			cols=math.max(1,math.floor((pw-4)/(styled and 460 or 316)))
+			cell=math.floor((pw-10-(cols-1)*8)/cols)
+			row=mobile and 68 or styled and 80 or 52
+			local bag=team.bag or {}
+			section("Shared backpack  •  "..#bag.." items")
+			if #bag==0 then section("Stash equipped gear here to share it between heroes.") end
+            for index,item in ipairs(bag) do
+				local b=entry("Bag"..index,false)
+				itemIcon(b,item,row-14)
+                place(caption(b,(C.items[item] or {}).name or item,ink,16),row,4,cell-row-88,row-8)
+				action(b,"Equip",cell-80,74,hero and countItems(hero.items)<6,function() send("equip",slot,index) end)
+			end
+			if hero then
+				section(hero.name.."  •  Equipped")
+				for index,item in ipairs(hero.items) do
+					local b=entry("Slot"..index,false)
+					local occupied=item~=""
+					if occupied then itemIcon(b,(hero.itemCodes and hero.itemCodes[index]) or item,row-14) end
+                    if not occupied and styled then Wardrobe.icon(b,nil,6,7,row-14) end
+                    local left=(occupied or styled) and row or 9
+                    place(caption(b,index.."   "..(occupied and ((C.items[item] or {}).name or item) or "Empty"),occupied and ink or dim,16),left,4,cell-left-(occupied and 150 or 9),row-8)
+					if occupied then
+						action(b,"Stash",cell-144,66,true,function() send("stash",slot,index) end)
+						action(b,"Sell",cell-72,66,true,function() send("sell",slot,index) end)
+					end
+				end
+				section("Skills")
+				for _,ability in ipairs(hero.skills) do
+					local card=entry("Skill",false)
+                    if ability.code then Icons.draw(card,"skill",ability.code,7,7,row-14,row-14) end
+                    place(caption(card,ability.name,ink,16),row,4,cell-row-8,row-8)
+				end
+			end
+		end
+		newline()
+        -- Explicitly lift scroll content above the shell's opaque panels.
+        -- Keep parent/child drawing order for nested item icons and buttons.
+        local function orderContent(host, layer)
+            for _, child in host:GetChildren() do
+                if child:IsA("GuiObject") then
+                    child.ZIndex=math.max(child.ZIndex,layer+1)
+                    orderContent(child,child.ZIndex)
+                end
+            end
+        end
+        orderContent(scroll,scroll.ZIndex)
+		scroll.CanvasSize = UDim2.fromOffset(0,y)
+		scroll.CanvasPosition = Vector2.new(0,math.clamp(offset,0,math.max(0,y-(mobile and bottom-sy or scroll.AbsoluteWindowSize.Y))))
+    end
+
+    local clockLabel
+    local function releaseShell()
+        clockLabel=nil
+        if canvas then
+            scroll.Parent=root
+            scroll.ZIndex=1
+            canvas:Destroy()
+            canvas=nil
+        end
+    end
+    -- Fixed physical controls around one vertically scrolling catalogue.
+    local function pocket(team,heroes,destination,replacing,w,h,restore)
+        local key={"pocket",w,h,state.side,page,filters[page],destination,slot,team.gold,
+            tostring(team.ready),tostring(replacing),state.message or "",tostring(state.slotSale)}
+        for _,hero in heroes do table.insert(key,hero.code..table.concat(hero.items,"/")) end
+        for _,v in state.options do table.insert(key,v.code..tostring(v.locked)) end
+        for _,v in state.shop do table.insert(key,v.code..v.cost..v.vendor) end
+        for _,v in state.presets or {} do table.insert(key,v.side..v.label) end
+        table.insert(key,table.concat(team.bag or {},"/"))
+        local id=table.concat(key,"|")
+        if canvas and signature==id and not restore then return true end
+        releaseShell()
+        signature=id
+        if artSide~=state.side then release() artSide=state.side end
+        canvas=place(box(root,"Pocket",night),0,0,w,h)
+        local function words(parent,value,x,y,width,height,color,size)
+            local o=place(label(parent,value,color,size,center),x,y,width,height)
+            o.Font=Enum.Font.Garamond o.TextStrokeTransparency=.54
+            return o
+        end
+        local function keyButton(name,x,y,width,value,on,fn)
+            local b=place(box(canvas,name,on and teal or slate,on and gold or edge,fn),x,y,width,44)
+            if value then words(b,value,3,1,width-6,42,on and gold or ink,19) end
+            return b
+        end
+        local function strip(list,y,selected,fn)
+            local width=math.floor((w-12-4*(#list-1))/#list)
+            for i,name in list do
+                keyButton(name,6+(i-1)*(width+4),y,width,name,i==selected,function() fn(i) end)
+            end
+        end
+        local mode=state.editor and "Presets" or state.ranked and "Ranked" or state.practice and "Practice" or "Friendly"
+        words(canvas,mode,6,4,85,21,gold,18)
+        clockLabel=words(canvas,state.editor and "Editor" or timer.Text,6,25,85,22,ink,17)
+        if state.editor then clockLabel=nil end
+        local faction=state.side==1 and "Light ⇄" or "Dark ⇄"
+        local untilTime=0
+        local sideButton
+        sideButton=keyButton("Faction",94,4,88,nil,false,function()
+            if team.ready then return end
+            if (#heroes>0 or #(team.bag or {})>0) and os.clock()>untilTime then
+                untilTime=os.clock()+4
+                sideButton.Caption.Text="Clear draft?"
+                task.delay(4,function()
+                    if sideButton.Parent and os.clock()>=untilTime then sideButton.Caption.Text=faction end
+                end)
+                return
+            end
+            send("changeFaction")
+        end)
+        words(sideButton,faction,2,1,84,42,gold,18).Name="Caption"
+        words(canvas,tostring(team.gold).." G",186,5,w-350,42,gold,19)
+        if not state.editor then
+            keyButton("Ready",w-160,4,104,team.ready and "Ready" or #heroes==3 and "Ready up" or "Pick "..(3-#heroes),#heroes==3,function()
+                if #heroes==3 and not team.ready then send("ready") end
+            end)
+        else
+            words(canvas,"Saved squads",w-160,4,104,44,ink,16)
+        end
+        keyButton("Close",w-50,4,44,"×",false,function() send("leave") end)
+        strip(tabs,52,page,function(i) switch(i) end)
+        local selected={}
+        local width=math.floor((w-20)/3)
+        for i=1,3 do
+            local u=heroes[i]
+            local b=keyButton("Slot"..i,6+(i-1)*(width+4),100,width,nil,i==destination,function()
+                if u then focusSlot(i) else pinned=false switch(1) end
+            end)
+            if u then
+                selected[u.code]=i
+                drawHero(b,u.code,3,3,38)
+                words(b,u.name,44,1,width-47,23,ink,17)
+                words(b,countItems(u.items).."/6 gear",44,24,width-47,18,gold,14)
+            else
+                words(b,i.."   Open slot",2,1,width-4,42,dim,17)
+            end
+        end
+        local top=148
+        if page<=2 then
+            strip(page==1 and tiers or categories,top,filters[page],function(i) switch(page,i) end)
+            top+=48
+        end
+        scroll.Parent=canvas scroll.Visible=true scroll.ZIndex=3
+        place(scroll,6,top,w-12,h-top-4)
+        renderContents(team,heroes,heroes[slot],w-12,true,restore,selected,true,h-4,top,replacing,true)
+        return true
+    end
+    local function royal(team,heroes,destination,replacing,w,h,restore)
+        if w/h<1.18 or failed then return false end
         if not atlas then
             local ok,result=pcall(plates)
             if not ok then failed=true warn("Preset artwork",result) return false end
@@ -329,7 +538,10 @@ return function(parent,send)
             if not ok then failed=true warn("Roster portraits",err) return false end
         end
         local tier=tiers[filters[1]]
-        local key={state.side,w,h,destination,tier,team.gold,state.message or ""}
+        local key={tostring(state.editor),tostring(state.ranked),state.side,w,h,destination,tier,team.gold,state.message or "",scrollKey(),slot,tostring(team.ready),tostring(state.slotSale),table.concat(team.bag or {},",")}
+        for _,u in heroes do table.insert(key,table.concat(u.items,",")) end
+        for _,v in state.presets or {} do table.insert(key,v.side..v.label) end
+        for _,v in state.shop do table.insert(key,v.code..v.cost..v.vendor) end
         local selected,options={},{}
         for i,u in heroes do
             selected[u.code]=i
@@ -337,8 +549,8 @@ return function(parent,send)
         end
         for _,v in state.options do options[v.code]=v table.insert(key,v.code..tostring(v.locked)) end
         local id=table.concat(key,"|")
-        if canvas and signature==id then return true end
-        if canvas then canvas:Destroy() end
+        if canvas and signature==id and not restore then return true end
+        releaseShell()
         signature=id
         if artSide~=state.side then release() artSide=state.side end
         local function node(class,parent,x,y,dx,dy,z)
@@ -404,7 +616,7 @@ return function(parent,send)
             return n
         end
         local function hit(name,x,y,dx,dy,fn)
-            local b=node("TextButton",canvas,x,y,dx,dy,12)
+            local b=node("TextButton",canvas,x,y,dx,math.max(dy,65),12)
             b.Name=name b.Text="" b.Activated:Connect(fn)
             b.MouseEnter:Connect(function() b.BackgroundColor3=amber b.BackgroundTransparency=.93 end)
             b.MouseLeave:Connect(function() b.BackgroundTransparency=1 end)
@@ -422,7 +634,29 @@ return function(parent,send)
         -- Art rails leave the real lobby visible at the perimeter.
         sprite(0,0,1672,941)
         hit("Close",1552,55,80,72,function() send("leave") end)
-        hit("Faction",442,100,192,76,function() send("changeFaction") end)
+        if not team.ready then
+            local confirmUntil=0
+            hit("Faction",442,100,192,76,function()
+                if (#heroes>0 or #(team.bag or {})>0) and os.clock()>confirmUntil then
+                    confirmUntil=os.clock()+4
+                    local bg=inkbox(605,747,990,59,10)
+                    local prompt=words("Switching clears the draft. Tap faction again to confirm.",610,750,980,50,28,amber,11)
+                    task.delay(4,function() bg:Destroy() prompt:Destroy() end)
+                    return
+                end
+                send("changeFaction")
+            end)
+        end
+        if not state.editor then
+            inkbox(60,100,367,80,5)
+            words(state.ranked and "RANKED" or state.practice and "PRACTICE" or "FRIENDLY",66,105,220,61,39,amber)
+            clockLabel=words(timer.Text,287,106,132,58,37,ivory)
+            local canReady=#heroes==3 and not team.ready
+            local plate=inkbox(99,809,429,63,6,canReady and teal or panel)
+            rim(plate,canReady)
+            words(team.ready and "Ready" or canReady and "Ready up" or "Pick 3 heroes",104,812,419,55,34,canReady and amber or ivory,8)
+            if canReady then hit("Ready",99,809,429,63,function() send("ready") end) end
+        end
         if state.side==2 then
             inkbox(464,120,114,37,4)
             words("Dark",463,118,116,39,29)
@@ -437,6 +671,15 @@ return function(parent,send)
         inkbox(396,217,72,44,4)
         words(#heroes.."/3",397,215,70,47,35,amber)
         end
+        -- The atlas contains the original Hero Shop underline.
+        inkbox(639,146,735,47,4)
+        for i,name in tabs do
+            local x=641+182*(i-1)
+            words(string.upper(name),x,146,181,34,25,page==i and ivory or amber)
+            if i>1 then inkbox(x,148,1,31,5,edge) end
+        end
+        sprite(641+(page-1)*182,178,181,15,641,178,181,15,5)
+        if page==1 then
         for i,name in tiers do
             local x=({750,963,1184})[i]
             hit(name,x,208,({190,211,288})[i],65,function() switch(1,i) end)
@@ -446,6 +689,7 @@ return function(parent,send)
             sprite(1184,255,336,13,620,255,190,13,4)
 
             sprite(filters[1]==1 and 713 or 942,254,264,26,1187,254,275,26,4)
+        end
         end
         local function portrait(code,x,y,d,wide)
             local p=node("Frame",canvas,x,y,wide or d,d,5)
@@ -482,7 +726,7 @@ return function(parent,send)
         for i=1,3 do
             local y=({278,454,631})[i]
             local u=heroes[i]
-            local active=i==destination
+            local active=i==destination and (page==1 or u~=nil)
             local sy=active and 454 or 278
             local bg=inkbox(73,y+5,494,152,4,Color3.new(1,1,1))
             shade(bg,active and {rgb(121,70,191),rgb(56,25,120),rgb(31,12,78),rgb(100,40,164)} or {rgb(51,79,131),rgb(18,31,65),rgb(11,19,45),rgb(30,46,87)})
@@ -524,10 +768,37 @@ return function(parent,send)
                 game:GetService("TweenService"):Create(g,TweenInfo.new(2.2,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true,.45),{Offset=Vector2.new(.55,0)}):Play()
             end
             hit("Slot"..i,68,y,503,164,function()
-                if u then focusSlot(i) else pinned=false refresh(false) end
+                if u then focusSlot(i) else pinned=false switch(1) end
             end)
         end
         inkbox(592,281,1023,444,3)
+        if page~=1 then
+            local hero=heroes[slot]
+            inkbox(592,208,1023,518,4)
+            if page==2 then
+                for i,name in categories do
+                    local x=605+249*(i-1)
+                    local active=filters[2]==i
+                    words(name,x,213,245,47,32,active and amber or ivory)
+                    if active then sprite(x,255,245,16,1187,254,275,26,6) end
+                    hit(name,x,208,245,62,function() switch(2,i) end)
+                end
+            else
+                words(page==3 and "Inventory & Skills" or "Saved Squads",610,211,978,52,35,amber)
+            end
+            inkbox(607,272,987,2,5,gold)
+            scroll.Parent=canvas
+            scroll.Visible=true
+            scroll.ZIndex=9
+            place(scroll,605,282,999,437)
+            renderContents(team,heroes,hero,999,false,restore,selected,true)
+            local hint=page==4 and "Load switches faction. Replace overwrites a saved squad."
+                or (hero and (hero.name.."   •   "..countItems(hero.items).." / 6 equipped") or "Choose a hero in the Hero Shop")
+            inkbox(697,753,822,52,5)
+            words(hint,708,755,800,47,27,ivory)
+            if state.message and state.message~="" then words(state.message,622,808,940,39,24,amber) end
+            return true
+        end
         local list=Tiers.groups[state.side][tier]
         local tall=#list<=5
         local legend={HC10=603,EC02=805,HC24=1003,HC33=1205,EC14=1405}
@@ -601,7 +872,10 @@ return function(parent,send)
 		local size = root.AbsoluteSize
 		local w,h = math.floor(size.X),math.floor(size.Y)
 		if w < 1 or h < 1 then return end
-        local showing=royal(team,heroes,destination,replacing,w,h)
+        local narrow=math.min(w/1672,h/941)<.68 or w/h<1.18 or game:GetService("UserInputService").PreferredInput==Enum.PreferredInput.Touch
+        local renderer=narrow and pocket or royal
+        local showing=renderer(team,heroes,page==1 and destination or slot,replacing,w,h,restore)
+        if not showing then showing=pocket(team,heroes,page==1 and destination or slot,replacing,w,h,restore) end
         if showing then
             for _,obj in root:GetChildren() do
                 if obj:IsA("GuiObject") and obj~=canvas then obj.Visible=false end
@@ -609,8 +883,7 @@ return function(parent,send)
             lastKey=nil
             return
         elseif canvas then
-            canvas:Destroy()
-            canvas=nil
+            releaseShell()
             for _,obj in root:GetChildren() do
                 if obj:IsA("GuiObject") then obj.Visible=true end
             end
@@ -634,9 +907,13 @@ return function(parent,send)
         local header=width-2*inset
         place(title,x+inset,y,header*.34,bar)
         place(timer,x+header*.35+inset,y,header*.30,bar)
-        factionButton.Visible=state.editor==true
+        factionButton.Visible=not team.ready
         timer.Visible=not state.editor
         place(factionButton,x+inset+header*.35,y,header*.30,bar)
+        if not state.editor then
+            place(timer,x+inset,y,header*.31,bar)
+            title.Visible=false
+        else title.Visible=true end
         factionLabel.Text=state.side==1 and "Switch to Dark" or "Switch to Light"
         title.Text=state.editor and "Duel presets" or "Hero Duel"
 		place(balance,x+inset+header*.66,y,header*.34,bar)
@@ -745,155 +1022,26 @@ return function(parent,send)
 		if page==4 then
             table.insert(key,tostring(state.slotSale))
             for _,v in ipairs(state.presets or {}) do table.insert(key,v.side..v.label) end
-            target.Text="Load a matching faction. Replace overwrites the saved squad."
+            target.Text="Load switches faction. Replace overwrites the saved squad."
         end
         local signature = table.concat(key,"/")
 		if lastKey==signature and not restore then return end
 		lastKey = signature
-		local offset = restore and (offsets[scrollKey()] or 0) or scroll.CanvasPosition.Y
-		scroll:ClearAllChildren()
-		local y,col = 2,0
-		local cols = math.max(1,math.floor((pw-6)/246))
-		local cell = math.floor((pw-10-(cols-1)*8)/cols)
-		local row = compact and 40 or 49
-		local function newline()
-			if col>0 then col=0 y+=row+8 end
-		end
-		local function section(text)
-			newline()
-			place(label(scroll,text,gold,15),3,y,pw-14,24)
-			y+=28
-		end
-		local function entry(name,chosen,fn)
-			local b = box(scroll,name,chosen and teal or slate,chosen and lit or edge,fn)
-			place(b,2+col*(cell+8),y,cell,row)
-			col+=1
-			if col==cols then newline() end
-			return b
-		end
-		local function action(b,text,x,w,enabled,fn)
-			local active = enabled and not team.ready
-			local button = box(b,text,panel,active and gold or edge,function()
-				if active then fn() end
-			end)
-			button.AutoButtonColor=active
-			place(button,x,5,w,row-10)
-			place(label(button,text,active and gold or dim,14,center),2,1,w-4,row-12)
-		end
-		if page==4 then
-            cols,cell,row=1,pw-10,compact and 54 or 64
-            section("One free preset  •  Save three heroes, tomes, gear and backpack")
-            for index,build in ipairs(state.presets or {}) do
-                local b=entry("Preset"..index,false)
-                local bw=math.min(82,cell*.23)
-                local tw=cell-2*bw-22
-                local faction=build.side==1 and "Light" or "Dark"
-                place(label(b,"#"..index.."  "..(build.side==0 and "Empty" or faction),gold,16),7,2,tw,row*.44)
-                place(label(b,build.label,ink,14),7,row*.45,tw,row*.49)
-                action(b,"Load",cell-2*bw-10,bw,build.side==state.side,function() send("loadPreset",index) end)
-                action(b,build.side==0 and "Save" or "Replace",cell-bw-5,bw,#heroes==3,function() send("savePreset",index) end)
-            end
-            local extra=entry("ExtraSlot",false)
-            action(extra,state.slotSale and "Add preset  •  500 Robux" or "Extra preset  •  500 Robux  •  Unavailable",5,cell-10,state.slotSale,function() send("extraSlot") end)
-        elseif page==1 then
-			local tier = tiers[filters[1]]
-			local list = Tiers.groups[state.side][tier]
-			cols=math.clamp(math.floor((pw-5)/128),2,5)
-			cell=math.floor((pw-10-(cols-1)*8)/cols)
-			row=math.clamp(math.floor((bottom-sy-4)/math.ceil(#list/cols))-8,compact and 110 or 139,215)
-			local options={}
-			for _,v in ipairs(state.options) do options[v.code]=v end
-			for index,code in ipairs(list) do
-				local v=options[code]
-				if not v then continue end
-				local pick=selected[code]
-				local canPick=not team.ready and not v.locked
-                local b=entry(code,pick,function()
-                    if pick then
-                        focusSlot(pick)
-                    elseif canPick then
-                        if replacing then send("replace",slot,code)
-                        else send("pick",code) end
-                    end
-                end)
-                b.AutoButtonColor=canPick or pick~=nil
-                b.UICorner.CornerRadius=UDim.new(0,9)
-                b.UIStroke.Color=pick and gold or edge
-                b.UIStroke.Thickness=pick and 2 or 1
-                local art=place(box(b,"Portrait",panel,edge),4,4,cell-8,row-56)
-				U.shade(art,tier=="Legendary" and rgb(90,57,42) or rgb(28,57,93),rgb(3,10,26))
-				local d=math.min(cell-10,row-58)
-				local ax,ay=(cell-8-d)/2,(row-56-d)/2
-				drawHero(art,code,ax,ay,d)
-                place(label(b,v.name,ink,17,center),3,row-51,cell-6,22)
-				local status=pick and ("Slot "..pick) or v.locked and "Locked"
-                    or team.ready and "Ready" or replacing and ("Replace "..slot) or "Select hero"
-                place(label(b,status,pick and gold or canPick and lit or dim,14,center),3,row-29,cell-6,23)
-            end
-        elseif page==2 then
-			cols=math.max(1,math.floor((pw-4)/315))
-			cell=math.floor((pw-10-(cols-1)*8)/cols)
-			row=compact and 72 or 86
-			local vendor
-			for _,v in ipairs(state.shop) do
-				local group=category[v.code]
-				if filters[2]~=4 and group~=filters[2] then continue end
-				if vendor~=v.vendor then
-					vendor=v.vendor
-					section(storefront[v.code] or vendor)
-				end
-				local b=entry(v.code,false)
-				local d=math.min(row-14,math.floor(cell*.2))
-				local art=place(box(b,"Art",panel,edge),6,(row-d)/2,d,d)
-				if not Art.item(art,v.code) then Icons.draw(art,"item",v.code,0,0,d,d) end
-				local tx=d+13
-				local tw=cell-tx-81
-				place(label(b,v.name,ink,16),tx,4,tw,22)
-				local desc=place(label(b,C.items[v.code].desc or "",dim,14),tx,26,tw,row-30)
-				desc.TextWrapped=true
-				desc.Font=Enum.Font.GothamMedium
-				local room=hero and (Rules.tomes[v.code] or countItems(hero.items)<6)
-				action(b,if v.code=="tgxp" then "Max level" else v.cost.." G",cell-74,68,room and v.code~="tgxp" and team.gold>=v.cost,function() send("buy",slot,v.code) end)
-			end
-		else
-			cols=math.max(1,math.floor((pw-4)/316))
-			cell=math.floor((pw-10-(cols-1)*8)/cols)
-			row=52
-			local bag=team.bag or {}
-			section("Shared backpack  •  "..#bag.." items")
-			for index,item in ipairs(bag) do
-				local b=entry("Bag"..index,false)
-				place(label(b,item,ink,16),9,4,cell-96,row-8)
-				action(b,"Equip",cell-80,74,hero and countItems(hero.items)<6,function() send("equip",slot,index) end)
-			end
-			if hero then
-				section(hero.name.."  •  Equipped")
-				for index,item in ipairs(hero.items) do
-					local b=entry("Slot"..index,false)
-					local occupied=item~=""
-					place(label(b,index.."   "..(occupied and item or "Empty"),occupied and ink or dim,16),9,4,cell-(occupied and 137 or 18),row-8)
-					if occupied then
-						action(b,"Stash",cell-120,58,true,function() send("stash",slot,index) end)
-						action(b,"Sell",cell-56,50,true,function() send("sell",slot,index) end)
-					end
-				end
-				section("Skills")
-				for _,ability in ipairs(hero.skills) do
-					place(label(entry("Skill",false),ability.name,ink,16),9,4,cell-18,row-8)
-				end
-			end
-		end
-		newline()
-		scroll.CanvasSize = UDim2.fromOffset(0,y)
-		scroll.CanvasPosition = Vector2.new(0,math.clamp(offset,0,math.max(0,y-scroll.AbsoluteWindowSize.Y)))
+		renderContents(team,heroes,hero,pw,compact,restore,selected,false,bottom,sy,replacing)
 	end
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() refresh(false) end)
 	return function(snapshot)
 		state = snapshot
+        -- Present the chosen roster without mutating the combat packet or its team indices.
+        if snapshot.phase=="draft" and snapshot.faction and snapshot.faction~=snapshot.side then
+            state=table.clone(snapshot)
+            state.side=snapshot.faction
+            state.teams={snapshot.teams[2],snapshot.teams[1]}
+        end
 		root.BackgroundTransparency=state.editor and .72 or 0
         root.Visible = state.phase=="draft"
 		if not root.Visible then
-            if canvas then canvas:Destroy() canvas=nil end
+            releaseShell()
 			release()
 			lastKey=nil
 			scroll:ClearAllChildren()
@@ -903,10 +1051,12 @@ return function(parent,send)
 		local seconds = math.max(0,math.ceil(state.time))
 		timer.TextColor3 = seconds<=10 and U.rose or lit
 		timer.Text = string.format("%d:%02d",math.floor(seconds/60),seconds%60)
+        if clockLabel then clockLabel.Text=timer.Text end
 		balance.Text = team.gold.." GOLD"
 		notice.Text = state.message~="" and state.message or "Your three heroes share one gold supply."
 		enemy.Text = state.editor and "Switching factions clears unsaved changes." or other.name..(other.ready and "   •   Ready" or "   •   Choosing heroes")
 		refresh(false)
+        return canvas~=nil
 	end
 end
 

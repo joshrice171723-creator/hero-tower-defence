@@ -46,10 +46,11 @@ local function allowed(p,code)
     return Tiers.team[code] and (if p then Access.allowed(p.UserId,code,Tiers.team[code],false) else Tiers.byCode[code]=="Free")
 end
 
-local function team(p,side)
-    local t={p=p,userId=p and p.UserId,side=side,name=p and p.DisplayName or "Practice rival",gold=5000,
+local function team(p,side,faction)
+    faction=faction or side
+    local t={faction=faction,p=p,userId=p and p.UserId,side=side,name=p and p.DisplayName or "Practice rival",gold=5000,
         heroes={},bag={},active=1,ready=false,options={},dir=V(0,0,0),expires=0}
-    for _,code in C.heroes[side] do
+    for _,code in C.heroes[faction] do
         table.insert(t.options,{code=code,name=C.units[code].name,tier=Tiers.byCode[code],locked=not allowed(p,code)})
     end
     return t
@@ -74,7 +75,7 @@ local function hero(E,t,code)
 end
 
 local function pick(m,t,code)
-    if type(code)~="string" or Tiers.team[code]~=t.side or not allowed(t.p,code) then return end
+    if type(code)~="string" or Tiers.team[code]~=t.faction or not allowed(t.p,code) then return end
     for i,u in t.heroes do
         if u.code==code then
             -- Stashed gear belongs to the team. Refund only what leaves the draft.
@@ -95,7 +96,7 @@ end
 
 local function replaceHero(m,t,index,code)
     if m.phase~="draft" or t.ready or not t.p or not slot(index) or index>3 or index>#t.heroes+1 then return end
-    if type(code)~="string" or Tiers.team[code]~=t.side or not allowed(t.p,code) then return end
+    if type(code)~="string" or Tiers.team[code]~=t.faction or not allowed(t.p,code) then return end
     for _,u in t.heroes do if u.code==code then return end end
     local old=t.heroes[index]
     local u=hero(m.E,t,code)
@@ -205,7 +206,7 @@ local function initDraft(m)
     end
 end
 local function fill(m,t)
-    for _,code in Tiers.groups[t.side].Free do
+    for _,code in Tiers.groups[t.faction].Free do
         if #t.heroes==3 then break end
         local found=false
         for _,u in t.heroes do if u.code==code then found=true end end
@@ -213,7 +214,12 @@ local function fill(m,t)
     end
     t.ready=true
 end
+local reserved={}
 local function draft(m)
+    if m.ranked then
+        for _,t in m.teams do reserved[t.userId]=true end
+    end
+    if m.series then m.wins={0,0} m.round=1 end
     m.phase,m.time="draft",60
     initDraft(m)
     for i=1,m.size*2 do
@@ -221,7 +227,7 @@ local function draft(m)
         if not t then
             t=team(nil,2-i%2)
             t.slot=i
-            t.name="Bot "..i
+            t.name="Rival "..i
             m.teams[i]=t
             fill(m,t)
             for j in t.heroes do
@@ -231,7 +237,7 @@ local function draft(m)
     end
 end
 local function spawnAt(m,t)
-    return Map.spawn(t.side)+V(0,0,(math.ceil(t.slot/2)-(m.size+1)/2)*8)
+    return Map.spawn(if m.round==2 then 3-t.side else t.side)+V(0,0,(math.ceil(t.slot/2)-(m.size+1)/2)*8)
 end
 
 local function place(u,pos)
@@ -243,27 +249,78 @@ local function visible(E,u,v)
     return v.alive and not Spells.hidden(E,v,u) and Map.clear(u.pos+eye,v.pos+eye,E.broken)
 end
 
-local function targetFor(E,u,aim)
-    local best,score
-    local aimed=typeof(aim)=="Vector3" and math.abs(aim.Magnitude-1)<.05
-    for _,v in E.contestants do
-        if v.t==u.t or not v.alive then continue end
-        local d=v.pos-u.pos
-        local n=d.Magnitude
-        local cost=n
-        if not visible(E,u,v) then cost+=10000
-        elseif aimed and n>.01 then
-            local dot=aim.Unit:Dot(d.Unit)
-            local angle=math.rad(if u.range<=220 then 28 else 1.6)+math.atan2(2.35,math.max(1,n))
-            if dot<math.cos(angle) then cost+=5000 else cost+=(1-dot)*500 end
+local function targetFor(E,u)
+    return E.contestants[3-u.t]
+end
+
+-- Contestant basics only. Pets and spell cooldowns stay with the engine.
+local function committed(E,u)
+    return u.intent~=nil or (u.recover or 0)>E.time+1e-6
+end
+
+local function prepare(E,u,v,power)
+    local melee=u.range<=220
+    local beat=if melee and u.chainTarget==v and E.time<=(u.linkUntil or 0) then u.link%3+1 else 1
+    local wind=if power>.5 or beat==3 and melee then .4 elseif melee and beat==2 then .2 else .3
+    if u.drill then u.drill.attempts+=1 end
+    u.intent={target=v,dir=u.facing,power=power,beat=beat,start=E.time,due=E.time+wind}
+    u.nextHit=E.time+math.max(u.cooldown,wind+.2)
+end
+
+local function resolveBasic(E,u)
+    local q=u.intent
+    if not q then return end
+    local v=q.target
+    local interrupted=not u.alive or not u.inDuel or u.noAttack
+        or math.max(u.stunUntil,u.frozenUntil,u.channelUntil)>E.time
+    if not interrupted and E.time+1e-6<q.due then return end
+    u.intent=nil
+    u.chainTarget=nil
+    local melee=u.range<=220
+    local d=v.pos-u.pos
+    local n=d.Magnitude
+    local cone=math.rad(melee and 36 or 12)+math.atan2(2.35,math.max(1,n))
+    if interrupted or not v.inDuel or not visible(E,u,v) or n*scale>u.range+24
+        or n*scale<(C.units[u.code].minRange or 0)
+        or (n>.1 and q.dir:Dot(d.Unit)<math.cos(cone)) then
+        -- Credit only a dash taken during this windup that carried the target out.
+        if E.lesson==2 and u.duelSlot==2 and v.duelSlot==1 and q.dodgeFrom
+            and not interrupted and visible(E,u,v) and (v.pos-q.dodgeFrom).Magnitude>=3
+            and (n*scale>u.range+24 or (n>.1 and q.dir:Dot(d.Unit)<math.cos(cone))) then
+            E.lesson=3
         end
-        if not score or cost<score then best,score=v,cost end
+        u.recover=E.time+.4
+        u.missed=true
+        if u.drill then u.drill.misses+=1 end
+        u.nextHit=math.max(u.nextHit,u.recover)
+        return
     end
-    return best or E.contestants[3-u.t]
+    u.missed=false
+    u.recover=E.time+(q.beat==3 and .3 or .2)
+    local ready=u.nextHit
+    u.facing=q.dir
+    u.nextHit=E.time
+    u.resolving=q
+    E.fxOwner=u
+    E.duelSwing(u,v,(1+q.power*u.duelDesign.powerBonus)*(q.beat==3 and 1.15 or 1))
+    u.resolving=nil
+    u.nextHit=math.max(ready,u.recover)
+    if melee then E.fx("melee",u.x,u.y,v.x,v.y,u.t) end
+    E.fxOwner=nil
+end
+
+local function defend(m,t,u,dir)
+    local now=m.E.time
+    if committed(m.E,u) or now<(t.guardAt or 0) or (u.dashSteps or 0)>0
+        or math.max(u.stunUntil,u.frozenUntil,u.channelUntil)>now or dir.Magnitude<.05 then return end
+    t.guardAt=now+3.5
+    u.guardUntil,u.guardDir,u.guardFlash,u.chargeStart=now+.55,dir.Unit,false,nil
+    if #m.fx<40 then table.insert(m.fx,{kind="guard",source=t.slot,pos=u.pos,dir=u.guardDir}) end
 end
 
 local function act(E,u,v,action,i,aim,human)
     if not u.alive or u.stunUntil>E.time or u.frozenUntil>E.time or u.channelUntil>E.time then return end
+    if committed(E,u) or (u.guardUntil or 0)>E.time then return end
     if action=="jump" then
         if u.rootUntil<=E.time and u.pos.Y<=Map.floor(u.pos.X,u.pos.Z,u.pos.Y,E.broken)+.001 and u.vy==0 then u.vy=29 end
         return
@@ -285,7 +342,7 @@ local function act(E,u,v,action,i,aim,human)
     if action=="attack" then
         local dist=(u.pos-v.pos).Magnitude*scale
         if human and (not seen or dist>u.range+24 or dist<(C.units[u.code].minRange or 0))
-            and not u.noAttack and E.time>=u.nextHit and typeof(aim)=="Vector3" and math.abs(aim.Magnitude-1)<.05 then
+            and not u.noAttack and E.time+1e-6>=u.nextHit and typeof(aim)=="Vector3" and math.abs(aim.Magnitude-1)<.05 then
             local start=u.pos+eye
             local index,point=Map.trace(start,start+aim.Unit*((u.range+24)/scale),E.broken)
             if index then
@@ -299,8 +356,9 @@ local function act(E,u,v,action,i,aim,human)
                 return
             end
         end
-        if seen and not u.noAttack and E.time>=u.nextHit and dist<=u.range+24 and dist>=(C.units[u.code].minRange or 0) then
+        if seen and not u.noAttack and E.time+1e-6>=u.nextHit and dist<=u.range+24 and dist>=(C.units[u.code].minRange or 0) then
             u.facing=if dist>0 then (v.pos-u.pos).Unit else u.facing
+            if u.duelSlot then prepare(E,u,v,power) return end
             E.duelSwing(u,v,1+power*(u.duelDesign and u.duelDesign.powerBonus or 0))
             if u.range<=220 then E.fx("melee",u.x,u.y,v.x,v.y,u.t) end
         end
@@ -310,9 +368,17 @@ local function act(E,u,v,action,i,aim,human)
         local target=if s.target=="ally" or s.target=="self" then u else v
         if target==v and not seen then return end
         local count=E.duelEffectCount()
-        if Spells.cast(E,u,i,target.x,target.y,target) and E.duelEffectCount()==count then
-            E.fx(if target==u then "guard" else "burst",u.x,u.y,target.x,target.y,u.t)
+        E.fxOwner=u
+        if Spells.cast(E,u,i,target.x,target.y,target) then
+            if #E.cues<6 then
+                table.insert(E.cues,{source=u.duelSlot,sourceCode=u.code,code=u.abilityCodes[i],slot=i,
+                    side=u.t,pos=u.pos,target=target.pos,selfCast=target==u})
+            end
+            if E.duelEffectCount()==count and target~=u then
+                E.fx("burst",u.x,u.y,target.x,target.y,u.t)
+            end
         end
+        E.fxOwner=nil
     elseif action=="use" and slot(i) and u.items[i] then
         local code=u.items[i].code
         local ally=code=="I00P" or code=="I00Q" or code=="I00D"
@@ -332,7 +398,7 @@ local function move(E,u,dir)
         end
     end
     if u.slowUntil>E.time then speed*=math.clamp(1-u.slow,0,1) end
-    if dir.Magnitude>.01 then u.facing=dir.Unit end
+    if u.intent then u.facing=u.intent.dir elseif dir.Magnitude>.01 then u.facing=dir.Unit end
     local pos=u.pos
     local desired=V(u.x/scale,pos.Y,(u.y-origin)/scale)+dir*(speed*.1/scale)
     if (u.dashSteps or 0)>0 then
@@ -351,18 +417,78 @@ local function move(E,u,dir)
     place(u,V(nextPos.X,math.max(y,ground),nextPos.Z))
 end
 
-local function tick(m)
-    for i=#m.assists,1,-1 do
-        local a=m.assists[i]
-        if m.E.time>=a.time then
-            table.remove(m.assists,i)
-            if a.target.alive and (a.target.pos-a.to).Magnitude<4 and Map.clear(a.from+eye,a.target.pos+eye,m.E.broken) then
-                m.E.hit(a.by,a.target,a.power,"attack")
+local function spar(m,t,u,v)
+    local E=m.E
+    local now=E.time
+    local d=v.pos-u.pos
+    local flat=V(d.X,0,d.Z)
+    local n=flat.Magnitude
+    local forward=if n>.01 then flat.Unit else V(1,0,0)
+    local side=V(-forward.Z,0,forward.X)*(math.floor(now/1.6+t.slot)%2==0 and 1 or -1)
+    local reach=(u.range+24)/scale
+    local melee=u.range<=220
+    if not visible(E,u,v) then
+        if not committed(E,u) then act(E,u,v,"jump") end
+        return (forward+side*.6).Unit
+    end
+    if E.lesson then
+        if E.lesson==1 or u.intent then return V(0,0,0) end
+        if n>math.min(7,reach*.78) then return forward end
+        if E.lesson<=4 and not u.intent and now>=(t.lessonAt or 0)
+            and now>=(v.returnUntil or 0) then
+            act(E,u,v,"attack")
+            if u.intent then
+                u.intent.due=now+.7
+                t.lessonAt=now+(E.lesson==2 and 2.8 or 3.8)
+            end
+        end
+        return V(0,0,0)
+    end
+    local gentle=m.difficulty=="Calm"
+    local veteran=m.difficulty=="Expert"
+    local threat=v.intent
+    local free=not committed(E,u) and (u.guardUntil or 0)<=now and (u.dashSteps or 0)==0
+        and math.max(u.stunUntil,u.frozenUntil,u.channelUntil)<=now
+    if free and threat and threat.target==u and threat~=t.read and now-threat.start>=(gentle and .299 or veteran and .099 or m.practice and m.difficulty=="Duelist" and .199 or .099)
+        and now<threat.due-1e-6 then
+        t.read=threat
+        t.responses=(t.responses or 0)+1
+        if (t.responses%3==1 or veteran and now<(t.dashAt or 0)) and now>=(t.guardAt or 0) then
+            defend(m,t,u,forward)
+        elseif not gentle and (t.responses%3==2 or veteran) and now>=(t.dashAt or 0) and u.rootUntil<=now then
+            local evade=if v.range<=220 then (side-forward).Unit else side
+            if (Map.move(u.pos,u.pos+evade*8,E.broken)-u.pos).Magnitude>5 then
+                t.dashAt=now+3 u.dash=evade*4 u.dashSteps=2
             end
         end
     end
+    local punish=(v.recover or 0)>now and v.missed or (u.returnUntil or 0)>now
+    if n>reach*1.25 then t.engageAt=nil end
+    if n<=reach and not t.engageAt then t.engageAt=now+(gentle and 1.2 or veteran and .28 or .45) end
+    if free and (not gentle or now>=(t.restUntil or 0)) and (punish or now>=(t.engageAt or math.huge)) and (u.guardUntil or 0)<=now and (u.dashSteps or 0)==0 then
+        if punish or (not threat and now>=t.nextCast and n<=reach) then
+            if punish then act(E,u,v,"attack") end
+            if not u.intent and now>=t.nextCast then
+                t.nextCast=now+(gentle and 3 or veteran and 1.1 or 1.45)
+                t.skill=t.skill%math.max(1,#u.abilityCodes)+1
+                act(E,u,v,"cast",t.skill)
+            end
+        end
+        if not u.intent and not (threat and threat.target==u and now-threat.start<.099) then
+            act(E,u,v,"attack")
+        end
+    end
+    if gentle and u.intent then t.restUntil=now+1.65 end
+    if n>reach*.82 or punish and n>reach*.6 then return forward end
+    if not melee and n<reach*.46 then return (side*.5-forward).Unit end
+    if u.intent or (u.guardUntil or 0)>now then return V(0,0,0) end
+    return side*(gentle and .16 or veteran and .83 or melee and .42 or .68)
+end
+
+local function tick(m)
     local E=m.E
     Economy.step(E,.1)
+    local previous={E.contestants[1].pos,E.contestants[2].pos}
     for side,t in m.teams do
         local u=E.contestants[t.slot]
         local v=targetFor(E,u)
@@ -378,34 +504,38 @@ local function tick(m)
         end
         local dir=if t.expires>=E.time then t.dir else V(0,0,0)
         if not t.p and v.alive then
-            local diff=v.pos-u.pos
-            local horizontal=V(diff.X,0,diff.Z)
-            if horizontal.Magnitude>math.max(2,u.range/scale*.75) or not visible(E,u,v) then
-                if horizontal.Magnitude>0 then dir=horizontal.Unit end
-                if not visible(E,u,v) then act(E,u,v,"jump") end
-            end
-            act(E,u,v,"attack")
-            if E.time>=t.nextCast then
-                t.nextCast=E.time+.8
-                t.skill=t.skill%math.max(1,#u.abilityCodes)+1
-                act(E,u,v,"cast",t.skill)
-            end
+            dir=spar(m,t,u,v)
         end
         move(E,u,dir)
-    end
-    for i,u in E.contestants do
-        if not u.alive then continue end
-        for j=i+1,#E.contestants do
-            local v=E.contestants[j]
-            if not v.alive or math.abs(u.pos.Y-v.pos.Y)>4 then continue end
-            local diff=u.pos-v.pos
-            local flat=V(diff.X,0,diff.Z)
-            if flat.Magnitude>=3 then continue end
-            local push=(if flat.Magnitude>.001 then flat.Unit else V(1,0,0))*((3-flat.Magnitude)*.5)
-            place(u,Map.move(u.pos,u.pos+push,E.broken))
-            place(v,Map.move(v.pos,v.pos-push,E.broken))
+        if E.lesson==1 and t.slot==1 and dir.Magnitude>.1 and (u.pos-E.startPoint).Magnitude>=3 then
+            E.lesson=2
         end
     end
+    -- Sweep relative travel so opposing dashes cannot tunnel between ticks.
+    local a,b=E.contestants[1],E.contestants[2]
+    if a.alive and b.alive and math.abs(a.pos.Y-b.pos.Y)<5 then
+        local delta=previous[1]-previous[2]
+        local initial=V(delta.X,0,delta.Z)
+        local gap=a.pos-b.pos
+        local flat=V(gap.X,0,gap.Z)
+        local travel=flat-initial
+        local closest=initial+travel*math.clamp(-initial:Dot(travel)/math.max(.0001,travel:Dot(travel)),0,1)
+        if closest.Magnitude<4.4 and (flat.Magnitude<4.4 or initial:Dot(flat)<0) then
+            local axis=initial.Magnitude>.01 and initial.Unit or V(1,0,0)
+            local missing=4.4-flat:Dot(axis)
+            if missing>0 then
+                local first=Map.move(a.pos,a.pos+axis*(missing*.5),E.broken)
+                local second=Map.move(b.pos,b.pos-axis*(4.4-(first-b.pos):Dot(axis)),E.broken)
+                first=Map.move(first,first+axis*math.max(0,4.4-(first-second):Dot(axis)),E.broken)
+                if (first-second):Dot(axis)<4.39 and initial.Magnitude>=4.39 then
+                    first,second=previous[1],previous[2]
+                end
+                place(a,first)
+                place(b,second)
+            end
+        end
+    end
+    for _,u in E.contestants do resolveBasic(E,u) end
     -- Spell companions can attack, but no lane units or recruitment are active.
     for _,pet in E.units do
         if not pet.summoner or not pet.alive or not pet.inDuel or pet.damage<=0 then continue end
@@ -426,33 +556,95 @@ local function tick(m)
         end
     end
 end
+-- Keep draft data off the fight engine until the life is actually used.
+local function reserve(u)
+    local design=duelDesigns[u.code]
+    return {reserve=true,code=u.code,name=u.name,range=u.range,level=u.level,duelDesign=design,
+        hp=u.maxHp,maxHp=u.maxHp,mp=u.maxMp,maxMp=u.maxMp,tomes=u.tomes,items=u.items,
+        itemCds={},skills={},abilityCodes={},angle=0,nextHit=0,alive=false,inDuel=false}
+end
+
 local function activate(m,t,index,pos)
     local E=m.E
     local old=E.contestants[t.slot]
     if old then
-        old.inDuel,old.alive=false,false
+        old.inDuel,old.alive,old.respawnAt=false,false,0
+        old.intent,old.chainTarget=nil,nil
         old.channelUntil=0 old.chargeStart=nil old.dash=nil old.dashSteps=0
         for _,v in E.units do if v.summoner==old.uid then E.remove(v) end end
     end
     local u=t.heroes[index]
+    if u.reserve then
+        local data=u
+        u=hero(E,t,data.code)
+        u.tomes,u.items=data.tomes,data.items
+        Economy.gear(E,u)
+        u.hp,u.mp=u.maxHp,u.maxMp
+        t.heroes[index]=u
+    end
     u.duelSlot=t.slot
+    u.drill=t.drill
     t.active=index
     E.contestants[t.slot]=u
     u.alive,u.inDuel,u.vy=true,true,0
     u.chargeStart=nil
+    local opponent=E.contestants[3-t.slot]
+    if (not old or old.hp<=0) and opponent and opponent.alive and (opponent.pos-pos).Magnitude<5 then
+        pos=Map.move(pos,pos+V(0,0,if opponent.pos.Z>=pos.Z then -6 else 6),E.broken)
+    end
     place(u,pos)
+    u.facing=V((t.side==1 and 1 or -1)*(m.round==2 and -1 or 1),0,0)
     if old then u.frozenUntil=math.max(u.frozenUntil,E.time+.6) end
     E.fx("blink",u.x,u.y,nil,nil,t.side)
 end
 
+-- Snapshot only the approved draft payload. Never carry engine actors or timers forward.
+local function copyItems(items)
+    local out={}
+    for i,item in items do out[i]=table.clone(item) end
+    return out
+end
+local serial=0
 local function fight(m)
+    if m.series then
+        if not m.builds then
+            m.builds={}
+            for i,t in m.teams do
+                local build={heroes={},gold=t.gold,bag=copyItems(t.bag)}
+                for j,u in t.heroes do
+                    build.heroes[j]={name=u.name,range=u.range,level=u.level,maxHp=u.maxHp,maxMp=u.maxMp,code=u.code,tomes=table.clone(u.tomes or {}),items=copyItems(u.items)}
+                end
+                m.builds[i]=build
+            end
+        else
+            for i,t in m.teams do
+                local fresh=team(t.p,t.side,t.faction)
+                local build=m.builds[i]
+                fresh.slot,fresh.ready,fresh.gold,fresh.bag=i,true,build.gold,copyItems(build.bag)
+                for j,u in build.heroes do
+                    fresh.heroes[j]={name=u.name,range=u.range,level=u.level,maxHp=u.maxHp,maxMp=u.maxMp,code=u.code,tomes=table.clone(u.tomes),items=copyItems(u.items)}
+                end
+                m.teams[i]=fresh
+            end
+        end
+    end
+    if m.series or m.ranked then
+        serial+=1
+        m.token=serial
+        m.fx,m.drops,m.nextDrop,m.dirty={},{},nil,true
+    end
     m.phase,m.time="fight",0
+    if m.series or m.ranked then m.phase,m.time="ready",3 end
     m.loot,m.lootItems,m.nextLoot={},{},0
-    local E=Engine.new({},"Warmup",nil,function(kind,x,y,x2,y2,side,flight)
+    local E
+    E=Engine.new({},"Warmup",nil,function(kind,x,y,x2,y2,side,flight)
         if #m.fx<24 then
-            table.insert(m.fx,{kind=kind,flight=if typeof(flight)=="number" then math.clamp(flight,.05,2) else nil,pos=V(x/scale,0,(y-origin)/scale),target=V((x2 or x)/scale,0,((y2 or y)-origin)/scale),side=side})
+            local owner=E and E.fxOwner
+            if owner and (owner.t~=side or not owner.inDuel or math.abs(owner.x-x)>1 or math.abs(owner.y-y)>1) then owner=nil end
+            table.insert(m.fx,{kind=kind,source=owner and owner.duelSlot,sourceCode=owner and owner.code,flight=if typeof(flight)=="number" then math.clamp(flight,.05,2) else nil,pos=V(x/scale,0,(y-origin)/scale),target=V((x2 or x)/scale,0,((y2 or y)-origin)/scale),side=side})
         end
     end)
+    E.cues={}
     E.duelEffectCount=function() return #m.fx end
     E.broken,E.coverHits=Map.newCover(),{}
     E.coverImpact=function(index,start,point,side,melee)
@@ -468,7 +660,6 @@ local function fight(m)
     end
     m.E=E
     E.contestants,E.duel,E.duelEnd={},true,math.huge
-    m.assists={}
     E.duelPath=function(start,finish,v)
         if not start or not finish or not v.pos then return true end
         return (finish-v.pos).Magnitude<=3 and Map.clear(start+eye,finish+eye,E.broken)
@@ -476,20 +667,35 @@ local function fight(m)
     E.dashFX=function(u,p,q) table.insert(m.fx,{kind="dash",side=u.t,pos=p,target=q}) end
     local resolveHit=E.hit
     function E.hit(a,b,amount,kind,...)
+        if b and b.duelSlot and (not b.inDuel or E.contestants[b.duelSlot]~=b) then return 0 end
+        if a and a.duelSlot and (not a.inDuel or E.contestants[a.duelSlot]~=a) then return 0 end
         if b and b.guardUntil and E.time<b.guardUntil and b.alive and b.inDuel
             and a and a.pos and a.t~=b.t and amount>0 and kind~="pure" then
             local delta=a.pos-b.pos
             local flat=V(delta.X,0,delta.Z)
             if flat.Magnitude>.01 and b.guardDir:Dot(flat.Unit)>=.5 then
-                if not b.guardFlash and #m.fx<40 then
+                if not b.guardFlash then
+                    if E.lesson==3 and b.duelSlot==1 and a.duelSlot==2 and a.resolving then E.lesson=4 end
+                    if b.drill then b.drill.blocks+=1 end
                     b.guardFlash=true
                     b.returnTarget,b.returnUntil=a,E.time+1.55
-                    table.insert(m.fx,{kind="blocked",source=b.duelSlot,pos=b.pos,dir=b.guardDir})
+                    if #m.fx<40 then table.insert(m.fx,{kind="blocked",source=b.duelSlot,pos=b.pos,dir=b.guardDir}) end
                 end
                 return 0
             end
         end
-        return resolveHit(a,b,amount,kind,...)
+        local riposte=a and a.returnTarget==b and E.time<=(a.returnUntil or 0)
+        local damage=resolveHit(a,b,amount,kind,...)
+        if damage and damage>0 and a and a.resolving and a.resolving.target==b and kind=="attack" and a.range<=220 then
+            if E.lesson and a.duelSlot==1 and b.duelSlot==2 then
+                if E.lesson==4 and riposte then E.lesson=5
+                elseif E.lesson==5 then E.lesson=6
+                elseif E.lesson==6 and a.resolving.beat==3 then E.lesson=7 end
+            end
+            if a.drill and a.resolving.beat==3 then a.drill.finishers+=1 end
+            a.chainTarget,a.link,a.linkUntil=b,a.resolving.beat,E.time+math.max(1.4,a.cooldown+.55)
+        end
+        return damage
     end
     E.duelContact=function(a,b,n,critical)
         local t=a.duelSlot and m.teams[a.duelSlot]
@@ -500,19 +706,22 @@ local function fight(m)
         if b.hp<=0 then t.knockouts=(t.knockouts or 0)+1 end
         local counter=a.returnTarget==b and E.time<=a.returnUntil and a.inDuel and n>0
         if counter then a.returnTarget=nil end
-        if #m.fx<40 then table.insert(m.fx,{kind="contact",counter=counter,source=a.duelSlot,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
+        if #m.fx<40 then table.insert(m.fx,{kind="contact",counter=counter,source=a.duelSlot,sourceCode=a.code,attacker=a.name,victim=b.duelSlot,victimCode=b.code,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
     end
+    if m.difficulty=="Course" then E.lesson=1 end
     E.heroDuel=function() tick(m) end
     for side,t in m.teams do
+        if m.practice then t.drill={attempts=0,misses=0,blocks=0,finishers=0} end
         t.nextCast,t.skill,t.swapAt=0,0,0
         for i,old in t.heroes do
-            local u=hero(E,t,old.code)
-            u.tomes,u.items=old.tomes,old.items
-            Economy.gear(E,u)
-            u.hp,u.mp,u.alive=u.maxHp,u.maxMp,false
-            t.heroes[i]=u
+            t.heroes[i]=reserve(old)
         end
-        activate(m,t,1,spawnAt(m,t))
+        local spawn=spawnAt(m,t)
+        if E.lesson then
+            E.startPoint=Map.spawn(1)
+            spawn=E.startPoint+V(t.slot==1 and 0 or 9,0,0)
+        end
+        activate(m,t,1,spawn)
         if t.left then
             t.out=true
             for _,h in t.heroes do h.alive,h.inDuel,h.hp=false,false,0 end
@@ -521,102 +730,145 @@ local function fight(m)
 end
 
 local Players=game:GetService("Players")
+local Rating=require(script.Parent.DuelRating)
+local Ledger=require(script.Parent.DuelLedger)
+local saving={}
 local Rank={}
 local history={}
 local storage
 local inStudio=game:GetService("RunService"):IsStudio()
-if not inStudio then
+-- Disabled outside private Studio by default. No global queue or mastery writes.
+local LIVE_LOCAL_RANKED=false
+local localRanked=inStudio or LIVE_LOCAL_RANKED
+if localRanked and not inStudio then
     local ok,db=pcall(function() return game:GetService("DataStoreService"):GetDataStore("HeroDuel_Level_v1") end)
     if ok then storage=db end
 end
-local function fresh()
-    return {level=1,peak=1,rating=1500,results={},played=0}
+if inStudio then
+    local memory={}
+    storage={UpdateAsync=function(_,k,f)
+        memory[k]=f(memory[k])
+        return memory[k]
+    end}
+end
+local ledger=Ledger.new(storage,os.time,Rating)
+local function status(p,value)
+    if not p or not p.Parent then return end
+    p:SetAttribute("DuelRankStatus",value)
+    p:SetAttribute("DuelRankUnavailable",value=="disabled" or value=="unavailable" or nil)
 end
 local function show(p,r)
     if not p or not p.Parent then return end
     p:SetAttribute("DuelLevel",r.level)
     p:SetAttribute("DuelPeak",r.peak)
+    p:SetAttribute("DuelRankLockUntil",r.lockUntil or 0)
+    status(p,if r.duelOwner then "occupied" else "loaded")
 end
 local function loadPlayer(p)
     local id=p.UserId
-    if history[id] then show(p,history[id]) return end
+    if not localRanked then status(p,"disabled") return end
+    if reserved[id] or saving[id] then status(p,"occupied") return end
+    status(p,"loading")
     local ok,r=inStudio,nil
     if storage then
         for i=1,3 do
-            ok,r=pcall(storage.GetAsync,storage,"user_"..id)
+            ok,r=pcall(ledger.recover,ledger,id)
             if ok then break end
             task.wait(i)
         end
     end
-    if not ok then p:SetAttribute("DuelRankUnavailable",true) return end
-    history[id]=history[id] or r or fresh()
+    if not ok or not r then status(p,"unavailable") return end
+    if reserved[id] or saving[id] then return end
+    if not history[id] or history[id].played<=r.played then history[id]=r end
     show(p,history[id])
 end
 Players.PlayerAdded:Connect(loadPlayer)
 for _,p in Players:GetPlayers() do task.spawn(loadPlayer,p) end
-function Rank.apply(old,key,score,expected)
-    local r=old or fresh()
-    if table.find(r.results,key) then return r end
-    local delta=score-expected
-    r.rating+=math.floor(32*delta+.5)
-    local step=if score==.5 then 0 elseif score==1 then (if expected<.3 then 2 else 1) else -1
-    r.level=math.clamp(r.level+step,1,100)
-    r.peak=math.max(r.peak,r.level)
-    r.played+=1
-    table.insert(r.results,key)
-    if #r.results>64 then table.remove(r.results,1) end
-    return r
-end
 local pending=0
-local function save(id,key,score,expected)
+local function settle(m,ops)
     pending+=1
+    m.settlement="pending"
+    for _,op in ops do
+        saving[op.id]=true
+        status(Players:GetPlayerByUserId(op.id),"pending")
+    end
     task.spawn(function()
-        local function update(r) return Rank.apply(r,key,score,expected) end
-        local ok,r=false,nil
-        if inStudio then ok,r=true,update(history[id])
-        elseif storage then
-            for i=1,5 do
-                ok,r=pcall(storage.UpdateAsync,storage,"user_"..id,update)
-                if ok then break end
-                task.wait(i)
+        for i=1,5 do
+            local ok,state,profiles=pcall(ledger.resolve,ledger,m.rankKey,"commit",ops)
+            if ok and state then
+                m.settlement=state
+                m.dirty=true
+                for id,r in profiles do
+                    history[id]=r
+                    show(Players:GetPlayerByUserId(id),r)
+                end
+                if state=="void" then warn("Duel lease expired",m.rankKey) end
+                break
             end
+            if i==5 then
+                m.settlement="unconfirmed"
+                m.dirty=true
+                for _,op in ops do status(Players:GetPlayerByUserId(op.id),"unavailable") end
+                warn("Duel requires recovery",m.rankKey)
+            else task.wait(i) end
         end
-        if ok and r then
-            if not history[id] or r.played>=history[id].played then history[id]=r end
-            show(Players:GetPlayerByUserId(id),history[id])
-        else warn("Duel Level save unavailable",id,key) end
+        for _,op in ops do saving[op.id],reserved[op.id]=nil,nil end
         pending-=1
+    end)
+end
+function Rank.heartbeat(m,now)
+    if not m.lease or m.scored or m.renewing or now<m.lease-75 or now<(m.retryLease or 0) then return end
+    m.retryLease=now+10
+    m.renewing=true
+    task.spawn(function()
+        local ok,j=pcall(ledger.transition,ledger,m.rankKey,"renew")
+        if ok and j.state=="open" then m.lease=j.expires end
+        m.renewing=nil
     end)
 end
 game:BindToClose(function()
     local deadline=os.clock()+22
     while pending>0 and os.clock()<deadline do task.wait(.1) end
 end)
-function Rank.ready(p) return history[p.UserId]~=nil end
+function Rank.ready(p)
+    local r=history[p.UserId]
+    return localRanked and r and not reserved[p.UserId] and not saving[p.UserId] and (r.lockUntil or 0)<=os.time()
+end
 function Rank.finish(m,winner)
-    if not m.ranked or m.scored or m.phase~="fight" then return end
+    if not localRanked or not m.ranked or m.scored then return end
+    m.rankAt=m.rankAt or os.time()
+    local ops=Rating.plan(m,winner,history,m.rankKey,m.rankAt)
+    if not ops then return end
     m.scored=true
-    local key=game:GetService("HttpService"):GenerateGUID(false)
-    local avg={0,0}
-    for _,t in m.teams do
-        if not t.userId or not history[t.userId] then return end
-        avg[t.side]+=history[t.userId].rating/m.size
-    end
-    for _,t in m.teams do
-        local expected=1/(1+10^((avg[3-t.side]-avg[t.side])/400))
-        local score=if t.left then 0 elseif winner==0 then .5 elseif t.side==winner then 1 else 0
-        save(t.userId,key,score,expected)
-    end
+    settle(m,ops)
 end
 
 local function finish(m,winner)
+    if m.phase=="ended" then return end
+    if m.series then
+        if m.teams[1].left or m.teams[2].left then
+            m.forfeit=true
+        else
+            if m.phase~="fight" then return end
+            if winner~=0 then m.wins[winner]+=1 end
+            if m.round<3 and math.max(m.wins[1],m.wins[2])<2 then
+                m.previous=winner
+                m.round+=1
+                fight(m)
+                return
+            end
+            winner=if m.wins[1]==m.wins[2] then 0 elseif m.wins[1]>m.wins[2] then 1 else 2
+        end
+    end
     Rank.finish(m,winner)
-    m.phase,m.winner,m.time="ended",winner,12
+    m.phase,m.winner,m.time="ended",winner,m.practice and 90 or 12
 end
 
 local function advance(m)
     m.E.step()
     local a,b=m.E.contestants[1],m.E.contestants[2]
+    if m.E.lesson==7 then finish(m,1) return end
+    if m.E.lesson and (not a.alive or not b.alive) then finish(m,0) return end
     Drops.step(m,.1,a,b,a.pos,b.pos)
     local remaining={0,0}
     for _,t in m.teams do
@@ -638,15 +890,17 @@ local function advance(m)
         end
         if not t.out then remaining[t.side]+=1 end
     end
-    if remaining[1]==0 or remaining[2]==0 then
+    if (m.series or m.ranked) and m.E.time>=150 and remaining[1]*remaining[2]>0 then
+        finish(m,0) -- Time alone cannot award an elimination.
+    elseif remaining[1]==0 or remaining[2]==0 then
         finish(m,if remaining[1]==remaining[2] then 0 elseif remaining[1]>0 then 1 else 2)
     end
 end
 
 local function view(t,now)
     local teamState={name=t.name,gold=t.gold,ready=t.ready,active=t.active,heroes={},swapCd=math.max(0,(t.swapAt or 0)-now)}
-    teamState.bag={}
-    for i,item in t.bag do teamState.bag[i]=C.items[item.code].name end
+    teamState.bag,teamState.bagCodes={},{}
+    for i,item in t.bag do teamState.bagCodes[i]=item.code teamState.bag[i]=C.items[item.code].name end
     for i,u in t.heroes do
         local h={code=u.code,name=u.name,hp=u.hp,maxHp=u.maxHp,mp=u.mp,maxMp=u.maxMp,pos=u.pos,
             skills={},items={},range=(u.range+24)/scale,melee=u.range<=220,chargeTime=u.duelDesign.chargeTime,charging=u.chargeStart and math.clamp((now-u.chargeStart)/u.duelDesign.chargeTime,0,1),level=u.level,strike=u.strike or 0,facing=u.facing or V(math.cos(u.angle),0,math.sin(u.angle)),attackCd=math.max(0,u.nextHit-now)}
@@ -673,7 +927,7 @@ if not Studio then
 end
 local profiles,editors={},{}
 local function capture(t)
-    local build={side=t.side,heroes={},bag={}}
+    local build={side=t.faction,heroes={},bag={}}
     for index,u in ipairs(t.heroes) do
         local h={code=u.code,books=table.clone(u.duelBooks),gear={}}
         for i=1,6 do h.gear[i]=u.items[i] and u.items[i].code or "" end
@@ -684,8 +938,8 @@ local function capture(t)
 end
 -- Build a replacement alongside the old draft. Discard failures before changing the player's squad.
 local function restore(m,t,build)
-    if not build or build.side~=t.side or #build.heroes~=3 then return false end
-    local temp=team(t.p,t.side)
+    if not build or (build.side~=1 and build.side~=2) or #build.heroes~=3 then return false end
+    local temp=team(t.p,t.side,build.side)
     local function discard(squad)
         for _,u in squad.heroes do
             m.E.remove(u)
@@ -696,7 +950,7 @@ local function restore(m,t,build)
     local function rebuild()
         local seen={}
         for i,h in ipairs(build.heroes) do
-            if seen[h.code] or Tiers.team[h.code]~=t.side or not allowed(t.p,h.code) then return false end
+            if seen[h.code] or Tiers.team[h.code]~=temp.faction or not allowed(t.p,h.code) then return false end
             seen[h.code]=true
             temp.heroes[i]=hero(m.E,temp,h.code)
         end
@@ -730,28 +984,43 @@ local function restore(m,t,build)
     local ok,valid=pcall(rebuild)
     if not ok or not valid then discard(temp) return false end
     discard(t)
+    t.faction,t.options=temp.faction,temp.options
     t.heroes,t.bag,t.gold=temp.heroes,temp.bag,temp.gold
     return true
 end
+local function restart(m,p,mode)
+    local fresh=team(p,1)
+    fresh.slot=1
+    m.teams,m.fx,m.winner,m.drops,m.loot={fresh},{},nil,nil,nil
+    draft(m)
+    if m.difficulty=="Course" then
+        fill(m,fresh)
+        if #fresh.heroes==3 and #m.teams[2].heroes==3 then fight(m) end
+    elseif mode=="again" and m.loadout and restore(m,fresh,m.loadout) then
+        fresh.ready=true
+        fight(m)
+    end
+end
 local function annotate(packet,t)
     local f=profiles[t.p]
+    packet.faction=t.faction
     packet.presets={}
     packet.message=f and f.message or ""
     packet.slotSale=Commerce.slotProduct~=nil
     if not f or not f.row then return end
     for i=1,f.row.count do
         local b=f.row.slots[tostring(i)]
-        local names={}
+        local names,codes={},{}
         if b then
-            for _,h in ipairs(b.heroes) do table.insert(names,C.units[h.code] and C.units[h.code].name or "?") end
+            for _,h in ipairs(b.heroes) do table.insert(codes,h.code) table.insert(names,C.units[h.code] and C.units[h.code].name or "?") end
         end
-        packet.presets[i]={side=b and b.side or 0,label=table.concat(names," / ")}
+        packet.presets[i]={side=b and b.side or 0,codes=codes,label=table.concat(names," / ")}
     end
 end
 
 function Server.new(queue,event)
     local server,players,matches={},{},{}
-    local waiting={}
+    local waiting,solo={},{}
 
     local function display(p)
         local m=editors[p]
@@ -849,7 +1118,7 @@ function Server.new(queue,event)
         elseif os.clock()<m.nextInput then return end
         m.nextInput=os.clock()+.06
         local t=m.owner
-        if action=="changeFaction" then m.owner=team(p,3-t.side) initDraft(m)
+        if action=="changeFaction" then m.owner=team(p,3-t.faction) initDraft(m) profile(p).message=""
         elseif action=="pick" then pick(m,t,a)
         elseif action=="replace" then replaceHero(m,t,a,b)
         elseif action=="stash" or action=="equip" then transfer(m,t,action,a,b)
@@ -858,10 +1127,29 @@ function Server.new(queue,event)
         display(p)
     end
 
+    local LIVE_DUEL_HONORS=false
+    local persistent=LIVE_DUEL_HONORS and not Studio and require(S.Deployment).enabled
+    local honors=require(script.Parent.DuelHonors).open(persistent)
+    game:BindToClose(function()
+        if not honors:close(task.wait) then warn("Duel honors shutdown timeout") end
+    end)
+    local function record(p,d,lesson)
+        if not d.recorded then
+            d.recorded=true
+            honors:award(p.UserId,d.blocks>0,d.finishers>0,lesson==7)
+        end
+        return honors:view(p.UserId)
+    end
+
     local function send(m)
         local state={phase=m.phase,time=math.max(0,math.ceil(m.time)),winner=m.winner,fx=m.fx,teams={},drops=m.drops}
+        state.cues=m.phase=="fight" and m.E.cues or nil
         state.broken=m.E and m.E.broken
         state.loot=m.loot or {}
+        state.elapsed=m.phase=="fight" and math.floor(m.E.time) or 0
+        state.practice=m.practice
+        state.lesson=m.E and m.E.lesson
+        state.difficulty=m.difficulty
         state.size,state.ranked,state.roster=m.size,m.ranked,{}
         state.fighters,state.remaining={},{0,0}
         for i,t in m.teams do
@@ -872,15 +1160,42 @@ function Server.new(queue,event)
             state.teams[i]=info
             if m.phase=="fight" then
                 local h=info.heroes[info.active]
+                local actor=m.E.contestants[i]
+                local q=actor.alive and actor.intent or nil
                 state.fighters[i]={code=h.code,pos=h.pos,facing=h.facing,strike=h.strike,
+                    wind=q and math.max(0,q.due-m.E.time),beat=q and q.beat,melee=h.melee,
+                    threat=q and q.target.duelSlot,recovery=math.max(0,(actor.recover or 0)-m.E.time),
+                    missed=actor.missed,guarding=(actor.guardUntil or 0)>m.E.time,
                     side=t.side,name=h.name,playerName=t.name ,charging=h.charging,out=t.out or false,hp=h.hp,maxHp=h.maxHp,charging=h.charging}
-                if not t.out then state.remaining[t.side]+=1 end
+                for _,life in t.heroes do if life.hp>0 then state.remaining[t.side]+=1 end end
             end
         end
         for i,t in m.teams do
             if not t.p then continue end
             local packet=table.clone(state)
             packet.side,packet.slot=t.side,i
+            packet.forfeit=m.forfeit
+            packet.token=m.token
+            if m.series then
+                packet.series=true
+                packet.round,packet.token,packet.previous=m.round,m.token,m.previous
+                packet.forfeit,packet.voted=m.forfeit,t.voted
+                packet.canVote=m.phase=="ended" and not m.forfeit and m.teams[3-i].p~=nil
+                packet.incoming=m.teams[3-i] and m.teams[3-i].voted
+                packet.score=m.wins and (m.wins[i].." - "..m.wins[3-i])
+                if m.phase=="fight" then packet.clock=math.max(0,math.ceil(150-m.E.time)) end
+            end
+            if m.practice and m.phase=="ended" and not m.ranked and t.drill then
+                packet.drill=t.drill
+                packet.honors=record(t.p,t.drill,state.lesson)
+            end
+            packet.duelStatus={
+                mode=if m.ranked then "localRanked" else "casual",
+                phase=m.phase,
+                reserving=m.ranked and m.phase=="queue" and m.rankKey~=nil,
+                settlement=m.settlement or "none",
+                mastery=persistent,global=false,
+            }
             packet.guard=math.max(0,(t.guardAt or 0)-(m.E and m.E.time or 0))
             packet.dash=math.max(0,(t.dashAt or 0)-(m.E and m.E.time or 0)) packet.assist=math.max(0,(t.assistAt or 0)-(m.E and m.E.time or 0))
             local other=3-t.side
@@ -893,6 +1208,7 @@ function Server.new(queue,event)
             event:FireClient(t.p,packet)
         end
         m.fx={}
+        if m.E then m.E.cues={} end
     end
     local function depart(p,restore)
         local m=players[p]
@@ -901,17 +1217,19 @@ function Server.new(queue,event)
         for i,t in m.teams do
             if t.p~=p then continue end
             if m.phase=="queue" then
+                solo[p]=nil
                 table.remove(m.teams,i)
                 for k,entry in m.teams do
                     local fresh=team(entry.p,2-k%2)
                     fresh.slot=k
                     m.teams[k]=fresh
                 end
-                if #m.teams==0 then waiting[m.key]=nil end
+                if #m.teams==0 and waiting[m.key]==m then waiting[m.key]=nil end
             else
                 t.p=nil
                 if m.phase=="ended" then break end
                 t.left=true
+                m.forfeit=true
                 if m.phase=="draft" then fill(m,t)
                 else
                     t.out=true
@@ -935,8 +1253,33 @@ function Server.new(queue,event)
         for _,t in m.teams do if t.p then send(m) return end end
         matches[m]=nil
     end
+    local function begin(m)
+        if not m.ranked then draft(m) return end
+        local ids={}
+        for i,t in m.teams do ids[i]=t.userId end
+        m.rankKey=game:GetService("HttpService"):GenerateGUID(false)
+        m.dirty=true
+        task.spawn(function()
+            local ok,profiles,expiry=pcall(ledger.claim,ledger,m.rankKey,ids)
+            if ok and profiles and #m.teams==#ids and expiry>os.time() then
+                for id,r in profiles do history[id]=r end
+                for _,t in m.teams do status(t.p,"occupied") end
+                m.lease=expiry
+                draft(m)
+                send(m)
+                return
+            end
+            if not ok or profiles then pcall(ledger.resolve,ledger,m.rankKey,"cancel") end
+            for i=#m.teams,1,-1 do
+                local p=m.teams[i].p
+                status(p,"unavailable")
+                depart(p,true)
+                task.spawn(loadPlayer,p)
+            end
+        end)
+    end
     function server:contains(p) return editors[p]~=nil or players[p]~=nil end
-    function server:leave(p) editors[p],profiles[p]=nil,nil depart(p,false) end
+    function server:leave(p) honors:leave(p.UserId) editors[p],profiles[p]=nil,nil depart(p,false) end
     function server:input(p,action,a,b)
 
         if action=="join" then
@@ -952,25 +1295,35 @@ function Server.new(queue,event)
                 or (queue.cluster and queue.cluster.tickets and queue.cluster.tickets[p]) then return end
             queue.hub.leave(p)
             user.inLobby=nil
-            local size=if a==2 or a==3 or a==5 then a else 1
+            local size=1 -- Three roster entries per player, including legacy join requests.
             local ranked=b==true
+            local practice=a=="practice" and not ranked
+            local difficulty=if b=="Calm" or b=="Expert" or b=="Course" or b=="Duelist" then b else nil
             local key=size+(if ranked then 10 else 0)
+            if ranked and size==1 then key=p end
+            local series=not ranked and a==1 and b=="set"
+            if series and not ranked then key="duelSet" end
+            if practice then key={} honors:join(p.UserId) end
             m=waiting[key]
             if not m then
-                m={teams={},phase="queue",time=if Studio then 8 else 20,fx={},key=key,size=size,ranked=ranked}
+                m={series=series,teams={},phase="queue",time=if Studio then 8 else 20,fx={},key=key,size=size,ranked=ranked}
                 waiting[key]=m
+                if key==p then m.queuedAt=os.time() solo[p]=m end
                 matches[m]=true
             end
             local i=#m.teams+1
+            local f=profile(p)
+            if f.row and not f.busy then f.message="" end
             local entry=team(p,2-i%2)
             entry.slot=i
             m.teams[i]=entry
-            if i==size*2 then
-                waiting[key]=nil
-                draft(m)
-            end
             players[p]=m
-            send(m)
+            if practice then m.practice=true m.difficulty=difficulty end
+            if practice or i==size*2 then
+                waiting[key]=nil
+                if m.difficulty=="Course" then restart(m,p) else begin(m) end
+            end
+            if players[p]==m then send(m) end
             return
         end
         if not m then return end
@@ -980,15 +1333,61 @@ function Server.new(queue,event)
         local side=t.side
         t.inputs=(t.inputs or 0)+1
         if t.inputs>10 then return end
+        if m.series and m.phase=="ended" and action=="setAgain" and a==m.token and not m.forfeit then
+            local rival=m.teams[3-t.slot]
+            if not rival.p or t.voted then return end
+            t.voted=true
+            if rival.voted then
+                -- New casual match object isolates pending settlement callbacks from the old set.
+                local nextSet={series=true,size=1,ranked=false,fx={},teams={}}
+                for i,entry in m.teams do
+                    local fresh=team(entry.p,entry.side)
+                    fresh.slot=i
+                    nextSet.teams[i]=fresh
+                    players[entry.p]=nextSet
+                end
+                matches[m]=nil matches[nextSet]=true
+                draft(nextSet)
+                send(nextSet)
+            else send(m) end
+            return
+        end
+        if (m.series or m.ranked) and m.phase=="fight" then
+            if type(action)~="table" or action.round~=m.token or type(action.kind)~="string" then return end
+            action=action.kind
+        end
+        if action=="wearHonor" then
+            if m.practice and not m.ranked and m.phase=="ended" and honors:equip(p.UserId,a) then
+                m.dirty=true
+            end
+            return
+        end
+        if (action=="retryPractice" or action=="again") and m.practice and not m.ranked and m.phase=="ended" and t.slot==1 then
+            restart(m,p,action)
+            send(m)
+            return
+        end
         if m.phase=="draft" and not t.ready then
             m.dirty=true
-            if action=="savePreset" or action=="loadPreset" or action=="extraSlot" then presets(p,m,t,action,a)
+            if action=="changeFaction" then
+                -- The combat side and slot never change. Remove only this player's draft units.
+                local fresh=team(p,side,3-t.faction)
+                for _,u in t.heroes do
+                    m.E.remove(u)
+                    local at=table.find(m.E.heroes,u)
+                    if at then table.remove(m.E.heroes,at) end
+                end
+                t.faction,t.options=fresh.faction,fresh.options
+                t.heroes,t.bag,t.gold={}, {},fresh.gold
+                profile(p).message=""
+            elseif action=="savePreset" or action=="loadPreset" or action=="extraSlot" then presets(p,m,t,action,a)
             elseif action=="pick" then pick(m,t,a)
             elseif action=="replace" then replaceHero(m,t,a,b)
             elseif action=="stash" or action=="equip" then transfer(m,t,action,a,b)
             elseif action=="buy" or action=="sell" then purchase(m,t,a,b,action=="sell")
             elseif action=="ready" and #t.heroes==3 then
                 for _,u in t.heroes do if not allowed(p,u.code) then return end end
+                if m.practice then m.loadout=capture(t) end
                 t.ready=true
                 for _,entry in m.teams do if not entry.ready then return end end
                 fight(m)
@@ -997,6 +1396,9 @@ function Server.new(queue,event)
             local E=m.E
             local u=E.contestants[t.slot]
             if t.out or not u.alive then return end
+            if E.lesson and action~="move" and action~="guard" and action~="dash" and action~="attack" and action~="cancel" then return end
+            if E.lesson and action=="attack" and (E.lesson<4 or E.lesson==4 and (u.returnUntil or 0)<E.time) then return end
+            if committed(E,u) and action~="move" and action~="cancel" then return end
             if (u.guardUntil or 0)>E.time and action~="move" and action~="cancel" then return end
             local v=targetFor(E,u,if action=="attack" or action=="release" then a else b)
             if action=="stash" or action=="equip" then transfer(m,t,action,a,b)
@@ -1006,9 +1408,7 @@ function Server.new(queue,event)
                     or (u.dashSteps or 0)>0 or typeof(a)~="Vector3" or not (math.abs(a.Magnitude-1)<.05) then return end
                 local flat=V(a.X,0,a.Z)
                 if flat.Magnitude<.05 then return end
-                t.guardAt=E.time+3.5
-                u.guardUntil,u.guardDir,u.guardFlash,u.chargeStart=E.time+.55,flat.Unit,false,nil
-                if #m.fx<40 then table.insert(m.fx,{kind="guard",source=t.slot,pos=u.pos,dir=u.guardDir}) end
+                defend(m,t,u,flat)
             elseif action=="dash" then
                 if E.time<(t.dashAt or 0) or math.max(u.stunUntil,u.frozenUntil,u.channelUntil,u.rootUntil)>E.time then return end
                 local dir=t.dir
@@ -1017,23 +1417,10 @@ function Server.new(queue,event)
                     dir=V(a.X,0,a.Z)
                 end
                 if dir.Magnitude<.1 then return end
+                local threat=E.lesson and E.contestants[2].intent
+                if E.lesson==2 and threat and threat.target==u and E.time<threat.due then threat.dodgeFrom=u.pos end
                 t.dashAt=E.time+3
                 u.dash=dir.Unit*4 u.dashSteps=2
-            elseif action=="assist" then
-                if (a~=1 and a~=2) or (t.assistAt or 0)>E.time or math.max(u.stunUntil,u.frozenUntil,u.channelUntil)>E.time then return end
-                local partner=t.heroes[(t.active-1+a)%3+1]
-                if not partner or partner.hp<=0 or not visible(E,u,v) then return end
-                local diff=v.pos-u.pos
-                if diff.Magnitude>math.max(16,(partner.range+24)/scale) then return end
-                if typeof(b)~="Vector3" or not (math.abs(b.Magnitude-1)<.05) or (diff.Magnitude>.1 and b:Dot(diff.Unit)<.91) then return end
-                t.assistAt=E.time+9
-                local offset=V(-diff.Z,0,diff.X)
-                local pos=Map.move(u.pos,u.pos+(if offset.Magnitude>.1 then offset.Unit*3 else V(3,0,0)),E.broken)
-                table.insert(m.fx,{kind="assist",side=u.t,code=partner.code,pos=pos,target=v.pos})
-                local start=pos
-                local at=v.pos
-                table.insert(m.assists,{from=start,to=at,by=u,target=v,power=partner.damage*.8,time=E.time+.3})
-
             elseif action=="charge" then
                 if u.alive and not u.chargeStart and math.max(u.stunUntil,u.frozenUntil,u.channelUntil)<=E.time then u.chargeStart=E.time end
             elseif action=="cancel" then u.chargeStart=nil
@@ -1042,31 +1429,59 @@ function Server.new(queue,event)
                 local d=V(a,0,b)
                 t.dir,t.expires=d/math.max(1,d.Magnitude),E.time+.3
             elseif action=="swap" then
-                if not slot(a) or not t.heroes[a] or a==t.active or t.heroes[a].hp<=0 or not u.alive
-                    or math.max(t.swapAt,u.channelUntil,u.frozenUntil,u.stunUntil,u.rootUntil)>E.time then return end
+                if not slot(a) or a>3 or a==t.active then return end
+                local nextHero=t.heroes[a]
+                if not nextHero or nextHero.hp<=0 or nextHero.revivePos or u.hp<=0 then return end
+                if math.max(t.swapAt,u.channelUntil,u.frozenUntil,u.stunUntil,u.rootUntil)>E.time then return end
+                local facing=u.facing
                 activate(m,t,a,u.pos)
+                E.contestants[t.slot].facing=facing
                 t.swapAt=E.time+.6
+                m.dirty=true
+            elseif action=="assist" then
+                return
             else
                 act(E,u,v,action,a,if action=="attack" or action=="release" then a else b,true)
             end
         end
     end
 
-    local acc=0
+    local acc,lastPair=0,-1
     function server:step(dt)
+        honors:tick()
+        local now=os.time()
+        if now~=lastPair then
+            lastPair=now
+            local a,b=Rating.pick(solo,history,now)
+            if a then
+                local m=solo[a]
+                matches[solo[b]]=nil
+                solo[a],solo[b],waiting[a],waiting[b]=nil,nil,nil,nil
+                players[b]=m
+                local entry=team(b,2)
+                entry.slot=2
+                m.teams[2]=entry
+                begin(m)
+                send(m)
+            end
+        end
         acc+=math.min(dt,.5)
         if acc<.1 then return end
         local steps=math.floor(acc*10)
         acc-=steps*.1
         for m in matches do
+            Rank.heartbeat(m,now)
             for _,t in m.teams do t.inputs=0 end
             local before=math.ceil(m.time)
             for _=1,steps do
-                if m.phase=="queue" and m.ranked then break end
+                if m.phase=="queue" and (m.ranked or m.series) then break end
                 if m.phase~="fight" then m.time-=.1 end
                 if m.phase=="fight" then advance(m)
                 elseif m.time<=1e-7 then
-                    if m.phase=="queue" then
+                    if m.phase=="ready" then
+                        m.phase,m.time,m.dirty="fight",0,true
+                        break
+                    elseif m.phase=="queue" then
                         waiting[m.key]=nil
                         draft(m)
                     elseif m.phase=="draft" then

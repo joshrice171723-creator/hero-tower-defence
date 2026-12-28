@@ -9,7 +9,7 @@ local function add(x,z,w,d,h)
     table.insert(cover,{x=x,z=z,w=w,d=d,h=h,l=x-w/2,r=x+w/2,b=z-d/2,t=z+d/2})
 end
 local limitX,limitZ=115,75
-local startX=94
+local startX=72
 -- A four-way crown, with two lower terraces on each approach.
 add(0,0,24,24,12)
 for _,s in {-1,1} do
@@ -20,13 +20,11 @@ for _,s in {-1,1} do
     -- Outer galleries. The short route starts at the inside edge.
     add(0,s*54,26,14,16)
     add(0,s*42,16,10,12)
-    add(s*68,0,6,16,4)
     for _,t in {-1,1} do
         add(s*19,t*54,12,14,12)
         add(s*31,t*54,12,12,8)
         add(s*44,t*54,14,10,4)
-        add(s*27,t*26,9,9,25)
-        add(s*52,t*14,10,16,15)
+        add(s*52,t*19,9,12,13)
         add(s*51,t*34,20,6,4)
         add(s*76,t*36,10,18,8)
         add(s*85,t*36,8,12,4)
@@ -91,6 +89,25 @@ function Map.trace(a,b,broken)
     end
     if first then return first,a+d*nearest end
     return nil
+end
+-- Sweep a padded near plane against intact cover, floor and arena perimeter.
+function Map.cameraFraction(a,d,broken)
+    local last=1
+    local function bound(origin,velocity,low,high)
+        if velocity>0 then last=math.min(last,(high-origin)/velocity)
+        elseif velocity<0 then last=math.min(last,(low-origin)/velocity) end
+    end
+    bound(a.X,d.X,-116,116)
+    bound(a.Z,d.Z,-76,76)
+    bound(a.Y,d.Y,1,80)
+    for i,c in cover do
+        if broken and broken[i] then continue end
+        local lo,hi=slab(a.X,d.X,c.l-1,c.r+1,0,last)
+        if lo<=hi then lo,hi=slab(a.Z,d.Z,c.b-1,c.t+1,lo,hi) end
+        if lo<=hi then lo,hi=slab(a.Y,d.Y,0,c.h+1,lo,hi) end
+        if lo<=hi then last=lo end
+    end
+    return math.clamp(last-.015,0,1)
 end
 function Map.clear(a,b,broken)
     return Map.trace(a,b,broken)==nil
@@ -292,7 +309,7 @@ function Map.build(parent,client)
     end
     local function pave(x,y,z,w,d)
         local frame=CF(x-w/2,y+.051,z-d/2)
-        local panel=Art.lanePanel(target,frame,V(w/20,.66,d/20),rgb(246,246,249),x>0)
+        local panel=Art.lanePanel(target,frame,V(w/20,.66,d/20),rgb(151,166,187),x>0)
         if panel then panel.CastShadow=false return end
         Art.ensurePaving()
         Art.put(target,"Tumbled stone",frame,V(w/8,1,d/4))
@@ -366,10 +383,12 @@ function Map.build(parent,client)
         target.Parent=arena
         target:SetAttribute("DuelCover",index)
         local x,z,w,h,d=c.x,c.z,c.w,c.h,c.d
-        solid(part("Cover",CF(x,h/2,z),w,h,d,stone,M.Brick,nil,true))
-        part("Chamfered base",CF(x,.36,z),w+.08,.72,d+.08,limestone,M.Slate)
-        part("Stringcourse",CF(x,h-.52,z),w+.1,.68,d+.1,limestone,M.Slate)
-        part("Snow cap",CF(x,h-.09,z),w+.11,.18,d+.11,snow,M.Snow)
+        solid(part("Cover",CF(x,h/2,z),w,h,d,rgb(145,157,184),M.Brick,nil,true))
+        part("Chamfered base",CF(x,.54,z),w+.48,1.08,d+.48,rgb(91,109,135),M.Slate)
+        part("Stringcourse",CF(x,h-.52,z),w+.25,.66,d+.25,rgb(69,84,111),M.Slate)
+        part("Snow cap",CF(x,h-.09,z),w+.18,.18,d+.18,rgb(205,214,229),M.Limestone)
+        local skirt=part("Contact shade",CF(x,.124,z),w+1.25,.036,d+1.25,ink,M.SmoothPlastic)
+        skirt.Transparency=.64
         if h>=15 and x~=0 then
             for _,side in signs do
                 banner(CF(x,h-5,z+side*(d/2+.1))*rot(0,side==1 and 0 or pi,0),4,x<0)
@@ -391,8 +410,10 @@ function Map.build(parent,client)
                 local span=if axis==0 then w else d
                 local depth=if axis==0 then d else w
                 local f=CF(x,0,z)*rot(0,axis*pi/2+(if side==1 then 0 else pi),0)*CF(0,0,depth/2+.07)
-                part("Freeze line",f*CF(0,h-.88,0),span-1.15,.22,.12,accent,M.Slate)
-                part("Gold ribbon",f*CF(0,h-.68,0),span-1.15,.09,.12,trim,M.Metal)
+                -- Broad pitched lip catches directional light even without detailed textures.
+                part("Hewn coping",f*CF(0,h-.335,.056)*rot(.45,0,0),span-.44,.49,.31,rgb(183,188,196),M.Limestone)
+                part("Freeze line",f*CF(0,h-.945,.055),span-1.15,.29,.15,ink,M.Slate)
+                part("Gold ribbon",f*CF(0,h-.716,.09),span-1.15,.146,.15,trim,M.Metal)
                 if h>=7 and (h<15 or axis==1) then
                     local r=math.min(2.1,span*.2)
                     local face=f*CF(0,h*.51,0)
@@ -402,11 +423,11 @@ function Map.build(parent,client)
                     local star=part("North star",face*CF(0,0,.24)*rot(0,0,pi/4),r*.5,r*.5,.1,lightColor,M.Neon)
                     if span>=10 and axis==0 then
                         local lamp=Instance.new("PointLight",star)
-                        lamp.Brightness=.68 lamp.Range=8 lamp.Color=lightColor
+                        lamp.Brightness=.68 lamp.Range=10 lamp.Color=lightColor
                         for _,sgn in {-1,1} do
                             local mast=face*CF(sgn*(span*.5-1.3),0,.01)
                             part("Vault pilaster",mast,.62,h*.78,.34,basalt,M.Slate)
-                            part("Inlaid channel",mast*CF(0,0,.19),.09,h*.66,.05,lightColor,M.Neon)
+                            part("Inlaid channel",mast*CF(0,0,.19),.16,h*.66,.08,trim,M.Metal)
                             for _,dy in {-1,1} do
                                 part("Gilt capital",mast*CF(0,dy*h*.36,.06),.92,.31,.39,trim,M.Metal)
                             end

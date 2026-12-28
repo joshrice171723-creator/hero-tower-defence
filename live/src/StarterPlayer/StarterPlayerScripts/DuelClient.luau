@@ -11,8 +11,13 @@ local V,F,R=Vector3.new,CFrame.new,CFrame.Angles
 local px,rgb=UDim2.fromOffset,Color3.fromRGB
 local gold,ice,navy=rgb(255,206,102),rgb(155,228,255),rgb(15,26,46)
 local colors={health=rgb(96,255,136),mana=rgb(58,183,255),focus=rgb(230,120,255)}
-local function send(...) Event:FireServer(...) end
+local roundToken
+local function send(action,...)
+    if roundToken and action~="leave" then action={round=roundToken,kind=action} end
+    Event:FireServer(action,...)
+end
 local gui=Instance.new("ScreenGui")
+gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
 gui.Name="HeroDuel" gui.DisplayOrder=16 gui.ResetOnSpawn=false gui.Parent=G
 local function text(parent,title,x,y,w,h,color,click)
     local o=Instance.new(click and "TextButton" or "TextLabel")
@@ -33,12 +38,43 @@ leave.Position=UDim2.new(1,-98,0,7) leave.ZIndex=90 leave.Visible=false
 local state,phase,screen,scene,draft,mouse,icon,fov,reticle
 local yaw,pitch,lastMove,fire,attack=0,-.1,0,false,0
 local actors,drops,buttons={},{},{}
+local firstPerson=false
 local reduced=false
+local Cadence=require(script.Parent.DuelCadence)
 local aim=V(1,0,0)
 local function gem(parent,size,c,frame,shape)
     local p=Instance.new("Part") p.Anchored=true p.CastShadow=false
     p.CanTouch=false p.CanQuery=false p.CanCollide=false p.Material=Enum.Material.Neon
     p.Color=c p.Size=size p.CFrame=frame p.Shape=shape or Enum.PartType.Ball p.Parent=parent
+    return p
+end
+-- Local, opt-in Studio counters. Each arena owns its own reusable decoration pool.
+local diag=RS:IsStudio() and script:GetAttribute("DuelDiagnostics")==true
+local stats={builds=0,retries=0,promoted=0,moves=0,peak=0,skipped=0,frames=0,max=0}
+local pool={free={},total=0}
+local function recycle()
+    for _,p in pool.free do p:Destroy() end
+    pool={free={},total=0}
+end
+local function fleck(size,c,frame,life)
+    local owner=pool
+    local p=table.remove(owner.free)
+    if p then
+        p.Size=size p.Color=c p.CFrame=frame p.Transparency=0 p.Parent=scene
+    else
+        if owner.total>=(UIS.TouchEnabled and 48 or 96) then
+            stats.skipped+=1
+            return
+        end
+        p=gem(scene,size,c,frame,Enum.PartType.Block)
+        owner.total+=1
+        stats.peak=math.max(stats.peak,owner.total)
+    end
+    task.delay(life,function()
+        if pool~=owner or not p.Parent then p:Destroy() return end
+        p.Parent=nil
+        table.insert(owner.free,p)
+    end)
     return p
 end
 local function shift(at,col)
@@ -60,6 +96,7 @@ local function loadRoster(s)
     local units={}
     for side,t in s.teams do
         for index,h in t.heroes do
+            if s.phase=="fight" and index~=t.active then continue end
             local at=Map.offset+(h.pos or V())
             table.insert(units,{uid=side*10+index,t=side,hero=true,code=h.code,mine=index==t.active,
                 x=at.X*16,y=-at.Z*16})
@@ -76,10 +113,17 @@ end
 local function spawnHero(slot,h)
     local side=h.side
     local old=actors[slot]
-    local m,view,rig,size,center,detail=Pieces.preview(screen,h.code,side,false,true)
+    local upgrade=old and old.code==h.code and old.side==side
+    stats.builds+=1
+    local m,view,rig,size,center,detail=Pieces.preview(screen,h.code,side,false,true,upgrade)
+    if upgrade and not m then
+        stats.retries+=1
+        old.backoff=math.min(2,(old.backoff or .25)*2)
+        old.retry=os.clock()+old.backoff
+        return
+    end
     if not m then return end
-    m.Parent=scene view:Destroy()
-    if old then old.model:Destroy() end
+    -- Stage scale, joints and pose off-world before committing the replacement.
     -- Scale the clone and its saved pose pivots together. Keep attack contacts at chest height.
     local factor=math.clamp(5.85/math.max(size.Y,1),.43,1.08)
     m:ScaleTo(m:GetScale()*factor)
@@ -98,17 +142,37 @@ local function spawnHero(slot,h)
     if motion then motion.m=m motion.stand=false motion.strike=h.strike end
     local a={model=m,code=h.code,pos=h.pos,rig=rig,base=size.Y*.5-center.Y,detail=detail,motion=motion,
         birth=os.clock(),yaw=side==1 and -math.pi/2 or math.pi/2}
-    actors[slot]=a
-    if false and slot~=state.slot then
-        local anchor=m:FindFirstChildWhichIsA("BasePart",true)
-        if anchor then
-            local tag=Instance.new("BillboardGui",anchor)
-            tag.Size=px(140,23) tag.StudsOffsetWorldSpace=V(0,5,0) tag.MaxDistance=95
-            text(tag,(side==state.side and "ALLY  " or "FOE  ")..h.playerName,0,0,140,23,side==state.side and ice or gold)
-        end
+    a.side=side
+    if motion then Cadence.bind(a,side,UIS.TouchEnabled) end
+    if upgrade then
+        stats.promoted+=1
+        a.birth,a.pos,a.yaw=old.birth,old.pos,old.yaw
+        a.sample,a.since,a.start=old.sample,old.since,old.start
+        a.primed,a.release=old.primed,old.release
     end
+    m:PivotTo(if upgrade then old.model:GetPivot() else at)
+    m.Parent=scene
+    view:Destroy()
+    actors[slot]=a
+    if old then old.model:Destroy() end
     if old and old.code==h.code then a.birth=old.birth a.pos=old.pos
     else shift(Map.offset+h.pos,side==1 and gold or ice) end
+end
+local function syncActors(fighters,now)
+    local candidate
+    for i,h in fighters do
+        local a=actors[i]
+        if h.out then
+            if a then a.model:Destroy() actors[i]=nil end
+        elseif not a or a.code~=h.code or a.side~=h.side then
+            spawnHero(i,h)
+        elseif not a.detail and now>=(a.retry or 0)
+            and Pilot.fieldReady({code=h.code,t=h.side,hero=true})
+            and (not candidate or i==state.slot or candidate~=state.slot and i==state.target) then
+            candidate=i
+        end
+    end
+    if candidate then spawnHero(candidate,fighters[candidate]) end
 end
 local function renderHero(side,h,dt,now)
     local a=actors[side]
@@ -118,21 +182,45 @@ local function renderHero(side,h,dt,now)
         if (h.pos-a.pos).Magnitude>13 then a.start=h.pos end
     end
     a.pos=a.start:Lerp(h.pos,math.min(1,(now-a.since+dt)/.1))
-    local dir=side==state.slot and aim or h.facing
+    local dir=h.facing
+    if side==state.slot and not h.wind and (h.recovery or 0)<=0 then
+        dir=R(0,yaw,0).LookVector
+    end
     if dir and dir.Magnitude>.01 then
         local turn=math.atan2(-dir.X,-dir.Z)-a.yaw
         a.yaw+=math.atan2(math.sin(turn),math.cos(turn))*(1-math.exp(-24*dt))
     end
     local intro=(reduced or game:GetService("GuiService").ReducedMotionEnabled) and 0 or math.max(0,1-(now-a.birth)/.36)
-    local base=F(Map.offset+a.pos+V(0,a.base+intro*1.2,0))*R(0,a.yaw+intro^2*math.pi*2,0)
+    local base=F(Map.offset+a.pos+V(0,a.base+intro*1.2,0))*R(0,a.yaw,0)
     local r=a.motion
     if not r then a.model:PivotTo(base) return end
-    if r.strike~=h.strike then r.strike=h.strike Motion.duelStrike(r,now) end
+    if r.strike~=h.strike then
+        r.strike=h.strike
+        a.release=now
+        Motion.duelStrike(r,now)
+        -- The visible anticipation already played. Start the release at contact.
+        if a.primed and r.motionContactAt and r.pulse then
+            r.pulse-=math.clamp(r.motionContactAt-now,0,.16)
+            r.motionContactAt=now
+        end
+    end
+    a.primed=h.wind~=nil and not reduced and not game:GetService("GuiService").ReducedMotionEnabled
     r.from=r.now r.to=base r.runTarget=1 r.motionActive=true
     local body=Motion.advance(r,now) or base
-    if h.charging then r.engage=1 r.wind=.3+.7*h.charging r.drive=0 r.follow=0 end
+    if h.wind and not reduced and not game:GetService("GuiService").ReducedMotionEnabled then
+        r.engage=1 r.wind=math.clamp(1-h.wind*1.6,.25,1) r.drive=0 r.follow=0
+    elseif h.charging then r.engage=1 r.wind=.3+.7*h.charging r.drive=0 r.follow=0 end
+    local muted=reduced or game:GetService("GuiService").ReducedMotionEnabled
+        or side==state.slot and (firstPerson or (a.selfFade or 0)>0)
+    local x,y,z=Cadence.frame(a,h,now,muted)
+    if a.recoil and not muted then
+        local age=(now-a.recoil)/.21
+        if age<1 then body=body*R(a.force*math.sin(age*math.pi),0,0) else a.recoil=nil end
+    end
     a.model:PivotTo(body)
     Motion.pose(r,body)
+    Cadence.finish(a,x,y,z,body)
+    a.posed=true
 end
 local function updateDrops()
     local live={}
@@ -177,10 +265,19 @@ local function syncCover(broken)
         drops,lootModels={},{}
     end
 end
+local function allowWake(now)
+    local expiry=buttons.wakeExpiry
+    if not expiry then expiry={} buttons.wakeExpiry=expiry end
+    for i=1,(UIS.TouchEnabled and 2 or 4) do
+        if now>=(expiry[i] or 0) then expiry[i]=now+.36 return true end
+    end
+    stats.skipped+=1
+    return false
+end
 local function bladeArc(start,finish,color)
     local d=finish-start
     local dir=V(d.X,0,d.Z)
-    if dir.Magnitude<.05 then return end
+    if dir.Magnitude<.05 or not allowWake(os.clock()) then return end
     local pivot=CFrame.lookAt(start,start+dir)*R(0,0,.34)
     local radius=math.clamp(dir.Magnitude,2.6,6)
     local tween=game:GetService("TweenService")
@@ -207,17 +304,66 @@ local function bladeArc(start,finish,color)
         end
     end
 end
-local function contactDust(target,c)
+-- Riftplume. Confirmed damage only, maximum four concurrent ground accents.
+local plumes=0
+local function contactDust(target,source)
+    if plumes>=4 or reduced or game:GetService("GuiService").ReducedMotionEnabled then return end
     local ground=Map.ground(target,state.broken)
     if math.abs(target.Y-ground.Y)>1.7 then return end
-    local center=F(Map.offset+ground+V(0,.12,0))
-    for i=1,9 do
-        local axis=center*R(0,i*math.pi*2/9,0)
-        local p=gem(scene,V(.16,.09,.9),c,axis*F(0,0,-.85),Enum.PartType.Block)
-        p.Transparency=.25
-        game:GetService("TweenService"):Create(p,TweenInfo.new(.26),{
-            CFrame=axis*F(0,.03,-2.8-i%3*.29),Size=V(.04,.04,.24),Transparency=1}):Play()
-        game.Debris:AddItem(p,.3)
+    local fighter=state.fighters[source]
+    local attacker=actors[source]
+    local delta=target-(attacker and attacker.pos or fighter and fighter.pos or target)
+    local dir=V(delta.X,0,delta.Z)
+    if dir.Magnitude<.05 then dir=V(0,0,-1) end
+    local origin=Map.offset+ground+V(0,.09,0)
+    local frame=CFrame.lookAt(origin,origin+dir)
+    local dark=fighter and fighter.side==2
+    -- Revel KO blade and jewel palette
+    local hot=dark and rgb(255,240,252) or rgb(255,250,218)
+    local edge=dark and rgb(255,104,154) or rgb(255,198,87)
+    local jewel=dark and rgb(207,161,255) or rgb(88,255,241)
+    local tween=game:GetService("TweenService")
+    plumes+=1
+    task.delay(.64,function() plumes-=1 end)
+    local function shard(size,color,at,finish,final,life,alpha,shape)
+        local p=gem(scene,size,color,at,shape or Enum.PartType.Wedge)
+        p.Name="Riftplume"
+        p.Transparency=alpha
+        tween:Create(p,TweenInfo.new(life,Enum.EasingStyle.Linear),{
+            CFrame=finish,Size=final,Transparency=1}):Play()
+        game.Debris:AddItem(p,life+.02)
+    end
+    shard(V(1.6,.46,2.3),hot,frame,frame*F(0,.12,-.65),V(.2,.06,1),.14,.15,Enum.PartType.Ball)
+    -- Flat tapered cuts. Rotate the wedge onto its side.
+    local function cut(root,angle,length,width,color,life)
+        local at=root*R(0,angle,0)*F(0,0,-length/2)*R(0,0,math.pi/2)
+        shard(V(.045,width,length),color,at,at,V(.025,.025,length*.84),life,.15)
+    end
+    if fighter and fighter.melee then
+        shard(V(.26,2.9,.31),hot,frame*F(0,1.38,.24)*R(-.23,0,0),frame*F(0,.11,-.42),V(.42,.12,.58),.115,.13,Enum.PartType.Ball)
+        local seam=frame*F(0,.012,-1.18)
+        shard(V(1.22,.058,5.1),rgb(26,22,36),seam,seam,V(.64,.03,4.45),.61,.08,Enum.PartType.Ball)
+        for _,sign in {-1,1} do
+            local path=frame*R(0,sign*.53,0)
+            shard(V(.85,.52,1.5),rgb(143,126,113),path*F(0,.22,-.55),
+                path*F(0,.54,-2.85),V(1.55,.78,2.2),.36,.42,Enum.PartType.Ball)
+        end
+        cut(frame*F(0,.066,.88),0,4.85,.72,edge,.54)
+    else
+        cut(frame*F(0,0,.75),0,4.5,.42,edge,.61)
+    end
+    for sign=-1,1,2 do
+        local branch=frame*F(0,.01,-.48)*R(0,sign*.93,0)
+        cut(branch,0,2.16,.27,jewel,.49)
+        cut(branch*F(0,.01,-1.64),-sign*1.32,1.32,.15,edge,.38)
+    end
+    for i,angle in {-.69,.09,.88} do
+        local axis=frame*R(0,angle,0)
+        local pitch=i==2 and .72 or .36
+        local tilt=R(pitch,0,angle)
+        shard(V(.17,.44,1.72),i==2 and hot or i==1 and edge or jewel,
+            axis*F(0,.64,-.86)*tilt,axis*F(0,i==2 and 2.5 or 1.15,-3.4)*tilt,
+            V(.03,.06,.52),.17+i*.032,.04)
     end
 end
 -- Brief lens-edge response. Never rotate the camera or move the crosshair.
@@ -234,19 +380,172 @@ local function lensCue(c)
         game.Debris:AddItem(edge,.2)
     end
 end
+-- A presentation-only launch socket for hidden local rigs.
+local function launchSide(a,e)
+    if not firstPerson or not a or not a.form or e.source~=state.slot
+        or e.sourceCode~=a.code or e.side~=a.side or not a.posed then return end
+    if a.form[1]=="staff" then return 1 end
+    if a.form[4]=="bow" and (e.kind=="bolt" or e.slot) then return -1 end
+end
+local function sightPoint(camera,side)
+    local size=camera.ViewportSize
+    local height=2*math.tan(math.rad(camera.FieldOfView)*.5)
+    return camera.CFrame:PointToWorldSpace(V(side*.184*height*size.X/math.max(1,size.Y),-.134*height,-2))
+end
+local function sightDraw(actor,hero,now)
+    local side=actor.form and (actor.form[1]=="staff" and 1 or actor.form[4]=="bow" and -1)
+    local pulse=buttons.launch
+    local age=pulse and now-pulse.time or 1
+    local quiet=reduced or game:GetService("GuiService").ReducedMotionEnabled
+    local visible=firstPerson and side and not hero.out and hero.code==actor.code
+        and (hero.wind or hero.charging or age<.12 and pulse.code==actor.code)
+    if not visible then
+        if buttons.sight then buttons.sight.Visible=false end
+        return
+    end
+    if not buttons.sight then
+        local root=Instance.new("Frame",screen)
+        root.BackgroundTransparency=1 root.Size=px(0,0)
+        buttons.sight=root buttons.rays={}
+        for i=1,6 do
+            local o=Instance.new("Frame",root)
+            o.AnchorPoint=Vector2.new(.5,.5) o.BorderSizePixel=0
+            o.BackgroundColor3=i%2==0 and gold or ice
+            buttons.rays[i]=o
+        end
+    end
+    local root=buttons.sight
+    root.Visible=true root.Position=UDim2.fromScale(.5+.184*side,.634)
+    local radius=quiet and 14 or age<.12 and 16+age*90 or 11+9*math.clamp(1-(hero.wind or 0)/.4,0,1)
+    for i,o in buttons.rays do
+        local a=side==1 and i*math.pi/3 or (i-3.5)*.36
+        o.Position=px(radius*math.cos(a),radius*math.sin(a))
+        o.Rotation=math.deg(a)+90 o.Size=px(side==1 and 10 or 6,3)
+    end
+end
+-- Accepted casts emit an origin seal. Only resolved contacts leave ground residue.
+local castFamilies={
+    AEer="vine",AUsl="vine",AUdd="vine",
+    AEim="ember",ANfb="ember",ANrf="ember",AHfa="ember",AUin="ember",
+    AHbz="frost",AHca="frost",AUfn="frost",AUfu="frost",
+    AEmb="arc",AHtb="arc",AOcl="arc",ANfd="arc",AUdc="arc",
+    AEst="halo",AEtq="halo",AHhb="halo",AHav="halo",AEme="halo",
+    AHre="portal",AHwe="portal",ANdp="portal",AOmi="portal",AOsf="portal",AUan="portal",
+    AHtc="fault",AOeq="fault",AOs2="fault",AOw2="fault",AOws="fault",
+    AEsb="spiral",AOsh="spiral",AOwk="spiral",AOww="spiral",AUcs="spiral",
+}
+local castColors={
+    vine=rgb(149,232,84),ember=rgb(255,116,42),frost=rgb(98,218,255),arc=rgb(196,126,255),
+    halo=rgb(255,224,133),portal=rgb(86,241,187),fault=rgb(233,155,73),spiral=rgb(144,163,255),
+}
+-- Key poses are in weapon space. Each entry is a solid shard with a local long axis.
+local function sealPose(f,i,k)
+    local sign=i%2==0 and 1 or -1
+    local tier=math.ceil(i/2)
+    local spread=({.24,.95,1,.72})[k]
+    local length=({.38,1,1,.08})[k]
+    local x,y,z,roll,pitch,w,h=0,0,0,0,0,.14,1
+    if f=="halo" then
+        -- Lift paired pinions up and out, then fold into a crown.
+        x=sign*tier*.63*spread
+        y=spread*(1.9-tier*.46)+k*.31
+        roll=-sign*(.22*tier+.14*(4-k))
+        h=2.25-tier*.39 w=.24
+    elseif f=="portal" then
+        -- Two posts split open. Four lintels shear in opposite directions.
+        x=sign*(tier==1 and 1.12 or .56)*spread
+        y=tier==1 and 0 or (tier==2 and 1.56 or -1.56)*spread
+        roll=tier==1 and 0 or 1.57+sign*(tier==2 and .48 or -.48)
+        h=tier==1 and 2.68 or 1.3
+        z=(k-1)*-.45 w=.18
+    elseif f=="arc" then
+        x=sign*.22*spread y=(i-3.5)*.32*spread
+        roll=sign*.95 h=.83 z=-k*.48
+    elseif f=="ember" then
+        x=sign*tier*.34*spread y=k*.46-tier*.28
+        z=-k*.39 roll=-sign*.13*tier pitch=-.48
+        h=2.85-tier*.67 w=.31
+    elseif f=="frost" then
+        local a=i*math.pi/3
+        x=math.sin(a)*spread*1.45 y=math.cos(a)*spread*1.45
+        roll=-a h=i%2==0 and 2.25 or 1.2 w=.22
+    elseif f=="vine" then
+        x=sign*(1.55-.36*tier)*spread y=(tier-2)*spread+.2*k
+        roll=sign*(tier==1 and -.51 or .51) z=-tier*.45 h=1.24 w=.19
+    elseif f=="spiral" then
+        local a=i*1.04+k*.82
+        x=math.cos(a)*spread*(.4+i*.25) y=math.sin(a)*spread*(.4+i*.25)
+        z=-i*.42 roll=a-.25 pitch=.42 h=1.36
+    else
+        x=sign*tier*.57*spread z=-tier*1.18*spread
+        y=.09 roll=sign*.64 pitch=1.57 h=1.96 w=.26
+    end
+    return x,y,z,roll,pitch,w*length,h*length
+end
+local function castSeal(e)
+    local actor=actors[e.source]
+    local family=castFamilies[e.code]
+    if not actor or actor.code~=e.sourceCode or actor.side~=e.side or not family then return end
+    local quiet=reduced or game:GetService("GuiService").ReducedMotionEnabled
+    local tip=Cadence.origin(actors,e,Map.offset)
+    local origin=tip or Map.offset+e.pos+V(0,3,0)
+    local hand=launchSide(actor,e)
+    if not quiet and not state.fighters[e.source].wind then actor.release=os.clock() actor.beat=1 end
+    if hand then origin=sightPoint(workspace.CurrentCamera,hand) end
+    local delta=e.target-e.pos
+    local dir=delta.Magnitude>.1 and delta.Unit or state.fighters[e.source].facing
+    if dir.Magnitude<.01 then dir=V(0,0,-1) end
+    local axis=CFrame.lookAt(origin,origin+dir)
+    if family=="fault" then
+        local floor=Map.offset+e.pos+V(0,.16,0)
+        local forward=V(dir.X,0,dir.Z)
+        axis=CFrame.lookAt(floor,floor+(forward.Magnitude>.01 and forward.Unit or V(0,0,-1)))
+    end
+    local scale=hand and family~="fault" and .13 or 1
+    local tween=game:GetService("TweenService")
+    local owner=pool
+    local born=os.clock()
+    local function layer(i)
+        local function pose(k)
+            local x,y,z,r,p,w,h=sealPose(family,i,k)
+            return {CFrame=axis*F(x*scale,y*scale,z*scale)*R(0,0,r)*R(p,0,0),
+                Size=V(w,h,w)*scale,Transparency=({.55,.03,.22,1})[k]}
+        end
+        local start=pose(quiet and 2 or 1)
+        local color=i==1 and (e.side==1 and gold or ice) or castColors[family]
+        local bit=fleck(start.Size,color,start.CFrame,quiet and .28 or .87)
+        if not bit then return end
+        bit.Transparency=start.Transparency
+        local function play(k)
+            if pool~=owner or bit.Parent~=scene then return end
+            local duration=quiet and .19 or ({0,.105+i*.009,.16,.31})[k]
+            local target=quiet and {Transparency=1} or pose(k)
+            local t=tween:Create(bit,TweenInfo.new(duration),target)
+            if k<4 then
+                t.Completed:Once(function()
+                    if os.clock()-born<.54 then play(k+1) end
+                end)
+            end
+            t:Play()
+        end
+        play(quiet and 4 or 2)
+    end
+    for i=1,(quiet and 2 or 6) do layer(i) end
+end
 local function effect(e)
-    if e.kind=="guard" or e.kind=="blocked" then
+    if e.dir and (e.kind=="guard" or e.kind=="blocked") then
         local hit=e.kind=="blocked"
         if e.source==state.slot then heldAt=nil chargeCode=nil end
         local at=Map.offset+e.pos+V(0,2.7,0)
         local frame=CFrame.lookAt(at,at+e.dir)
         for i=-4,4 do
             local arc=frame*R(0,i*.23,0)*F(0,0,-3)
-            local shard=gem(scene,V(.63,4-math.abs(i)*.45,.08),hit and gold or ice,arc,Enum.PartType.Block)
+            local shard=fleck(V(.63,4-math.abs(i)*.45,.08),hit and gold or ice,arc,.62)
+            if not shard then break end
             shard.Transparency=hit and .36 or .74
             game:GetService("TweenService"):Create(shard,TweenInfo.new(hit and .24 or .55),
                 {Transparency=1,Size=V(.58,.2,.06)}):Play()
-            game.Debris:AddItem(shard,.56)
+
         end
         if hit and e.source==state.slot then
             lensCue(ice)
@@ -255,20 +554,10 @@ local function effect(e)
         end
         return
     end
-    if e.kind=="assist" or e.kind=="dash" then
-        local start=Map.offset+e.pos
-        local finish=Map.offset+e.target
+    if e.kind=="dash" then
+        local start,finish=Map.offset+e.pos,Map.offset+e.target
         local col=e.side==1 and gold or ice
-        if e.kind=="assist" then
-            shift(start,col)
-            local model,view,_,bounds=Pieces.preview(screen,e.code,e.side,false,true)
-            if model then
-                model.Parent=scene view:Destroy() model:ScaleTo(5.85/math.max(1,bounds.Y))
-                model:PivotTo(CFrame.lookAt(start,finish))
-                game.Debris:AddItem(model,.42)
-            end
-            DuelArt.duelFlash(scene,"bolt",start+V(0,3,0),finish+V(0,2.4,0),col,.27)
-        elseif (finish-start).Magnitude>.05 then
+        if (finish-start).Magnitude>.05 and not reduced and not game:GetService("GuiService").ReducedMotionEnabled then
             for i=1,5 do
                 local p=gem(scene,V(.08,.08,(finish-start).Magnitude),col,CFrame.lookAt((start+finish)/2,finish)*F((i-3)*.45,1+i*.44,0),Enum.PartType.Block)
                 game:GetService("TweenService"):Create(p,TweenInfo.new(.17),{Transparency=1}):Play()
@@ -278,8 +567,19 @@ local function effect(e)
         return
     end
     if e.kind=="contact" then
+        local victim=actors[e.victim]
+        if victim and victim.code==e.victimCode then
+            victim.recoil=os.clock()
+            victim.force=(e.critical or e.counter) and .20 or .10
+        end
+        if e.victim==state.slot then
+            buttons.combo.Visible=true
+            buttons.combo.Text=string.format("%s   −%d  %s",e.attacker or "Rival",math.ceil(e.amount),e.counter and "COUNTER" or e.critical and "CRIT" or "")
+            buttons.combo.TextColor3=rgb(255,124,116)
+            buttons.comboUntil=os.clock()+.85
+        end
         local c=(e.critical or e.counter) and gold or Color3.fromRGB(255,232,182)
-        contactDust(e.target,c)
+        contactDust(e.target,e.source)
         if e.source==state.slot then lensCue(c) end
         local at=Map.offset+e.target+V(0,2.7,0)
         local p=gem(scene,V(.1,.1,.1),c,F(at))
@@ -310,12 +610,13 @@ local function effect(e)
         local count=e.critical and 7 or 4
         for i=1,count do
             local ray=basis*R(0,0,math.pi*2*i/count+.38)*R(.25+i%3*.21,0,0)
-            local shard=gem(scene,V(.09,.7,.09),c,ray*F(0,.6,0),Enum.PartType.Block)
+            local shard=fleck(V(.09,.7,.09),c,ray*F(0,.6,0),.30)
+            if not shard then break end
             tween:Create(shard,TweenInfo.new(.18+i%3*.025),{
                 CFrame=ray*F(0,diameter*(.57+i%3*.13),0),
                 Size=V(.05,.15,.05),Transparency=1
             }):Play()
-            game.Debris:AddItem(shard,.26)
+
         end
         game.Debris:AddItem(p,.52)
         if e.source==state.slot then
@@ -330,12 +631,14 @@ local function effect(e)
                     local dx,dy=math.cos(math.rad(angle)),math.sin(math.rad(angle))
                     local tickMark=Instance.new("Frame",mark)
                     tickMark.AnchorPoint=Vector2.new(.5,.5)
-                    tickMark.Size=px(e.critical and 10 or 7,2)
+                    local ranged=firstPerson and state.fighters[state.slot] and not state.fighters[state.slot].melee
+                    tickMark.Size=px(ranged and 12 or e.critical and 10 or 7,ranged and 3 or 2)
+                    if ranged then tickMark.BackgroundColor3=i%2==0 and ice or gold end
                     tickMark.Rotation=angle tickMark.BorderSizePixel=0
-                    tickMark.BackgroundColor3=c tickMark.ZIndex=reticle.ZIndex+1
-                    tickMark.Position=UDim2.new(.5,dx*12,.5,dy*12)
+                    if not ranged then tickMark.BackgroundColor3=c end tickMark.ZIndex=reticle.ZIndex+1
+                    tickMark.Position=UDim2.new(.5,dx*(ranged and 19 or 12),.5,dy*(ranged and 19 or 12))
                     tween:Create(tickMark,TweenInfo.new(.18),{
-                        Position=UDim2.new(.5,dx*20,.5,dy*20),BackgroundTransparency=1
+                        Position=UDim2.new(.5,dx*(ranged and 29 or 20),.5,dy*(ranged and 29 or 20)),BackgroundTransparency=1
                     }):Play()
                 end
                 game.Debris:AddItem(mark,.2)
@@ -346,7 +649,7 @@ local function effect(e)
             number.BackgroundTransparency=1 number.TextStrokeTransparency=.2 number.UIStroke.Enabled=false number.TextSize=23
             tween:Create(tag,TweenInfo.new(.46),{StudsOffset=V(0,5,0)}):Play()
             buttons.combo.Visible=true
-            buttons.combo.Text=e.ko and ("KNOCKOUT   /   "..e.name) or e.counter and "COUNTER HIT" or e.chain.." HIT"..(e.chain==1 and "" or "S")
+            buttons.combo.Text=e.ko and ("KNOCKOUT   /   "..e.name) or e.counter and "COUNTER HIT" or e.critical and "CRITICAL HIT" or e.chain.." HIT"..(e.chain==1 and "" or "S")
             buttons.combo.TextColor3=e.ko and gold or ice
             buttons.comboUntil=os.clock()+(e.ko and 1.65 or .83)
         end
@@ -364,7 +667,10 @@ local function effect(e)
     end
     if colors[e.kind] then shift(Map.offset+e.pos,colors[e.kind]) return end
     if not e.pos or not e.target then return end
+    local muted=reduced or game:GetService("GuiService").ReducedMotionEnabled
+    local tip,profile=Cadence.origin(actors,e,Map.offset)
     if e.kind=="melee" then
+        if muted then return end
         -- Preserve distinct horizontal positions even when both heroes are within four studs.
         local function raised(point)
             local height,best=0,4
@@ -374,22 +680,44 @@ local function effect(e)
             end
             return Map.offset+point+V(0,height+2.7,0)
         end
-        bladeArc(raised(e.pos),raised(e.target),e.side==1 and gold or ice)
+        -- A socket trail follows the real edge. Use the legacy arc only for missing rigs.
+        if not tip then bladeArc(raised(e.pos),raised(e.target),e.side==1 and gold or ice) end
         return
     end
     local start=Map.offset+e.pos+V(0,3,0)
     local finish=Map.offset+e.target+V(0,3,0)
     for _,a in actors do
         local at=Map.offset+a.pos+V(0,3,0)
-        if (V(a.pos.X,0,a.pos.Z)-e.pos).Magnitude<4 then start=at end
-        if (V(a.pos.X,0,a.pos.Z)-e.target).Magnitude<4 then finish=at end
+        -- Unattributed effects retain their server coordinates.
+        if (V(a.pos.X,0,a.pos.Z)-e.target).Magnitude<1.5 then finish=at end
     end
-    DuelArt.duelFlash(scene,e.kind,start,finish,e.side==1 and gold or ice,e.flight)
+    if tip and (e.target-e.pos).Magnitude>.5 and (e.kind=="bolt" or profile[1]=="staff") then
+        start=tip
+    end
+    local hand=launchSide(actors[e.source],e)
+    if hand and (e.target-e.pos).Magnitude>3 then
+        start=sightPoint(workspace.CurrentCamera,hand)
+        buttons.launch={time=os.clock(),code=e.sourceCode}
+        if not muted then
+            local p=fleck(V(.13,.13,.32),hand==1 and ice or gold,CFrame.lookAt(start,finish),.15)
+            if p then game:GetService("TweenService"):Create(p,TweenInfo.new(.12),{Transparency=1,Size=V(.03,.03,.5)}):Play() end
+        end
+    end
+    local traced=hand~=nil or (tip and (profile[1]=="staff" or profile[4]=="bow"))
+    DuelArt.duelFlash(scene,e.kind,start,finish,e.side==1 and gold or ice,e.flight,traced,muted)
 end
 local function fireSlot(i) send("cast",i,aim) end
 local touchDir=Vector3.zero
 
+local function fitLine(label,limit)
+    label.TextWrapped=false
+    label.TextScaled=true
+    local cap=Instance.new("UITextSizeConstraint",label)
+    cap.MinTextSize=8 cap.MaxTextSize=limit
+end
+
 local function duelConsole(bar,teamId)
+    local touch=UIS.PreferredInput==Enum.PreferredInput.Touch
     local shared,input=S,UIS
     local C=require(shared.Catalog)
     local U=require(script.Parent.FrostUI)
@@ -403,10 +731,6 @@ local function duelConsole(bar,teamId)
     local function activate(action,i)
         if action=="cast" then fireSlot(i) else send("use",i) end
     end
-local function nameOf(code)
-	local obj = C.units[code] or C.items[code]
-	return obj and obj.name or code or "Unknown"
-end
 local coal,navy,steel,ice,gold=rgb(6,14,25),rgb(25,46,65),rgb(100,138,162),rgb(185,232,247),rgb(240,201,127)
 local function well(p,name,x,y,w,h,edge,callback)
 	local f=callback and button(p,"",x,y,w,h,callback,navy,U.text,17) or U.round(rect(p,name,x,y,w,h,navy),6)
@@ -425,37 +749,6 @@ end
 local function legend(p,text,x,y,w,h,size,col,alignment)
 	return label(p,text,x,y,w,h,size,col,Enum.Font.GothamBold,alignment)
 end
--- The artwork is rasterized from the same ID, sockets and textures as the
--- battlefield. Decode one tile per visible portrait, independent of Pilot.
-local faces=require(script.Parent:WaitForChild("PortraitData"))
-local function portrait(parent,code,team,x,y,side)
-	local key=team==2 and faces[code.."2"] and code.."2" or code
-	local tile=faces[key]
-	local texture,photo
-	if tile then
-		local ok=pcall(function()
-			local codec=game:GetService("EncodingService")
-			local data=codec:DecompressBuffer(codec:Base64Decode(buffer.fromstring(tile[2])),Enum.CompressionAlgorithm.Zstd)
-			local size=Vector2.new(tile[1],tile[1])
-			texture=assert(game:GetService("AssetService"):CreateEditableImage({Size=size}))
-			texture:WritePixelsBuffer(Vector2.zero,size,data)
-			photo=U.round(rect(parent,"Portrait_"..key,x,y,side,side,nil,"ImageLabel"),side/2)
-			photo.Active=false
-			photo.ImageContent=Content.fromObject(texture)
-		end)
-		if ok then
-			photo.Destroying:Connect(function() texture:Destroy() end)
-			return photo
-		end
-		if photo then photo:Destroy() end
-		if texture then texture:Destroy() end
-	end
-	-- Never suggest a different unit when the editable-image budget is full.
-	local d=C.units[code]
-	if d and d.hero then return legend(parent,nameOf(code),x+side*.08,y,side*.84,side,16,U.frost) end
-	local mark=legend(parent,string.upper(nameOf(code):sub(1,2)),x,y,side,side,21,U.frost)
-	return mark
-end
 local function meter(p,x,y,w,h,col,resource)
 	local m=rect(p,"Meter",x,y,w,h)
 	local fill=Crown.meter(m,w,h,col)
@@ -464,6 +757,7 @@ local function meter(p,x,y,w,h,col,resource)
 	local left=icon>0 and h or 2
 	local txt=resource and legend(m,"",left,0,w-left-3,h,max(13,math.ceil(h*.66)),U.text)
 	if txt then
+        fitLine(txt,16)
         txt.Name=resource.."Value"
         txt.TextStrokeColor3=coal
         txt.TextStrokeTransparency=.28
@@ -492,6 +786,7 @@ local function crossbar(p,x,y,d,actionName,i)
 	
 	local tagWidth=skill and tagSize+3 or d-4
 	local tag=U.round(rect(b,"Key",skill and 1 or 2,d-tagSize-1,tagWidth,tagSize,coal),3)
+	tag.Visible=not touch
 	if skill then U.stroke(tag,theme.edge,1.5) end
 	legend(tag,skill and keySlots[i] or input.KeyboardEnabled and "Shift+"..i or tostring(i),1,0,tagWidth-2,tagSize,skill and 16 or 12,U.text)
 	local count=legend(b,"",1,1,d-2,skill and min(d*.29,18) or tagSize,15,U.text)
@@ -514,31 +809,19 @@ local function crossbar(p,x,y,d,actionName,i)
             b.Visible=not skill or id~=nil
         end
     end
-    Crown.console(bar,910,142,theme,{312,506,742})
-    local hero=well(bar,"Focus",12,18,106,106,gold)
-    Crown.portrait(hero,106,theme)
-    local title=legend(bar,"",123,18,179,32,16,theme.light)
-    local hp=meter(bar,123,52,178,30,rgb(28,167,80),"HP")
-    local mp=meter(bar,123,86,178,30,rgb(19,125,227),"MP")
-    for i=1,3 do
-        buttons["tag"..i]=button(bar,"",324,14+39*(i-1),171,36,function()send("swap",i)end,theme.field,theme.light,13).Caption
-    end
+    -- One compact strip for duel spells, carried items and live mana.
+    local tray=well(bar,"DuelKit",0,0,440,96,steel)
+    local hp=meter(tray,2,6,112,34,rgb(30,142,117),"HP")
+    local mp=meter(tray,2,54,112,34,rgb(39,104,203),"MP")
     local spells,items={},{}
-    local bag=rect(bar,"Inventory",751,0,154,142)
-    button(bag,"BACKPACK [B]",0,12,150,20,function()buttons.openBag()end,theme.field,theme.light,13)
     for i=1,6 do
-        local col,row=(i-1)%3,math.floor((i-1)/3)
-        spells[i]=crossbar(bar,529+col*66,12+row*60,57,"cast",i)
-        items[i]=crossbar(bag,2+col*50,35+row*49,47,"use",i)
+        spells[i]=crossbar(tray,115+(i-1)*46,2,44,"cast",i)
+        items[i]=crossbar(tray,115+(i-1)*46,50,44,"use",i)
     end
-    local last,photo
+    local details=button(tray,"Team",392,2,46,92,function()
+        buttons.board.Visible=not buttons.board.Visible
+    end,theme.field,theme.light,13)
     return function(h)
-        if last~=h.code then
-            if photo then photo:Destroy() end
-            photo=portrait(hero,h.code,teamId,7,7,92)
-            last=h.code
-        end
-        title.Text=h.name.."  ·  Lv "..h.level
         hp(h.hp,h.maxHp)
         mp(h.mp,h.maxMp)
         for i=1,6 do
@@ -548,9 +831,21 @@ local function crossbar(p,x,y,d,actionName,i)
         end
     end
 end
-local firstPerson=false
+
 local viewChoice={}
 local currentCode,boom,lastDir=nil,1,Vector3.zero
+local shoulder=1
+-- Private presentation, isolated to the duel scene. No external textures.
+local function rankNotice()
+    local status=P:GetAttribute("DuelRankStatus")
+    if status=="disabled" then return "Ranked is Studio-only in this build." end
+    if status=="unavailable" then return "Rank unavailable. Rejoin to retry." end
+    if status=="occupied" or status=="pending" then return "Previous duel pending." end
+    local remaining=(P:GetAttribute("DuelRankLockUntil") or 0)-os.time()
+    if remaining>0 then return "Ranked cooldown: "..remaining.."s" end
+    if not P:GetAttribute("DuelLevel") then return "Level loading. Try again shortly." end
+end
+
 local function touchBattle()
     local pad=Instance.new("Frame",screen)
     pad.ZIndex=12 pad.Name="TouchCombat" pad.BackgroundTransparency=1 pad.Size=UDim2.fromScale(1,1)
@@ -580,6 +875,7 @@ local function touchBattle()
     end)
     buttons.stick=stick
     local attackKey=control("Attack",72,62,function()end)
+    buttons.attackKey=attackKey
     attackKey.TextColor3=gold attackKey.UIStroke.Color=gold
     attackKey.InputBegan:Connect(function(i)
         if i.UserInputType==Enum.UserInputType.Touch and not buttons.fireFinger then
@@ -591,42 +887,87 @@ local function touchBattle()
     local jump=control("Jump",62,44,function()send("jump")end)
     local view=control("View",58,42,function()firstPerson=not firstPerson end)
     local motion=control("Motion",88,42,function()reduced=not reduced end)
-    local swaps={}
-    for i=1,3 do
-        swaps[i]=control("Hero"..i,48,44,function()
-            local team=state.teams[state.side]
-            if team.swapCd<=0 and team.active~=i and team.heroes[i].hp>0 then send("swap",i) end
+    fitLine(motion,14)
+    fitLine(buttons.guard,16) fitLine(buttons.step,16)
+    for i,key in {"enemyLine","heroLine"} do
+        local line=Instance.new("TextLabel",buttons.status)
+        line.BackgroundTransparency=1 line.Text="" line.Font=buttons.status.Font
+        line.TextColor3=i==1 and rgb(255,122,122) or ice
+        line.Position=px(4,1+(i-1)*23) line.Size=UDim2.new(1,-8,0,20)
+        fitLine(line,19)
+        local bar=Instance.new("Frame",buttons.status)
+        bar.BackgroundColor3=line.TextColor3 bar.BorderSizePixel=0
+        bar.Position=px(0,i*22) bar.Size=UDim2.new(1,0,0,3)
+        buttons[key.."Bar"]=bar
+        buttons[key]=line
+    end
+    local details=text(buttons.status,"Details",0,0,1,1,ice,function()
+        buttons.board.Visible=not buttons.board.Visible
+    end)
+    details.Text="" details.BackgroundTransparency=1 details.UIStroke.Enabled=false
+    details.Size=UDim2.fromScale(1,1)
+    buttons.board.AnchorPoint=Vector2.new(.5,0)
+    buttons.board.Position=UDim2.new(.5,0,0,85)
+    buttons.board.ZIndex=15 buttons.board.BackgroundTransparency=.06
+
+    local reserves={}
+    for j=1,2 do
+        local key=control("Tag"..j,46,44,function()
+            local index=reserves[j]:GetAttribute("HeroSlot")
+            if index then send("swap",index) end
         end)
+        reserves[j]=key
+        fitLine(key,14)
     end
     local function layout()
         local size=screen.AbsoluteSize
-        local scale=math.clamp(math.min(size.X/760,size.Y/394),.82,1.3)
-        local bottom=math.min(1,size.X/918,size.Y/490)*142+8
+        local scale=math.clamp(math.min(size.X/760,(size.Y-204)/138),.82,1.3)
+        local bottom=102
         local function place(o,x,y,w,h,right,lower)
-            o.Size=px(math.round(w*scale),math.round(h*scale))
+            o.Size=px(math.round(w*scale),math.max(44,math.round(h*scale)))
             o.Position=UDim2.new(right and 1 or 0,math.round(x*scale),lower and 1 or 0,math.round(y*scale)-(lower and bottom or 0))
-            o.TextSize=math.max(11,math.round(13*scale))
+            o.TextSize=math.max(13,math.round(14*scale))
         end
         place(base,15,-113,108,108,false,true)
-        place(attackKey,-83,-70,74,64,true,true)
-        place(buttons.guard,-155,-53,66,47,true,true)
-        place(buttons.step,-155,-106,66,47,true,true)
-        place(jump,-78,-121,66,45,true,true)
-        place(view,9,6,56,42)
-        place(motion,70,6,86,42)
-        for i,o in swaps do place(o,9+(i-1)*51,51,46,44) end
-        buttons.status.Size=px(math.max(120,math.min(360,size.X-326*scale)),43)
-        buttons.status.TextSize=size.X<715 and 10 or 13
+        place(attackKey,-95,-80,83,74,true,true)
+        place(buttons.guard,-177,-61,75,55,true,true)
+        place(buttons.step,-177,-122,75,55,true,true)
+        place(jump,-92,-138,77,52,true,true)
+        -- Keep both utility columns out of the status and motion zones.
+        local rail=math.clamp(math.round(size.X*.16),60,104)
+        local w=math.clamp(math.round(68*scale),48,84)
+        local left=110
+        local right=size.X-rail-w-8
+        local width=math.clamp(right-left,1,360)
+        local center=math.clamp(size.X/2,left+width/2,math.max(left+width/2,right-width/2))
+        view.Size=px(46,44) view.Position=px(6,5)
+        motion.Size=px(48,44) motion.Position=px(55,5)
+        for j,key in reserves do
+            key.Size=px(47,44) key.Position=px(6+(j-1)*50,53)
+        end
+        buttons.status.Size=px(width,49)
+        buttons.status.Position=UDim2.new(0,math.round(center),0,5)
+        leave.Size=px(w,44) leave.Position=UDim2.new(1,-rail-w,0,5)
+        if buttons.bag then
+            buttons.bag.Size=px(w,44) buttons.bag.Position=UDim2.new(1,-rail-w,0,53)
+        end
         buttons.board.Visible=false buttons.hints.Visible=false
     end
     buttons.mobileUpdate=function(team)
-        motion.Text=(reduced or game:GetService("GuiService").ReducedMotionEnabled) and "Motion: Low" or "Motion: Full"
-        for i,o in swaps do
-            local h=team.heroes[i]
-            o.Text=h.hp<=0 and "Out" or i==team.active and ("• "..i) or team.swapCd>0 and string.format("%.1f",math.ceil(team.swapCd*10)/10) or ("Tag "..i)
-            o.TextColor3=i==team.active and gold or h.hp<=0 and Color3.fromRGB(150,150,150) or ice
+        motion.Text=(reduced or game:GetService("GuiService").ReducedMotionEnabled) and "Low FX" or "Full FX"
+        local j=0
+        for i,h in team.heroes do
+            if i==team.active then continue end
+            j+=1
+            local key=reserves[j]
+            key.Visible=not state.lesson
+            key:SetAttribute("HeroSlot",if h.hp>0 and team.swapCd<=0 then i else nil)
+            key.TextWrapped=true
+            key.Text=if h.hp<=0 then i.." OUT" elseif team.swapCd>0 then string.format("%.1f",team.swapCd) else "Tag "..i.."\n"..math.ceil(h.hp)
+            key.TextColor3=h.hp>0 and gold or ice
         end
     end
+    buttons.touchLayout=layout
     screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
     layout()
 end
@@ -634,10 +975,30 @@ local function battle()
     currentCode=nil boom=1 lastDir=Vector3.zero
     scene=Instance.new("Folder") scene.Name="Hero Duel" scene.Parent=workspace
     local court=Map.build(scene,script.Parent)
+    if script:GetAttribute("SkipMeridian")~=true then
+        local ok,err=pcall(function()
+            require(script.Parent.Meridian)(scene,court,Map.offset,UIS.TouchEnabled,function()
+                return reduced or game:GetService("GuiService").ReducedMotionEnabled
+            end)
+        end)
+        if not ok then warn("Meridian skipped",err) end
+    end
+    if script:GetAttribute("SkipCourtGates")~=true then
+        local ok,err=pcall(function() require(script.Parent.FrostGates)(scene,Map.offset) end)
+        if not ok then warn("Court dressing skipped",err) end
+    end
+    buttons.rhythm=text(screen,"",0,0,180,22,gold)
+    buttons.rhythm.Position=UDim2.new(.5,-90,.5,-46)
+    buttons.rhythm.Visible=false
+    fitLine(buttons.rhythm,13)
+    local trace=Instance.new("Frame",buttons.rhythm)
+    trace.BorderSizePixel=0 trace.Position=UDim2.new(.5,0,1,1)
+    trace.AnchorPoint=Vector2.new(.5,0) trace.Size=px(0,3)
+    buttons.trace=trace
     buttons.combo=text(screen,"",0,0,232,35,gold)
     buttons.combo.Position=UDim2.new(.5,-116,.28,0) buttons.combo.Visible=false
     buttons.hints=text(screen,"",0,0,460,24,ice)
-    buttons.hints.Position=UDim2.new(.5,-230,1,-171)
+    buttons.hints.Position=UDim2.new(.5,-230,1,-132)
     buttons.board=text(screen,"",0,0,190,80,ice)
     buttons.board.Position=UDim2.new(1,-200,0,98)
     buttons.board.BackgroundTransparency=.5 buttons.board.TextSize=13
@@ -645,22 +1006,54 @@ local function battle()
         local index=model:GetAttribute("DuelCover")
         if index then ramparts[index]=model end
     end
-    yaw=state.side==1 and -math.pi/2 or math.pi/2 pitch=-.09
+    shoulder=1
+    local endSide=if state.round==2 then 3-state.side else state.side
+    yaw=endSide==1 and -math.pi/2 or math.pi/2 pitch=-.09
+    aim=V(endSide==1 and 1 or -1,0,0) attack=0
     mouse,icon,fov=UIS.MouseBehavior,UIS.MouseIconEnabled,workspace.CurrentCamera.FieldOfView
     reticle=text(screen,"+",0,0,30,30,Color3.new(1,1,1))
     reticle.TextSize=28 reticle.BackgroundTransparency=1 reticle.UIStroke.Enabled=false
-    buttons.power=text(screen,"",0,0,132,24,gold)
-    buttons.power.Position=UDim2.new(.5,-66,.5,20) buttons.power.Visible=false
     reticle.AnchorPoint=Vector2.new(.5,.5)
-    local bar=Instance.new("Frame",screen) bar.BackgroundTransparency=1 bar.Size=px(910,142)
-    bar.AnchorPoint=Vector2.new(.5,1) bar.Position=UDim2.new(.5,0,1,-2)
+    local bar=Instance.new("ScrollingFrame",screen)
+    bar.BackgroundTransparency=1 bar.BorderSizePixel=0
+    bar.Size=UDim2.new(1,0,0,96)
+    local limit=Instance.new("UISizeConstraint",bar)
+    limit.MaxSize=Vector2.new(440,96)
+    bar.CanvasSize=px(440,96) bar.ScrollBarThickness=2
+    bar.ScrollingDirection=Enum.ScrollingDirection.X
+    bar.AnchorPoint=Vector2.new(.5,1) bar.Position=UDim2.new(.5,0,1,-4)
     buttons.zoom=Instance.new("UIScale",bar)
     buttons.updateHero=duelConsole(bar,state.side)
-    buttons.status=text(screen,"",0,7,360,42,ice)
+    buttons.status=text(screen,"",0,7,468,48,ice)
     buttons.status.AnchorPoint=Vector2.new(.5,0) buttons.status.Position=UDim2.new(.5,0,0,7)
     if UIS.PreferredInput==Enum.PreferredInput.Touch then touchBattle() end
+    if not buttons.pad then
+        local details=text(buttons.status,"",0,0,468,48,ice,function() buttons.board.Visible=not buttons.board.Visible end)
+        details.BackgroundTransparency=1 details.UIStroke.Enabled=false details.ZIndex=4
+        for i,key in {"enemyLine","heroLine"} do
+            local col=i==1 and rgb(255,116,116) or ice
+            local line=text(buttons.status,"",0,(i-1)*24,468,20,col)
+            line.BackgroundTransparency=1 line.UIStroke.Enabled=false fitLine(line,16)
+            local fill=Instance.new("Frame",buttons.status)
+            fill.Position=px(0,i*24-4) fill.BorderSizePixel=0 fill.BackgroundColor3=col
+            buttons[key],buttons[key.."Bar"]=line,fill
+        end
+    end
+    buttons.board.Visible=false
+    for _,key in {"enemyLine","heroLine"} do
+        local line=buttons[key]
+        line.Position+=px(22,0)
+        line.Size-=px(22,0)
+        local slot=Instance.new("Frame",line)
+        slot.Position=px(-22,0) slot.Size=px(20,20) slot.BackgroundTransparency=1
+        buttons[key.."Portrait"]=slot
+    end
+    buttons.clock=text(screen,"",0,0,178,21,gold)
+    buttons.clock.AnchorPoint=Vector2.new(.5,0)
+    fitLine(buttons.clock,14)
 end
 local bagOpen,bagPanel,bagKey,nearLoot=false,nil,nil,nil
+local toggle
 
 local function inventory()
     if not state or phase~="fight" then return end
@@ -670,36 +1063,21 @@ local function inventory()
     end
     local t=state.teams[state.side]
     local h=t.heroes[t.active]
-    local key=t.active..":"..table.concat(t.bag or {},"|").."/"..table.concat(h.items,"|")
+    local key=t.active..":"..table.concat(t.bagCodes or {},"|").."/"..table.concat(h.itemCodes,"|")
     if bagPanel and key==bagKey then return end
     bagKey=key
     if bagPanel then bagPanel:Destroy() end
-    local panel=Instance.new("ScrollingFrame",screen)
-    bagPanel=panel
-    panel.Position=UDim2.new(1,-12,.5,0) panel.AnchorPoint=Vector2.new(1,.5)
-    panel.Size=UDim2.new(0,330,.67,0) panel.BackgroundColor3=navy panel.BackgroundTransparency=.08
-    panel.BorderSizePixel=0 panel.ScrollBarThickness=5
-    text(panel,"BACKPACK   /   Combat stays live",6,6,272,32,gold)
-    text(panel,"×",282,6,37,32,ice,function() bagOpen=false inventory() end)
-    text(panel,h.name.."    •    Tap gear to stow",6,44,313,28,ice)
-    for i=1,6 do
-        local n=h.items[i]
-        text(panel,n~="" and n or "Empty",6+(i-1)%2*158,77+math.floor((i-1)/2)*37,154,33,ice,function()
-            if n and n~="" then send("stash",t.active,i) end
-        end)
-    end
-    text(panel,"Shared gear    •    Tap to equip",6,191,313,28,gold)
-    for i,n in ipairs(t.bag or {}) do
-        text(panel,n,6,224+(i-1)*36,313,32,gold,function() send("equip",t.active,i) end)
-    end
-    panel.CanvasSize=px(0,228+#(t.bag or {})*36)
+    bagPanel=require(script.Parent.DuelWardrobe).open(screen,t,h,toggle,send)
 end
 local function resetTouch()
     buttons.walkFinger=nil buttons.fireFinger=nil touchDir=V()
     if buttons.pad then buttons.pad.Stick.Thumb.Position=UDim2.fromScale(.5,.5) end
 end
-local function toggle()
-    bagOpen=not bagOpen fire=false resetTouch()
+toggle=function()
+    if state and state.lesson then return end
+    bagOpen=not bagOpen fire=false buttons.trigger=false resetTouch()
+    leave.Visible=not bagOpen
+    if bagOpen and heldAt then heldAt=nil send("cancel") end
     if buttons.pad then buttons.pad.Visible=not bagOpen end
     inventory()
 end
@@ -721,11 +1099,68 @@ local function items(h)
     end
     for id,m in lootModels do if not keep[id] then m:Destroy() lootModels[id]=nil end end
     buttons.loot.Visible=nearLoot~=nil
-    if nearLoot then buttons.loot.Text="[F]  Take "..nearLoot.name end
+    if nearLoot then buttons.loot.Text=(buttons.pad and "Take " or "[F]  Take ")..nearLoot.name end
 end
 local choice
 local function closeDesk()
     if choice then choice:Destroy() choice=nil end
+end
+local lessons={
+    {"Move three studs","WASD","Left stick","Left stick"},
+    {"Dash aside during WINDUP","A/D + C","Move + Dash","Move + B"},
+    {"Face the swing and guard","G","Guard","LB"},
+    {"Hit back after blocking","G then click","Guard then Attack","LB then RT"},
+    {"Center aim and land a hit","Click","Drag + Attack","Aim + RT"},
+    {"Land the third strike","Hold click","Hold Attack","Hold RT"},
+}
+local function padFocus(button)
+    if UIS.PreferredInput==Enum.PreferredInput.Gamepad then
+        button.Selectable=true
+        game:GetService("GuiService").SelectedObject=button
+    end
+end
+local function duelSheet(host,name)
+    local W=require(script.Parent.DuelWardrobe)
+    local card=W.box(host,name,rgb(10,15,44),gold)
+    card.Size=px(420,300) card.AnchorPoint=Vector2.new(.5,.5)
+    card.Position=UDim2.fromScale(.5,.5) card.Active=true
+    local border=W.border(card)
+    if border then border(420,300,.23) end
+    local scale=Instance.new("UIScale",card)
+    local function resize()
+        scale.Scale=math.min(1.42,host.AbsoluteSize.X/432,host.AbsoluteSize.Y/312)
+    end
+    host:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize) resize()
+    local function title(value,x,y,w,h,size,color)
+        local t=W.label(card,value,color or gold,size,Enum.TextXAlignment.Center)
+        t.Position=px(x,y) t.Size=px(w,h) t.Font=Enum.Font.Garamond
+        t.TextWrapped=true t.TextStrokeTransparency=.5 t.ZIndex=6
+        return t
+    end
+    local function key(value,x,y,w,h,fn,primary)
+        local b=W.box(card,value,primary and rgb(87,40,149) or rgb(24,38,84),primary and gold or ice,fn)
+        b.Position=px(x,y) b.Size=px(w,h) b.Text=value b.TextWrapped=true
+        b.Font=Enum.Font.Garamond b.TextSize=20 b.TextColor3=primary and gold or rgb(235,242,251)
+        b.TextStrokeTransparency=.5 b.Selectable=true b.ZIndex=6
+        return b
+    end
+    return card,title,key
+end
+local function practiceMenu()
+    closeDesk()
+    choice=Instance.new("Frame",gui)
+    choice.BackgroundTransparency=.32 choice.BackgroundColor3=navy choice.Active=true choice.Size=UDim2.fromScale(1,1)
+    local _,title,key=duelSheet(choice,"PracticeSelection")
+    title("PRACTICE  /  UNRANKED",34,18,306,46,24)
+    local back=key("X",350,17,46,46,closeDesk,false)
+    local prev=back
+    for i,row in {{"Course","Learn six moves  •  Quick start"},{"Calm","More time between attacks"},{"Duelist","Timed guards and dodges"},{"Expert","Quicker reads and pressure"}} do
+        local btn=key(row[1].."  /  "..row[2],22,68+(i-1)*52,376,46,function()
+            closeDesk() send("join","practice",row[1])
+        end,i==1)
+        btn.NextSelectionUp=prev prev.NextSelectionDown=btn prev=btn
+        if i==1 then padFocus(btn) end
+    end
 end
 local function updateGate(show,s)
     if not show or not s or not s.hub then closeDesk() end
@@ -791,21 +1226,27 @@ local function archerDesk(host,s)
     local function key(label,x,y,w,h,action,raised)
         local b=text(row,"",x,y,w,h,theme.edge,action)
         b.Name=label
-        caption(b,label,0,0,w,h,raised and 24 or 20,raised and gold or theme.light)
+        caption(b,label,0,0,w,h,label=="Practice" and 19 or label=="Best of 3" and 20 or raised and 24 or 20,raised and gold or theme.light)
         Crown.key(b,w,h,theme,raised)
+        if label=="Practice" then padFocus(b) end
     end
     local main
     local function sizes(ranked)
         row:ClearAllChildren()
         title.Text=ranked and "RANKED" or "CASUAL"
-        local desc=caption(row,ranked and ("Level "..(P:GetAttribute("DuelLevel") or 1).."   /   Team size") or "Team size",408,126,500,30,20,ice)
-        for i,n in {1,2,3,5} do
-            key(n.."v"..n,408+(i-1)*128,164,116,66,function()
-                if ranked and not P:GetAttribute("DuelLevel") then desc.Text="Level loading. Try again shortly." return end
+        local desc=caption(row,ranked and ("Level "..(P:GetAttribute("DuelLevel") or 1).."   /   Two players, three heroes each") or "Two players, three heroes each",408,126,500,30,20,ice)
+        for i,n in {1} do
+            key("1v1 · Three heroes each",408,164,366,66,function()
+                local notice=ranked and rankNotice()
+                if notice then desc.Text=notice return end
                 closeDesk() send("join",n,ranked)
             end,true)
         end
-        key("Back",582,242,152,47,main,false)
+        if not ranked then
+            key("Practice",408,242,181,47,practiceMenu,true)
+            key("Best of 3",595,242,131,47,function() closeDesk() send("join",1,"set") end,true)
+        end
+        key("Back",ranked and 582 or 735,242,152,47,main,false)
     end
     main=function()
         row:ClearAllChildren()
@@ -814,11 +1255,62 @@ local function archerDesk(host,s)
             local b=sprite(row,label,{11+(i-1)*237,375,229,234},408+(i-1)*172,132,156,160,function()
                 if i==3 then closeDesk() send("presets") else sizes(i==2) end
             end)
+            if i==1 then padFocus(b) end
             caption(b,label,0,112,156,29,i==3 and 20 or 22)
         end
     end
     main()
     return true
+end
+
+-- Short screens keep the same routes without scaling the buttons with the backdrop.
+local function compactDesk(host)
+    local W=require(script.Parent.DuelWardrobe)
+    local panel=W.box(host,"BattleDesk",navy,gold)
+    panel.Size=px(420,284) panel.Active=true
+    panel.AnchorPoint=Vector2.new(.5,.5) panel.Position=UDim2.fromScale(.5,.5)
+    local border=W.border(panel)
+    if border then border(420,284,.23) end
+    local function caption(parent,value,x,y,w,h)
+        local o=W.label(parent,value,gold,21,Enum.TextXAlignment.Center)
+        o.Position=px(x,y) o.Size=px(w,h) o.Font=Enum.Font.Garamond
+        return o
+    end
+    local title=caption(panel,"Hero Duel",64,25,292,44)
+    local row=Instance.new("Frame",panel)
+    row.BackgroundTransparency=1 row.Size=UDim2.fromScale(1,1)
+    local function key(name,x,y,w,fn)
+        local b=W.box(row,name,navy,ice,fn)
+        b.Size=px(w,46) b.Position=px(x,y)
+        caption(b,name,3,1,w-6,44)
+        return b
+    end
+    local main
+    local function reset(label)
+        row:ClearAllChildren()
+        title.Text=label
+        key("×",354,22,46,closeDesk)
+    end
+    local function sizes(ranked)
+        reset(ranked and "Ranked" or "Friendly")
+        padFocus(key("1v1 · Three heroes each",24,78,372,function()
+            local notice=ranked and rankNotice()
+            if notice then title.Text=notice return end
+            closeDesk() send("join",1,ranked)
+        end))
+        if not ranked then
+            key("Practice",24,136,181,practiceMenu)
+            key("Best of 3",215,136,181,function() closeDesk() send("join",1,"set") end)
+        end
+        key("Back",24,194,372,main)
+    end
+    main=function()
+        reset("Hero Duel")
+        padFocus(key("Friendly",24,78,372,function() sizes(false) end))
+        key("Ranked",24,136,372,function() sizes(true) end)
+        key("Loadouts",24,194,372,function() closeDesk() send("presets") end)
+    end
+    main()
 end
 
 local function talk(index,s,transmit)
@@ -837,6 +1329,7 @@ local function talk(index,s,transmit)
     choice.Text=""
     choice.Parent=gui
     choice.Activated:Connect(closeDesk)
+    if index==1 and (gui.AbsoluteSize.X<930 or gui.AbsoluteSize.Y<350) then compactDesk(choice) return end
     if index==1 and archerDesk(choice,s) then return end
     local panel=Instance.new("Frame",choice)
     panel.Active=true
@@ -859,6 +1352,7 @@ local function talk(index,s,transmit)
         local caption=label(b,title,0,0,w,h,18,primary and gold or theme.light)
         caption.Name="Caption"
         Crown.key(b,w,h,theme,primary)
+        if title=="Practice" or title=="Casual" then padFocus(b) end
         return b
     end
     local medallion=text(panel,"",29,25,146,146,theme.edge)
@@ -889,12 +1383,18 @@ local function talk(index,s,transmit)
     row.BackgroundTransparency=1 row.Position=px(198,118) row.Size=px(434,80)
     local function sizes(ranked)
         row:ClearAllChildren()
-        prompt.Text=ranked and ("Ranked   /   Level "..(P:GetAttribute("DuelLevel") or 1)) or "Casual   /   Choose team size"
-        for i,size in {1,2,3,5} do
-            key(row,size.."v"..size,(i-1)*110,0,102,62,function()
-                if ranked and not P:GetAttribute("DuelLevel") then prompt.Text="Level loading. Try again shortly." return end
+        prompt.Text=ranked and ("Ranked   /   Level "..(P:GetAttribute("DuelLevel") or 1)) or "Casual   /   Three heroes each"
+        for i,size in {1} do
+            key(row,"1v1 · Three heroes each",0,0,350,62,function()
+                local notice=ranked and rankNotice()
+                if notice then prompt.Text=notice return end
                 closeDesk() send("join",size,ranked)
             end,true)
+        end
+        if not ranked then
+            prompt.Text=""
+            key(panel,"Practice",198,66,215,42,practiceMenu,true)
+            key(panel,"Best of 3",423,66,180,42,function() closeDesk() send("join",1,"set") end,true)
         end
         key(panel,"Back",474,18,100,40,function() talk(index,s,transmit) end,false)
     end
@@ -915,6 +1415,10 @@ local function talk(index,s,transmit)
 end
 
 local function clear(holdArena)
+    recycle()
+    if buttons.pad then
+        leave.Position=UDim2.new(1,-98,0,7) leave.Size=px(88,34)
+    end
     updateGate(false)
     if screen then screen:Destroy() end
     if scene then
@@ -935,11 +1439,202 @@ local function clear(holdArena)
     fire,bagOpen,bagPanel,nearLoot,draft=false,false,nil,nil,nil
     touchDir=V() heldAt=nil zoomBlend=0
 end
+-- Crownflight-inspired relief, only on the personal practice result.
+local function honorsPanel(host,retry,won)
+    local service=game:GetService("GuiService")
+    local names={"Plain","Tideguard","Emberedge","Dawnwing"}
+    local goals={"Available now","Block one attack","Land a chain finisher","Complete the course"}
+    local palette={ice,rgb(67,238,202),rgb(255,135,83),gold}
+    local function plate(parent,y)
+        local o=text(parent,"",0,0,136,34,ice)
+        o.AnchorPoint=Vector2.new(.5,.5)
+        o.Position=UDim2.new(.5,0,.5,y)
+        return o
+    end
+    local function show(o,id,animate)
+        o.Text=names[id]
+        o.TextColor3=palette[id]
+        local old=o:FindFirstChild("Fan")
+        if old then old:Destroy() end
+        if id==1 then return end
+        local fan=Instance.new("Frame",o)
+        fan.ZIndex=o.ZIndex fan.Name="Fan" fan.BackgroundTransparency=1 fan.Size=UDim2.fromScale(1,1)
+        local still=reduced or service.ReducedMotionEnabled or not animate
+        for _,sign in {-1,1} do
+            for i=0,id+1 do
+                local angle=({0,18,29,37})[id]-10*i
+                local feather=Instance.new("Frame",fan)
+                feather.AnchorPoint=Vector2.new(.5,.5)
+                feather.ZIndex=fan.ZIndex feather.BorderSizePixel=0
+                feather.BackgroundColor3=i%3==0 and palette[id] or i%3==1 and ice or rgb(255,247,205)
+                feather.Rotation=-sign*angle
+                local function pose(k)
+                    feather.Position=UDim2.new(.5,sign*(70+35*k*math.cos(math.rad(angle))),.5,-35*k*math.sin(math.rad(angle)))
+                    feather.Size=px((60-6*i)*k,(5-i*.38)*k)
+                end
+                pose(still and .78 or 0)
+                if not still then
+                    task.delay(.05*i,function()
+                        if not fan.Parent then return end
+                        local tween=game:GetService("TweenService")
+                        local function glide(k,duration)
+                            local x,y=feather.Position,feather.Size
+                            pose(k)
+                            local goal={Position=feather.Position,Size=feather.Size}
+                            feather.Position,feather.Size=x,y
+                            tween:Create(feather,TweenInfo.new(duration),goal):Play()
+                        end
+                        glide(1,.36)
+                        task.delay(.65,function() if fan.Parent then glide(.78,.32) end end)
+                    end)
+                end
+            end
+        end
+    end
+    local title=plate(host,-73)
+    title.ZIndex=7
+    local h,card,index,preview,wear,goal,header
+    local function redraw()
+        header.Text="Practice  •  "..h.status
+        goal.Text=goals[index]
+        wear.Text=not h.loaded and "Waiting" or index==h.wear and "Equipped" or h.owned[index] and "Equip" or "Locked"
+    end
+    local open
+    local function browse(delta)
+        index=(index-1+delta)%4+1
+        show(preview,index,true)
+        redraw()
+    end
+    open=text(host,"",0,0,294,44,ice,function()
+        if card or not h then return end
+        local compact=host.AbsoluteSize.Y<400 or host.AbsoluteSize.X<620
+        local W=require(script.Parent.DuelWardrobe)
+        local mask=W.box(host,"HonorsShield",navy,nil,function()end)
+        mask.AutoButtonColor=false mask.ZIndex=19 mask.Size=UDim2.fromScale(1,1)
+        mask.BackgroundTransparency=.28
+        card=W.box(mask,"Crest",navy,gold)
+        local border=W.border(card)
+        if border then border(340,296,.21) end
+        card.Size=px(340,296) card.Position=UDim2.fromScale(.5,.5)
+        card.AnchorPoint=Vector2.new(.5,.5) card.BackgroundColor3=navy card.Active=true card.ZIndex=20
+        header=text(card,"",25,24,290,32,gold)
+        preview=plate(card,-43)
+        goal=text(card,"",25,137,290,34,ice)
+        local prev=text(card,"<",25,178,54,44,ice,function() browse(-1) end)
+        wear=text(card,"",85,178,170,44,gold,function()
+            if h.loaded and h.owned[index] and index~=h.wear then send("wearHonor",index) end
+        end)
+        local nxt=text(card,">",261,178,54,44,ice,function() browse(1) end)
+        local close=text(card,"Back to results",25,227,290,44,ice,function()
+            mask:Destroy() card=nil
+            if UIS.PreferredInput==Enum.PreferredInput.Gamepad then service.SelectedObject=open end
+        end)
+        prev.NextSelectionRight=wear wear.NextSelectionLeft=prev
+        wear.NextSelectionRight=nxt nxt.NextSelectionLeft=wear
+        for _,b in {prev,wear,nxt} do b.NextSelectionDown=close b.NextSelectionUp=b end
+        close.NextSelectionUp=wear close.NextSelectionDown=close
+        prev.NextSelectionLeft=nxt nxt.NextSelectionRight=prev
+        for _,child in card:GetChildren() do if child:IsA("GuiObject") then child.ZIndex=21 end end
+        for _,button in {prev,wear,nxt,close,header,goal,preview} do
+            button.Font=Enum.Font.Garamond
+            button.TextSize=19
+            button.TextStrokeTransparency=.5
+        end
+        if compact then
+            header.BackgroundTransparency=1 header.UIStroke.Enabled=false
+            goal.BackgroundTransparency=1 goal.UIStroke.Enabled=false
+            goal.Font=Enum.Font.GothamMedium
+            goal.TextSize=15 goal.TextColor3=ice
+            preview.TextSize=22
+            wear.BackgroundColor3=rgb(85,39,149)
+            wear.UIStroke.Color=gold wear.UIStroke.Transparency=.08
+            close.TextSize=17
+        end
+        index=h.wear browse(1)
+        if UIS.PreferredInput==Enum.PreferredInput.Gamepad then service.SelectedObject=nxt end
+    end)
+    open.Position=UDim2.new(.5,-147,.5,96)
+    open.ZIndex=7 open.Font=Enum.Font.Garamond open.TextSize=17
+    retry.NextSelectionDown=open open.NextSelectionUp=retry
+    return function(data)
+        if not h or h.wear~=data.wear then show(title,data.wear,won) end
+        h=data
+        open.Text="Practice  "..h.count.."/3   •   Preview / Equip\n"..h.status
+        if card then redraw() end
+    end
+end
+
+-- Non-combat results release the cursor and provide an explicit exit.
+local function resultMenu(host,initial,won)
+    UIS.MouseBehavior=Enum.MouseBehavior.Default
+    UIS.MouseIconEnabled=true
+    leave.Visible=false
+    local card,title,key=duelSheet(host,"DuelResult")
+    local heading=title("DUEL COMPLETE",26,18,368,40,34)
+    local hasHonors=initial.practice and initial.honors~=nil
+    local detail=title("",28,hasHonors and 96 or 77,364,hasHonors and 75 or 86,20,ice)
+    local y=hasHonors and 176 or 178
+    local exit=key("Lobby now",274,y,124,52,function() send("leave") end,true)
+    local retry,alt,vote,honors
+    if initial.practice then
+        retry=key(initial.lesson and "Retry course" or "Rematch",22,y,124,52,function() send("again") end,false)
+        if not initial.lesson then
+            alt=key("Redraft",148,y,124,52,function() send("retryPractice") end,false)
+            retry.NextSelectionRight=alt alt.NextSelectionLeft=retry
+            alt.NextSelectionRight=exit exit.NextSelectionLeft=alt
+        else
+            retry.NextSelectionRight=exit exit.NextSelectionLeft=retry
+        end
+        if hasHonors then honors=honorsPanel(card,retry,won) end
+    elseif initial.series then
+        vote=key("Request casual rematch",22,y,246,52,function()
+            if state and state.canVote then send("setAgain",state.token) end
+        end,false)
+        vote.NextSelectionRight=exit exit.NextSelectionLeft=vote
+    end
+    padFocus(exit)
+    return function(s)
+        local verdict=s.winner==0 and "Draw" or s.winner==s.side and "Victory" or "Defeat"
+        local time="Automatic lobby return in "..s.time.."s"
+        if s.practice and s.drill then
+            local d=s.drill
+            local tip=d.blocks==0 and "Guard as the weapon lifts" or d.misses>0 and "Close the gap before striking" or "Punish immediately after a block"
+            if s.lesson then
+                verdict=s.lesson==7 and "Course complete" or "Course paused"
+                tip=s.lesson==7 and "Try Duelist next" or lessons[s.lesson][1]
+            end
+            detail.Text=string.format("%s  •  %d blocks  •  %d finishers  •  %d misses\n%s\n%s",s.difficulty or "Practice",d.blocks,d.finishers,d.misses,tip,time)
+            if honors and s.honors then honors(s.honors) end
+        elseif s.series then
+            verdict=if s.winner==0 then "Draw" elseif s.winner==s.side then "Set won" else "Set lost"
+            detail.Text=verdict..(s.forfeit and " by forfeit" or "").."  •  You "..s.score.." Rival\n"..(s.ranked and "Ranked / "..s.duelStatus.settlement or "Casual").."\n"..time
+            if vote then
+                vote.Visible=s.canVote==true
+                vote.Text=s.voted and "Waiting for opponent" or s.incoming and "Accept casual rematch" or "Request casual rematch"
+            end
+        else
+            detail.Text="Level "..(P:GetAttribute("DuelLevel") or 1).."\n"..time
+        end
+        heading.Text=string.upper(verdict)
+    end
+end
+
 local function refresh(s)
+    roundToken=s and s.phase=="fight" and s.token or nil
     state=s
     local nextPhase=s and s.phase or nil
     if nextPhase~=phase then
+        local celebrate=nextPhase=="ended" and phase=="fight" and s.winner==s.side and s.winner~=0
         clear(nextPhase=="ended" and phase=="fight")
+        if celebrate and scene and script:GetAttribute("SkipDuelVictory")~=true then
+            local arena=scene
+            task.defer(function()
+                if not arena.Parent then return end
+                local play=require(script.Parent.DuelVictory)
+                local cue=play(Map.offset+V(0,13,0),"Sunthread",nil,reduced or game:GetService("GuiService").ReducedMotionEnabled)
+                if cue and arena.Parent then cue.Parent=arena end
+            end)
+        end
         phase=nextPhase
         leave.Visible=phase~=nil
         local base=G:FindFirstChild("Frostbound")
@@ -956,10 +1651,12 @@ local function refresh(s)
             if buttons.pad then
                 buttons.bag.Text="Bag"
                 buttons.bag.ZIndex=13
-                buttons.bag.Position=UDim2.new(1,-98,0,44)
+                buttons.touchLayout()
             end
-            buttons.loot=text(screen,"",0,0,225,38,gold,pickup)
-            buttons.loot.Position=UDim2.new(.5,-112,.65,0)
+            buttons.loot=text(screen,"",0,0,140,44,gold,pickup)
+            buttons.loot.Position=UDim2.new(.5,-90,1,-148)
+        elseif phase=="ended" then
+            buttons.updateResult=resultMenu(screen,s,celebrate)
         else
             buttons.info=text(screen,"",0,0,350,76,gold)
             buttons.info.Position=UDim2.new(.5,-175,.5,-38)
@@ -968,56 +1665,183 @@ local function refresh(s)
     if not phase then return end
     if (phase=="draft" and not s.editor) or phase=="fight" then loadRoster(s) end
     if phase=="draft" then
-        leave.Visible=not s.editor
-        draft(s)
+        local framed=draft(s)
+        leave.Visible=not s.editor and not framed
         return
     end
     if phase=="queue" then
-        buttons.info.Size=UDim2.new(.94,0,0,164)
-        buttons.info.Position=UDim2.new(.03,0,.5,-82)
-        buttons.info.Text=string.format("%s   %dv%d     •     %d / %d players\n\n%s\n\n%s",
-            s.ranked and "RANKED" or "CASUAL",s.size,s.size,#s.roster,2*s.size,table.concat(s.roster,"   •   "),
-            s.ranked and "Waiting for players" or "Bots will fill open slots")
+        local card=buttons.info
+        card.Size=UDim2.new(.86,0,0,96)
+        card.AnchorPoint=Vector2.new(.5,.5)
+        card.Position=UDim2.fromScale(.5,.5)
+        if not card:FindFirstChild("QueueWidth") then
+            local limit=Instance.new("UISizeConstraint",card)
+            limit.Name="QueueWidth"
+            limit.MaxSize=Vector2.new(422,96)
+            card.Font=Enum.Font.Garamond
+            card.TextSize=24
+            card.BackgroundTransparency=.04
+            card.UIStroke.Transparency=.12
+            local line=Instance.new("Frame",card)
+            line.Size=UDim2.new(.64,0,0,2)
+            line.Position=UDim2.fromScale(.18,.49)
+            line.BorderSizePixel=0
+            line.BackgroundColor3=gold
+        end
+        local mode=s.ranked and "Ranked" or "Friendly"
+        local status=(s.ranked or s.series) and "Finding opponent" or ("Draft in "..s.time.."s")
+        card.Text=string.format("%s   •   1v1 · Three heroes each%s\n%s",mode,s.series and "   •   Best of 3" or "",status)
+        return
+    end
+    if phase=="ready" then
+        if s.ranked then
+            buttons.info.Size=UDim2.new(.94,0,0,84)
+            buttons.info.Position=UDim2.new(.03,0,.5,-42)
+            buttons.info.Text="Ranked  ·  1v1  ·  Three heroes each  /  "..s.time.."\n150s limit  ·  Timeout draws"
+            return
+        end
+        local last=if not s.previous then "Best of three" elseif s.previous==0 then "Round drawn" elseif s.previous==s.side then "Round won" else "Round lost"
+        buttons.info.Size=UDim2.new(.94,0,0,84)
+        buttons.info.Position=UDim2.new(.03,0,.5,-42)
+        buttons.info.Text=last.."    •    You  "..s.score.."  Rival\nRound "..s.round.."   /   "..(s.round==2 and "Reversed ends" or "Home ends").."   /   "..s.time.."\n150s limit   •   Timeout draws"
         return
     end
     if phase=="ended" then
-        buttons.info.Text=(s.winner==0 and "Draw" or s.winner==s.side and "Victory" or "Defeat").."   •   Level "..(P:GetAttribute("DuelLevel") or 1).."   •   Lobby in "..s.time.."s"
+        if buttons.updateResult then buttons.updateResult(s) end
         return
     end
     local team=s.teams[s.side]
     local active=team.heroes[team.active]
     local enemy=s.teams[3-s.side]
     local rival=enemy.heroes[enemy.active]
-    for i,h in s.fighters do
-        if h.out then
-            if actors[i] then actors[i].model:Destroy() actors[i]=nil end
-        elseif not actors[i] or actors[i].code~=h.code or (not actors[i].detail and Pilot.fieldReady({code=h.code,t=h.side,hero=true})) then
-            spawnHero(i,h)
+    syncActors(s.fighters,os.clock())
+    if s.series then
+        if not buttons.score then
+            buttons.score=text(screen,"",0,0,200,22,gold)
+            buttons.score.AnchorPoint=Vector2.new(.5,0)
+        end
+        local o=buttons.score
+        o.Position=buttons.status.Position+px(0,52)
+        if buttons.pad then o.TextSize=17 o.Size=px(202,24) end
+        buttons.combo.Position=UDim2.new(.5,-116,0,math.max(buttons.status.Position.Y.Offset+74,math.floor(screen.AbsoluteSize.Y*.28)))
+        o.Text=buttons.pad and string.format("R%d   %s   %d:%02d",s.round,s.score,math.floor(s.clock/60),s.clock%60) or "R"..s.round.."   •   You "..s.score.." Rival   •   "..s.clock.."s"
+    end
+    if s.lesson and lessons[s.lesson] then
+        if not buttons.lesson then
+            local o=text(screen,"",0,0,280,25,gold)
+            fitLine(o,14) o.AnchorPoint=Vector2.new(.5,0)
+            buttons.lesson=o
+            buttons.bag.Visible=false
+        end
+        local mode=UIS.PreferredInput
+        local item=lessons[s.lesson]
+        local hint=item[mode==Enum.PreferredInput.Gamepad and 4 or mode==Enum.PreferredInput.Touch and 3 or 2]
+        local o=buttons.lesson
+        local status=buttons.status
+        o.Size=UDim2.new(0,status.Size.X.Offset,0,25)
+        o.Position=status.Position+px(0,52)
+        -- Keep the course cue in the header and move hit feedback below it.
+        buttons.combo.Position=UDim2.new(.5,-116,0,math.max(status.Position.Y.Offset+75,math.floor(screen.AbsoluteSize.Y*.28)))
+        o.Text=string.format("%d/6   %s   •   %s",s.lesson,item[1],hint)
+    end
+    local me=s.fighters[s.slot]
+    local alert
+    for _,other in s.fighters do
+        if not other.out and other.threat==s.slot and other.wind and (not alert or other.wind<alert.wind) then alert=other end
+    end
+    local cue=buttons.rhythm
+    local message
+    if not me.out then
+        if me.guarding then message="GUARDING"
+        elseif alert and not me.wind and me.recovery<=0 then
+            message=alert.melee and (s.guard>0 and "MELEE  /  EVADE" or "GUARD  /  DODGE") or "SHOT  /  SIDESTEP"
+        elseif me.wind then
+            message=not me.melee and "DRAW" or ({"CUT  I","RETURN  II","FINISH  III"})[me.beat]
+        elseif me.recovery>0 then message=me.missed and "MISS  /  RECOVER" or "RECOVER"
+        elseif rival and s.fighters[s.target] and s.fighters[s.target].missed and s.fighters[s.target].recovery>0 then message="OPEN  /  STRIKE"
+        elseif active.attackCd>0 then message=string.format("READY IN %.1f",active.attackCd)
         end
     end
-    local label=s.fighters[s.slot].out and "Spectating" or active.name
-    buttons.status.Text=string.format("%s   %d / %d HP     •     %d vs %d\n%s   %d / %d HP    %d MP",rival.name,rival.hp,rival.maxHp,s.remaining[s.side],s.remaining[3-s.side],label,active.hp,active.maxHp,active.mp)
-    for i,h in team.heroes do
-        local b=buttons["tag"..i]
-        b.Text=string.format("%d   %s   %d HP",i,h.name,math.max(0,h.hp))
-        if team.swapCd>0 and i~=team.active and h.hp>0 then b.Text=string.format("Swap in %.1fs",math.ceil(team.swapCd*10)/10) end
-        b.TextColor3=h.hp<=0 and Color3.fromRGB(150,150,150) or i==team.active and gold or ice
+    cue.Visible=message~=nil
+    if message then
+        cue.Text=message cue.TextColor3=alert and rgb(255,171,115) or ice
+        local wind=alert and alert.wind or me.wind
+        buttons.trace.Visible=wind~=nil and not reduced and not game:GetService("GuiService").ReducedMotionEnabled
+        buttons.trace.BackgroundColor3=cue.TextColor3
+        buttons.trace.Size=px(180*math.clamp(1-(wind or 0)/.5,0,1),3)
     end
-    local rows={"HERO DUEL    •    KOs    PTS"}
+    local label=active.name
+    local function roster(t)
+        local cells={}
+        for i,u in t.heroes do
+            cells[i]=if u.hp<=0 then "×" elseif i==t.active then "◆" else "◇"
+        end
+        return table.concat(cells," ")
+    end
+    buttons.clock.Visible=not s.series and not s.lesson
+    buttons.clock.Position=buttons.status.Position+px(0,52)
+    buttons.clock.Text=string.format("1v1   ·   %d:%02d",math.floor(s.elapsed/60),s.elapsed%60)
+    local function bindLife(key,owner,squad,hero,side)
+        local line=buttons[key]
+        line.Text=string.format("%s %d/3  %s  %s  %d / %d",owner,s.remaining[side],roster(squad),hero.name,math.max(0,hero.hp),hero.maxHp)
+        if buttons.pad and buttons.status.Size.X.Offset<270 then
+            line.Text=string.format("%s %d/3  %s  %d/%d",owner,s.remaining[side],hero.name,math.max(0,hero.hp),hero.maxHp)
+        end
+        if line:GetAttribute("Portrait")~=hero.code then
+            line:SetAttribute("Portrait",hero.code)
+            local slot=buttons[key.."Portrait"]
+            slot:ClearAllChildren()
+            require(script.Parent.Icons).draw(slot,"hero",hero.code,0,0,20,20)
+        end
+    end
+    bindLife("enemyLine","Rival",enemy,rival,3-s.side)
+    bindLife("heroLine","You",team,active,s.side)
+    buttons.enemyLineBar.Size=UDim2.new(math.clamp(rival.hp/math.max(1,rival.maxHp),0,1),0,0,3)
+    buttons.heroLineBar.Size=UDim2.new(math.clamp(active.hp/math.max(1,active.maxHp),0,1),0,0,3)
+    if buttons.pad then
+        buttons.attackKey.Text=active.attackCd>0 and string.format("%.1f",math.ceil(active.attackCd*10)/10) or "Attack"
+        buttons.attackKey.BackgroundColor3=active.attackCd>0 and navy or rgb(104,65,18)
+    end
+    local rows={"SQUADS    •    ◆ ACTIVE   × OUT"}
+    for _,squad in {team,enemy} do
+        for i,h in squad.heroes do
+            table.insert(rows,(h.hp<=0 and "× " or i==squad.active and "◆ " or "◇ ")..h.name)
+        end
+    end
     for i,score in s.scores or {} do table.insert(rows,string.format("%s %s    %d    %d",score.side==s.side and "+" or "–",s.roster[i]:sub(1,12),score.k,score.points)) end
-    buttons.board.Size=px(190,20*#rows+8)
+    if buttons.pad then
+        table.insert(rows,1,string.format("%s  •  %d MP",label,active.mp))
+        table.insert(rows,2,string.format("%s %d/3  •  You %d/3",rival.name,s.remaining[3-s.side],s.remaining[s.side]))
+    end
+    buttons.board.Size=px(buttons.pad and 236 or 190,math.min(screen.AbsoluteSize.Y-100,18*#rows+8))
+    buttons.board.TextScaled=true
     buttons.board.Text=table.concat(rows,"\n")
-    buttons.hints.Text=string.format("G Guard %s   C Dash %s   Z/X Assist %s   V View   RMB Charge",s.guard>0 and math.ceil(s.guard).."s" or "",s.dash>0 and math.ceil(s.dash).."s" or "",s.assist>0 and math.ceil(s.assist).."s" or "")
+    buttons.hints.Text=string.format("1–3 Tag   Attack %.1f   G Guard %.1f   C Dash %.1f   V View",active.attackCd,s.guard,s.dash)
+    if s.lesson or UIS.PreferredInput==Enum.PreferredInput.Gamepad then
+        buttons.hints.Visible=false
+    end
     if os.clock()>(buttons.comboUntil or 0) then buttons.combo.Visible=false end
     if buttons.guard then
-        buttons.guard.Text=s.guard>0 and ("Guard "..math.ceil(s.guard)) or "Guard"
-        buttons.step.Text=s.dash>0 and ("Dash "..math.ceil(s.dash)) or "Dash"
+        buttons.guard.Text=s.guard>0 and string.format("Guard\n%.1f",math.ceil(s.guard*10)/10) or "Guard"
+        buttons.step.Text=s.dash>0 and string.format("Dash\n%.1f",math.ceil(s.dash*10)/10) or "Dash"
         buttons.mobileUpdate(team)
     end
     buttons.updateHero(active)
     syncCover(s.broken)
     items(active) inventory() updateDrops()
-    for _,e in s.fx or {} do effect(e) end
+    -- Sample moving sockets after the pose pass. Preserve the original release timestamp.
+    for _,cue in s.cues or {} do
+        buttons.casts=buttons.casts or {}
+        if #buttons.casts<6 then table.insert(buttons.casts,cue) end
+    end
+    for _,e in s.fx or {} do
+        if e.pos and e.target and not e.cover and e.kind~="contact" and e.kind~="assist" and e.kind~="dash" then
+            buttons.pendingFX=buttons.pendingFX or {}
+            if #buttons.pendingFX<40 then
+                table.insert(buttons.pendingFX,{event=e,stamp=os.clock()})
+            else effect(e) end
+        else effect(e) end
+    end
 end
 local keys=Enum.KeyCode
 local skills={[keys.Q]=1,[keys.E]=2,[keys.R]=3,[keys.T]=4,[keys.Y]=5,[keys.U]=6}
@@ -1026,6 +1850,22 @@ local function held(k) return UIS:IsKeyDown(k) and 1 or 0 end
 UIS.InputBegan:Connect(function(i,busy)
     if phase~="fight" or busy or UIS:GetFocusedTextBox() then return end
     local k=i.KeyCode
+    if bagOpen then
+        if k==keys.B or k==keys.Escape or k==keys.ButtonB then toggle() end
+        return
+    end
+    if k==keys.DPadLeft or k==keys.DPadRight then
+        local team=state.teams[state.side]
+        for j=1,2 do
+            local index=(team.active-1+(k==keys.DPadLeft and -j or j))%3+1
+            if team.heroes[index].hp>0 then send("swap",index) break end
+        end
+        return
+    end
+    if k==keys.ButtonL1 then send("guard",aim) return end
+    if k==keys.ButtonB then send("dash",aim) return end
+    if k==keys.ButtonR2 then buttons.trigger=true send("attack",aim) attack=os.clock() return end
+    if state.lesson and (k==keys.B or i.UserInputType==Enum.UserInputType.MouseButton2) then return end
     if i.UserInputType==Enum.UserInputType.MouseButton2 and not bagOpen and held(keys.LeftAlt)==0 then
         local t=state.teams[state.side]
         heldAt=os.clock() chargeCode=t.heroes[t.active].code fire=false send("charge")
@@ -1033,16 +1873,16 @@ UIS.InputBegan:Connect(function(i,busy)
     elseif k==keys.V then firstPerson=not firstPerson
     elseif k==keys.G and not bagOpen then send("guard",aim)
     elseif k==keys.C then send("dash",aim)
-    elseif k==keys.Z or k==keys.X then send("assist",k==keys.Z and 1 or 2,aim)
     elseif k==keys.B then toggle()
     elseif k==keys.F then pickup()
     elseif k==keys.Space then send("jump")
     elseif skills[k] then fireSlot(skills[k])
     elseif slots[k] then
-        if held(keys.LeftShift)>0 then send("use",slots[k]) else send("swap",slots[k]) end
+        if held(keys.LeftShift)>0 then send("use",slots[k]) elseif slots[k]<=3 then send("swap",slots[k]) end
     elseif i.UserInputType==Enum.UserInputType.MouseButton1 and not bagOpen and not heldAt and held(keys.LeftAlt)==0 then fire=true send("attack",aim) attack=os.clock() end
 end)
 UIS.InputEnded:Connect(function(i)
+    if i.KeyCode==keys.ButtonR2 then buttons.trigger=false end
     if i.UserInputType==Enum.UserInputType.MouseButton1 then fire=false end
     if i.UserInputType==Enum.UserInputType.MouseButton2 and heldAt then
         heldAt=nil
@@ -1050,7 +1890,7 @@ UIS.InputEnded:Connect(function(i)
     end
 end)
 UIS.WindowFocusReleased:Connect(function()
-    if phase=="fight" then resetTouch() send("move",0,0) lastDir=V() end
+    if phase=="fight" then buttons.trigger=false resetTouch() send("move",0,0) lastDir=V() end
     fire=false
     if heldAt then heldAt=nil send("cancel") end
 end)
@@ -1068,11 +1908,33 @@ UIS.InputChanged:Connect(function(i,busy)
         yaw-=i.Delta.X*.005 pitch=math.clamp(pitch-i.Delta.Y*.005,-1.1,.84)
     end
 end)
+local function transmitMove(dir,now)
+    local age=now-lastMove
+    local moving=dir.Magnitude>.001
+    if moving~=(lastDir.Magnitude>.001) or moving and
+        (age>=.085 or age>=.032 and (dir-lastDir).Magnitude>.08) then
+        send("move",dir.X,dir.Z)
+        stats.moves+=1
+        lastDir=dir lastMove=now
+    end
+end
 RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
+    local started=diag and os.clock()
     if phase=="draft" or phase=="fight" then FieldArt.render(os.clock()) end
     if phase~="fight" then return end
     local s=state
     local camera=workspace.CurrentCamera
+    local padMove=V(0,0,0)
+    if UIS.PreferredInput==Enum.PreferredInput.Gamepad and not bagOpen and not UIS:GetFocusedTextBox() and not game:GetService("GuiService").MenuIsOpen then
+        for _,axis in UIS:GetGamepadState(Enum.UserInputType.Gamepad1) do
+            local p=axis.Position
+            if p.Magnitude<.17 then continue end
+            if axis.KeyCode==keys.Thumbstick1 then padMove=V(p.X,0,-p.Y)
+            elseif axis.KeyCode==keys.Thumbstick2 then
+                yaw-=p.X*dt*2.75 pitch=math.clamp(pitch+p.Y*dt*1.9,-1.1,.84)
+            end
+        end
+    else buttons.trigger=false end
     local free=bagOpen or buttons.pad~=nil or (UIS.TouchEnabled and not UIS.MouseEnabled) or UIS:GetFocusedTextBox()~=nil or held(keys.LeftAlt)>0 or game:GetService("GuiService").MenuIsOpen
     UIS.MouseBehavior=free and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
     UIS.MouseIconEnabled=free
@@ -1083,6 +1945,18 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     local now=os.clock()
     DuelArt.duelRender(now)
     for i,h in s.fighters do renderHero(i,h,dt,now) end
+    if buttons.casts then
+        for _,cue in buttons.casts do castSeal(cue) end
+        buttons.casts=nil
+    end
+    if buttons.pendingFX then
+        for _,job in buttons.pendingFX do
+            local e=job.event
+            if e.flight then e.flight=math.max(.025,e.flight-math.max(0,now-job.stamp)) end
+            effect(e)
+        end
+        buttons.pendingFX=nil
+    end
     local mine=actors[s.slot]
     if not mine then
         for i,h in s.fighters do
@@ -1104,57 +1978,72 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     end
     viewChoice[currentCode]=firstPerson
     local eye=mine.pos+V(0,if firstPerson then 4.7 else 3.85,0)
-    local arm=if firstPerson then look.LookVector*.12 else look:VectorToWorldSpace(if hero.melee then V(4.25,3.2,15.4) else V(3.5,2.1,11.6))
-    local conceal=firstPerson or not Map.clear(eye,eye+arm*.55,s.broken)
-    local zoom=1
-    while zoom>.08 and not Map.clear(eye,eye+arm*zoom,s.broken) do zoom-=.08 end
-    -- Snap inward for cover. Ease back out to avoid a hard cut.
-    boom=math.min(zoom,boom+(zoom-boom)*(1-math.exp(-13*dt)))
-    local from=eye+arm*boom
-    -- Fade only our silhouette when it crosses a clear sightline to a nearby rival.
-    local fade=conceal and 1 or 0
-    if not conceal then
-        local chest=mine.pos+V(0,2.8,0)
-        local radius=mine.selfFade==.78 and 2.35 or 2.05
-        for i,h in s.fighters do
-            if h.side==s.side or h.out or not actors[i] then continue end
-            local point=actors[i].pos+V(0,2.8,0)
-            local ray=point-from
-            if (point-chest).Magnitude>14 or ray:Dot(look.LookVector)<=0 then continue end
-            local t=(chest-from):Dot(ray)/ray:Dot(ray)
-            if t<=0 or t>=1 or (from+ray*t-chest).Magnitude>radius then continue end
-            if Map.clear(from,point,s.broken) and Map.clear(chest,point,s.broken) then
-                fade=.78
-                break
-            end
+    local arm=look:VectorToWorldSpace(V(3.4*shoulder,2.5,13))
+    local zoom=Map.cameraFraction(eye,arm,s.broken)
+    if not firstPerson and zoom<.46 then
+        local other=look:VectorToWorldSpace(V(-3.4*shoulder,2.5,13))
+        local clearance=Map.cameraFraction(eye,other,s.broken)
+        if clearance>zoom+.24 then
+            shoulder=-shoulder
+            arm,zoom=other,clearance
+            boom=math.min(boom,.25)
         end
+    end
+    if firstPerson then zoom=0 end
+    boom=math.min(zoom,boom+(zoom-boom)*(1-math.exp(-11*dt)))
+    local from=eye+arm*boom
+    local fade=firstPerson and 1 or 0
+    if not firstPerson and boom<.24 then
+        -- Slide upward along the clear vertical instead of fading out the player.
+        local lift=V(0,5.8*(1-boom/.24),0)
+        local raised=from+lift*Map.cameraFraction(from,lift,s.broken)
+        if Map.clear(eye,raised,s.broken) then from=raised end
+        look=look*R(-math.min(.42,lift.Y*.078),0,0)
     end
     if mine.selfFade~=fade then
         mine.selfFade=fade
-        for _,part in mine.model:GetDescendants() do
-            if part:IsA("BasePart") then part.LocalTransparencyModifier=fade end
+        if fade>0 then Cadence.hide(mine) end
+        if not mine.fadeParts then
+            mine.fadeParts={}
+            for _,part in mine.model:GetDescendants() do
+                if part:IsA("BasePart") then table.insert(mine.fadeParts,part) end
+            end
         end
+        for _,part in mine.fadeParts do part.LocalTransparencyModifier=fade end
     end
     camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=(if firstPerson then 78 elseif hero.melee then 76 else 72)-33*zoomBlend
     camera.CFrame=F(from+Map.offset)*look camera.Focus=F(eye+Map.offset)
+    if actors[s.slot] then sightDraw(actors[s.slot],s.fighters[s.slot],now) end
     local viewport=camera.ViewportSize
     local inset2=game:GetService("GuiService"):GetGuiInset()
     for i,other in s.fighters do
         local actor=actors[i]
         if i==s.slot or not actor then continue end
         if not actor.nameplate then
-            actor.nameplate=text(screen,"",0,0,144,23,other.side==s.side and ice or gold)
+            actor.nameplate=text(screen,"",0,0,144,23,other.side==s.side and ice or rgb(255,110,115))
             actor.nameplate.AnchorPoint=Vector2.new(.5,1)
             actor.nameplate.BackgroundTransparency=.29
             actor.nameplate.TextSize=12
+            if buttons.pad then fitLine(actor.nameplate,12) end
             actor.model.Destroying:Once(function() actor.nameplate:Destroy() end)
         end
         local point=actor.pos+V(0,6.3,0)
         local pos,on=camera:WorldToViewportPoint(Map.offset+point)
-        actor.nameplate.Visible=on and pos.Z<104 and Map.clear(from,actor.pos+V(0,3.8,0),s.broken)
+        actor.nameplate.Visible=actor.code==other.code and on and pos.Z<104 and pos.Y>110 and Map.clear(mine.pos+V(0,2.4,0),actor.pos+V(0,2.4,0),s.broken) and Map.clear(from,actor.pos+V(0,3.8,0),s.broken)
+        if buttons.pad and actor.nameplate.Visible then
+            local x,y=pos.X-inset2.X,pos.Y-inset2.Y
+            local top=buttons.status.Position.Y.Offset
+            local statusX=buttons.status.Position.X.Offset
+            local overStatus=y>top and y<top+67 and math.abs(x-statusX)<buttons.status.Size.X.Offset/2+72
+            local overActions=y<33+2*leave.Size.Y.Offset and x+72>screen.AbsoluteSize.X+leave.Position.X.Offset and x-72<screen.AbsoluteSize.X+leave.Position.X.Offset+leave.Size.X.Offset
+            actor.nameplate.Visible=not (overStatus or overActions)
+        end
         if actor.nameplate.Visible then
             actor.nameplate.Position=px(pos.X-inset2.X,pos.Y-inset2.Y)
-            actor.nameplate.Text=string.format("%s  %s   %d%%",other.side==s.side and "+" or "◆",other.name,math.ceil(100*other.hp/other.maxHp))
+            if actor.labelSample~=other then
+                actor.labelSample=other
+                actor.nameplate.Text=other.wind and (other.melee and (other.beat==3 and "FINISHER" or "WINDUP") or "DRAW") or other.guarding and "GUARD" or string.format("%s  %s   %d%%",other.side==s.side and "+" or "◆",other.name,math.ceil(100*other.hp/other.maxHp))
+            end
         end
     end
 
@@ -1170,29 +2059,37 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
             alignment=dot opponent=point
         end
     end
-    local depth=math.max(1,(opponent-from):Dot(look.LookVector))
+    local depth=math.max((origin-from):Dot(look.LookVector)+3,(opponent-from):Dot(look.LookVector))
     aim=(from+look.LookVector*depth-origin).Unit
-    local inset=game:GetService("GuiService"):GetGuiInset()
+    local inset=inset2
     reticle.Position=px(camera.ViewportSize.X*.5-inset.X,camera.ViewportSize.Y*.5-inset.Y)
     local delta=opponent-origin
     local onTarget=delta.Magnitude<.1 or aim:Dot(delta.Unit)>=math.cos(math.rad(if hero.melee then 28 else 1.6)+math.atan2(2.35,delta.Magnitude))
     local clear=Map.clear(origin,opponent,s.broken)
     reticle.TextColor3=if charge>=1 then gold elseif onTarget and clear and delta.Magnitude<=hero.range then Color3.fromRGB(255,90,65) else Color3.new(1,1,1)
     reticle.TextSize=if heldAt then 21 else 28
-    buttons.power.Visible=heldAt~=nil
-    if heldAt then buttons.power.Text=(hero.melee and "SWING  " or "SCOPE  ")..math.floor(charge*100).."%" end
-    buttons.zoom.Scale=math.min(1,screen.AbsoluteSize.X/918,screen.AbsoluteSize.Y/490)
+    buttons.zoom.Scale=1
+    buttons.rhythm.Position=buttons.status.Position+px(-90,76)
+    buttons.combo.Position=buttons.status.Position+px(-116,buttons.pad and 76 or 101)
+    buttons.combo.Size=px(232,buttons.pad and 24 or 30)
+    if buttons.pad and buttons.combo.Visible then buttons.rhythm.Visible=false end
     do
-        local d=V(held(keys.D)-held(keys.A),0,held(keys.S)-held(keys.W))+touchDir
+        local d=V(held(keys.D)-held(keys.A),0,held(keys.S)-held(keys.W))+touchDir+padMove
         if UIS:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then d=V() fire=false end
         local dir=basis:VectorToWorldSpace(d/math.max(1,d.Magnitude))
-        if (dir-lastDir).Magnitude>.08 or now-lastMove>.085 then
-            send("move",dir.X,dir.Z)
-            lastDir=dir lastMove=now
-        end
+        transmitMove(dir,now)
     end
     if buttons.pad and game:GetService("GuiService").MenuIsOpen then resetTouch() end
-    if ((fire and not free) or (buttons.fireFinger and not bagOpen)) and now-attack>.12 then send("attack",aim) attack=now end
+    if (buttons.trigger or (fire and not free) or (buttons.fireFinger and not bagOpen)) and now-attack>.12 then send("attack",aim) attack=now end
+    if started then
+        stats.frames+=1
+        stats.max=math.max(stats.max,(os.clock()-started)*1000)
+        if stats.frames%300==0 then
+            print("Duel client | last 300 frames max ms",stats.max,"cumulative builds / failed upgrades / promoted / moves / pool peak / skipped",
+                stats.builds,stats.retries,stats.promoted,stats.moves,stats.peak,stats.skipped)
+            stats.max=0
+        end
+    end
 end)
 Event.OnClientEvent:Connect(refresh)
 return {

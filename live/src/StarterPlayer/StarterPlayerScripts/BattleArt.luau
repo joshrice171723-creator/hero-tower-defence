@@ -548,10 +548,33 @@ local function contact(j,t)
     end
     return true
 end
+-- Three overlapping edge/core pairs follow the existing ballistic path.
+local function quill(j,t,rise)
+    local camera=workspace.CurrentCamera
+    local head=point(j,t,rise)
+    local depth=camera and (camera.CFrame.Position-head).Magnitude or 10
+    local width=math.clamp(depth*.086*math.tan(math.rad(camera and camera.FieldOfView or 70)*.5),.045,.84)
+    for i=0,2 do
+        local shell,core=j.parts[2*i+1],j.parts[2*i+2]
+        if j.quiet and i==2 then
+            shell.Transparency=1
+            core.Transparency=1
+        else
+            local d=width*(1-.28*i)
+            local at=point(j,math.max(0,t-i*width*.39/j.length),rise)
+            local view=camera and camera.CFrame.Position-at or V(0,0,1)
+            local front=at+view*(d*.32/math.max(.001,view.Magnitude))
+            solid(shell,ball,matte,F(at),V(d,d,d),rgb(9,12,29),0)
+            solid(core,ball,glow,F(front),V(d,d,d)*.62,j.team,0)
+        end
+    end
+    return true
+end
 local function flight(j,t)
     local key,p,c=j.key,j.parts,j.color
     local bolt=key=="bolt" and j.rig~="staff"
     local rise=if bolt then math.min(6,j.length*.16) else math.min(8,j.length*.22)
+    if j.quill then return quill(j,t,rise) end
     local gem=key=="frost" or (key=="bolt" and j.rig=="staff")
     -- Charge on the moving edge. Keep the actual fan axis and the
     -- supplied end time unchanged, even if the arm disappears mid-cast.
@@ -1501,12 +1524,12 @@ end
 
 -- Duel scenes have no lane snapshots. Keep their traces separate from lane jobs.
 local duelJobs={}
-function Art.duelFlash(parent,key,a,b,team,flight)
+function Art.duelFlash(parent,key,a,b,team,flight,traced,quiet)
     if #duelJobs>=10 or (key~="bolt" and not palette[key]) then return end
     local n=(b-a).Magnitude
     local j={key=key,color=palette[key] or team,team=team,a=a,b=b,length=n,
         start=os.clock(),travel=if n>.4 then flight or .17 else 0,
-        floor=b.Y-2.89,parts=take(6,"Duel "..key,true,parent)}
+        quill=traced,quiet=quiet,floor=b.Y-2.89,parts=take(6,"Duel "..key,true,parent)}
     table.insert(duelJobs,j)
     draw(j,j.start)
 end
