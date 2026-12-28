@@ -31,8 +31,8 @@ local Warm=require(script.Parent.Warmup)
 -- disjoint epochs so stale orders cannot follow a player across rooms.
 local count=cluster and (cluster.battle and 1 or 0) or (Run:IsStudio() and 10 or 2)
 local stride=queue.hub and count or 2
--- Alternate completed match starts. New reserved servers use the queue bell.
-local nextVerdant=game:GetService("RunService"):IsStudio() or math.floor(os.time()/30)%2==0
+-- Roll once per server, then alternate on each match start.
+local nextVerdant=Random.new():NextInteger(0,1)==1
 local function makeSession(id)
 local session={epoch=id,withdrawn={}}
 local room=Room.new()

@@ -1,6 +1,28 @@
 import {LuauState} from 'luau-web'
 import fs from 'node:fs'
 let l=await LuauState.createAsync()
+const main=fs.readFileSync('live/src/ServerScriptService/Main.server.luau','utf8')
+l.loadstring(main,'Main',true)
+const first=main.match(/^local nextVerdant=.*$/m)[0]
+const advance=main.match(/E\.verdant=nextVerdant\s+nextVerdant=not nextVerdant/)[0]
+await l.loadstring(`
+for roll=0,1 do
+    local calls=0
+    local Random={new=function() return {NextInteger=function(_,lo,hi)
+        assert(lo==0 and hi==1)
+        calls+=1
+        return roll
+    end} end}
+    ${first}
+    for match=1,6 do
+        local E={}
+        ${advance}
+        assert(E.verdant==(match%2==roll))
+    end
+    assert(calls==1)
+end
+`,'terrain',true)()
+console.log('PASS both terrain starts, six alternating matches each, one roll per server')
 let s=fs.readFileSync('live/src/StarterPlayer/StarterPlayerScripts/DuelDraft.luau','utf8')
 l.loadstring(s,'draft',true)
 console.log('compiled')
