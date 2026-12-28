@@ -74,6 +74,133 @@ local function packedParts(owner,chunks,skipFlag,place)
     return built
 end
 
+-- The crest is authored facing +Z. Use local sockets so light and inlay
+-- follow its existing swivel without extra frame connections or global bloom.
+local function illuminateCrest(root,shield)
+    local rgb=Color3.fromRGB
+    local gold,ice=rgb(255,192,80),rgb(97,223,255)
+    local function socket(x,y,z)
+        local a=Instance.new("Attachment")
+        a.Position=shield.CFrame:PointToObjectSpace(V(x,y,z))
+        a.Parent=shield
+        return a
+    end
+    local function lamp(at,tint,range)
+        local light=Instance.new("PointLight")
+        light.Color=tint
+        light.Range=range
+        light.Shadows=false
+        light.Parent=at
+        return light
+    end
+    local key=lamp(socket(-2,5,8),rgb(255,218,154),16)
+    local fill=lamp(socket(3,-4,7),rgb(128,209,255),14)
+    local function inlay(a,b,tint)
+        local function line(width,transparency)
+            local beam=Instance.new("Beam")
+            beam.Attachment0=a beam.Attachment1=b
+            beam.FaceCamera=true beam.Segments=1
+            beam.Width0=width beam.Width1=width
+            beam.LightEmission=1 beam.LightInfluence=0
+            beam.Color=ColorSequence.new(tint)
+            beam.Transparency=NumberSequence.new(transparency)
+            beam.Parent=a
+        end
+        line(.105,.10)
+        line(.46,.83)
+    end
+    local crown=socket(0,10.47,1.2)
+    local jewel=socket(0,-9.34,1.86)
+    for _,side in {-1,1} do
+        local shoulder=socket(side*8.08,6.84,.74)
+        inlay(socket(side*2.9,7.99,.74),shoulder,gold)
+        inlay(shoulder,socket(side*8.08,3.08,.74),ice)
+        inlay(crown,socket(side*.70,10.32,1.2),gold)
+        inlay(socket(side*12.92,-2.34,-.24),socket(side*15.53,-1.04,-.24),ice)
+        inlay(jewel,socket(side*2.02,-7.48,1.86),ice)
+    end
+
+    -- Match both booth transforms. The inner edge of each base is at 7.5
+    -- studs and its interaction zone ends at 7.2. Leave the central aisle clear.
+    local F,R=CFrame.new,CFrame.Angles
+    local heads={}
+    for _,gate in Plaza.duelGates do
+        local side=math.sign(gate.x)
+        local booth=F(gate.x,0,-Plaza.center/16-gate.n)*R(0,math.rad(gate.yaw),0)
+        local foot=booth*F(-side*9.8,0,-4.55)
+        local fixture=Instance.new("Model")
+        fixture.Name=gate.title.." projector"
+        local function drum(name,frame,length,width,color,material)
+            local p=Instance.new("Part")
+            p.Name=name p.Shape=Enum.PartType.Cylinder
+            p.Size=V(length,width,width) p.CFrame=frame
+            p.Material=material p.Color=color p.Anchored=true
+            p.CanCollide,p.CanTouch,p.CanQuery=false,false,false
+            p.CastShadow=false p.Parent=fixture
+            return p
+        end
+        local ink=rgb(34,43,70)
+        local up=R(0,0,math.pi/2)
+        drum("Slate plinth",foot*F(0,.23,0)*up,.46,2.8,ink,Enum.Material.Slate)
+        drum("Brass ring",foot*F(0,.51,0)*up,.14,2.48,gold,Enum.Material.Metal)
+        drum("Pedestal",foot*F(0,.88,0)*up,.68,1.18,ink,Enum.Material.Metal)
+        local barrel=Instance.new("Model")
+        barrel.Name="Lantern"
+        barrel.WorldPivot=CFrame.identity
+        local function barrelRing(name,z,length,width,color,material)
+            local p=drum(name,F(0,0,-z)*R(0,math.pi/2,0),length,width,color,material)
+            p.Parent=barrel
+            return p
+        end
+        barrelRing("Casing",0,1.58,1.64,ink,Enum.Material.Metal)
+        barrelRing("Bezel",.74,.26,1.85,gold,Enum.Material.Metal)
+        local lens=barrelRing("Lens",.91,.12,1.52,rgb(218,245,255),Enum.Material.Neon)
+        local lampFace=Instance.new("SpotLight")
+        lampFace.Face=Enum.NormalId.Right lampFace.Angle=19
+        lampFace.Range=18 lampFace.Brightness=.65 lampFace.Shadows=false
+        lampFace.Color=ice lampFace.Parent=lens
+        local start=Instance.new("Attachment",lens)
+        start.Position=V(.06,0,0)
+        local target=socket(side*8,3,1.86)
+        local function shaft(tint,inner,outer,opacity)
+            local ray=Instance.new("Beam")
+            ray.Attachment0=start ray.Attachment1=target
+            ray.Width0=inner ray.Width1=outer
+            ray.FaceCamera=true ray.LightInfluence=0 ray.LightEmission=.89
+            ray.Segments=6 ray.Color=ColorSequence.new(tint,rgb(253,232,171))
+            ray.Transparency=NumberSequence.new({
+                NumberSequenceKeypoint.new(0,1-opacity),
+                NumberSequenceKeypoint.new(.14,1-opacity*.68),
+                NumberSequenceKeypoint.new(.83,1-opacity*.35),
+                NumberSequenceKeypoint.new(1,1),
+            })
+            ray.Parent=lens
+        end
+        shaft(ice,1.7,10,.18)
+        shaft(rgb(206,238,255),1.28,6.4,.34)
+        shaft(rgb(255,244,216),.55,2.65,.34)
+        barrel.Parent=fixture
+        table.insert(heads,{origin=(foot*F(0,1.65,0)).Position,barrel=barrel,
+            target=target,rest=target.Position,side=side,fixture=fixture})
+    end
+    local gui=game:GetService("GuiService")
+    local nextPulse=0
+    return function(now)
+        if now<nextPulse then return end
+        nextPulse=now+.05
+        local quiet=gui.ReducedMotionEnabled
+        local wave=quiet and 0 or math.sin(now*1.35)
+        key.Brightness=1.64+.23*wave
+        fill.Brightness=1.08-.16*wave
+        local sweep=quiet and 0 or math.sin(now*.62)
+        for _,head in heads do
+            head.target.Position=head.rest+V(head.side*2.75*sweep,wave*.72,0)
+            head.barrel:PivotTo(CFrame.lookAt(head.origin,head.target.WorldPosition))
+            if not head.fixture.Parent then head.fixture.Parent=root end
+        end
+    end
+end
+
 local function mountCrest(root)
     local F,R=CFrame.new,CFrame.Angles
     local base=F(0,58,-Plaza.center/16-22)
@@ -93,9 +220,12 @@ local function mountCrest(root)
         end)
         if not parts then model:Destroy() return end
         for _,p in parts do p.Parent=model end
+        local illuminate=illuminateCrest(root,parts[1])
         local function swivel()
-            local yaw=math.rad(10)*math.sin(os.clock()*.42)
+            local now=os.clock()
+            local yaw=math.rad(10)*math.sin(now*.42)
             model:PivotTo(base*R(0,yaw,0)*R(math.rad(11),0,0))
+            illuminate(now)
         end
         swivel()
         local fallback=root:FindFirstChild("Hero Wars fallback")

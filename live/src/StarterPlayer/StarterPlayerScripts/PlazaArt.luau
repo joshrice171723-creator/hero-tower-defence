@@ -444,6 +444,53 @@ local function heraldry(b,front,c,side)
     end
 end
 
+-- The hall ridge, heraldry and every exhibit row share local u=40.5.
+-- One mirrored arch replaces the two unequal front spans in the lobby only.
+local function showcaseArch(b,axis,c,pale,dark,edge,glass,drift)
+    local half=78.5
+    local curve={{74,40.15},{68,41.65},{61,42.86},{53,43.88},{44,44.68},
+        {34,45.31},{23,45.75},{12,46.01},{0,46.1}}
+    b("Scotia",axis*F(0,47.23,1.87),157,1.44,2.52,dark,M.Brick)
+    b("Drip moulding",axis*F(0,48.18,2.41),157,.61,2.74,pale,M.Limestone)
+    b("Snow lip",axis*F(0,48.71,2.54),157.15,.57,3.13,drift,M.Snow)
+    for k=-9,9 do
+        b("Cornice ashlar",axis*F(k*8.25,47.45,3.18),8.12,.83,k%2==0 and .77 or .5,
+            k%3==0 and pale or c.stone,M.Limestone)
+    end
+    for _,j in {-1,1} do
+        local x,y=half,38.2
+        for k,p in curve do
+            local dx,dy=x-p[1],p[2]-y
+            local len=math.sqrt(dx*dx+dy*dy)
+            local mid,level=(x+p[1])*.5,(y+p[2])*.5
+            local stone=axis*F(j*mid,level,0)*R(0,0,-j*math.atan2(dy,dx))
+            b("Outer vault",stone*F(0,2.53,-7.12)*R(.30,0,0),len+.68,3.41,19.1,dark,M.Brick)
+            b("Outer course",stone*F(0,.25,1.92),len-.11,2.94,k%2==0 and 2.68 or 2.37,
+                k%3==1 and c.stone or pale,M.Limestone)
+            b("Soffit ribbon",stone*F(0,-1.08,3.23),len+.12,.45,.64,edge,M.Metal)
+            b("Recess course",stone*F(0,1.79,-2.76),len-.1,2.86,2.64,c.stone,M.Limestone)
+            b("Intrados",stone*F(0,5.73,-15.18),len+.35,2.21,2.28,pale,M.Limestone)
+            if level<45.4 then
+                b("Spandrel",axis*F(j*mid,(level+48)*.5,-1),dx+.06,48-level,3.2,c.stone,M.Brick)
+            end
+            x,y=p[1],p[2]
+        end
+        -- Recess the spring back to the end wall. The existing inner gate
+        -- tower sits 3.8 studs inboard and 14 studs farther back than the outer.
+        local spring=axis*F(j*half,38.2,0)
+        b("Springer",spring*F(0,3.91,-6),4.4,9.3,19.4,c.stone,M.Limestone)
+        b("Spring fillet",spring*F(0,-.87,-6),4.62,.47,19.6,edge,M.Metal)
+        local tab=axis*F(j*53,44.15,3.64)*R(0,0,pi/4)
+        b("Brooch",tab,2.82,2.82,.84,dark,M.Slate)
+        b("Brooch rim",tab*F(0,0,.46),2.15,2.15,.38,edge,M.Metal)
+        b("Brooch jewel",tab*F(0,0,.73),1.19,1.19,.39,glass,M.Neon)
+    end
+    local key=axis*F(0,44.65,3.39)
+    b("Shared spring",key,4.14,4.05,1.52,pale,M.Limestone)
+    b("Shared fillet",key*F(0,-1.87,0),4.93,.48,1.86,edge,M.Metal)
+    b("Shared jewel",key*F(0,-2.14,.82)*R(0,0,pi/4),1.54,1.54,.68,glass,M.Neon)
+end
+
 local function gallery(b,base,i,c,court)
     local s=i==1 and -1 or 1
     local front=base*F(s*layout.originX,0,-layout.originN)*R(0,-s*layout.yaw,0)
@@ -458,19 +505,21 @@ local function gallery(b,base,i,c,court)
     b("Porch vault",porch*F(0,39.1,-8.3)*R(.34,0,0),64,2.55,19,c.stone,M.Brick)
     b("Snow coping",porch*F(0,40.44,-8.3)*R(.34,0,0),64.8,.48,19.4,ivory,M.Snow)
     for _,j in {-1,1} do
-        local x0,y0=32,j==s and 35.4 or 25.3
-        for k,p in {{29.75,28.6},{25.55,31.25},{20.1,33.12},{13.95,34.48},{7.18,35.12},{0,35.34}} do
-            local dx,dy=x0-p[1],p[2]-y0
-            if j==s then p[2]=35.4+(p[2]-35.34)*.04 end
-            local f=porch*F(j*(x0+p[1])*.5,(y0+p[2])*.5,0)*R(0,0,-j*math.atan2(dy,dx))
-            local len=math.sqrt(dx*dx+dy*dy)
-            -- Narrow recessed mortar gaps reveal a darker radial undercourse.
-            b("Stone reveal",f*F(0,2.68,-6.5)*R(.32,0,0),len+.76,3.38,17.8,dark,M.Brick)
-            b("Voussoir",f*F(0,.07,1.72),len-.12,2.65,k%2==0 and 1.72 or 1.47,
-                k%3==1 and pale or c.stone,k%3==0 and M.Slate or M.Limestone)
-            b("Inner moulding",f*F(0,-1.17,2.47),len+.16,.39,.54,edge,M.Metal)
-            b("Vault rib",f*F(0,5.68,-14.31),len+.7,2.52,2.84,pale,M.Limestone)
-            x0,y0=p[1],p[2]
+        if court then
+            local x0,y0=32,j==s and 35.4 or 25.3
+            for k,p in {{29.75,28.6},{25.55,31.25},{20.1,33.12},{13.95,34.48},{7.18,35.12},{0,35.34}} do
+                local dx,dy=x0-p[1],p[2]-y0
+                if j==s then p[2]=35.4+(p[2]-35.34)*.04 end
+                local f=porch*F(j*(x0+p[1])*.5,(y0+p[2])*.5,0)*R(0,0,-j*math.atan2(dy,dx))
+                local len=math.sqrt(dx*dx+dy*dy)
+                -- Narrow recessed mortar gaps reveal a darker radial undercourse.
+                b("Stone reveal",f*F(0,2.68,-6.5)*R(.32,0,0),len+.76,3.38,17.8,dark,M.Brick)
+                b("Voussoir",f*F(0,.07,1.72),len-.12,2.65,k%2==0 and 1.72 or 1.47,
+                    k%3==1 and pale or c.stone,k%3==0 and M.Slate or M.Limestone)
+                b("Inner moulding",f*F(0,-1.17,2.47),len+.16,.39,.54,edge,M.Metal)
+                b("Vault rib",f*F(0,5.68,-14.31),len+.7,2.52,2.84,pale,M.Limestone)
+                x0,y0=p[1],p[2]
+            end
         end
         -- Only the terminal walls reach grade at the front. Both standards
         -- and the paired lanterns follow these same end walls.
@@ -516,8 +565,10 @@ local function gallery(b,base,i,c,court)
         spire(b,post*F(0,39.02+lift+h*.5,3.48),c.fire,h-.84)
         b("Bracket",post*F(0,14.83,8.26),.56,.61,3.3,bronze,M.Metal)
         lantern(b,post*F(0,13,9.26),i==1 and warm or c.glass,true)
-        b("Spandrel",porch*F(j*28.25,37,-4.8)*R(.29,0,0),
-            10.6,6.6,11.6,c.stone,M.Brick)
+        if court then
+            b("Spandrel",porch*F(j*28.25,37,-4.8)*R(.29,0,0),
+                10.6,6.6,11.6,c.stone,M.Brick)
+        end
     end
     heraldry(b,front*F(s*40.5,0,0),c,i)
 
@@ -806,50 +857,59 @@ local function gallery(b,base,i,c,court)
     local slope=side*F(0,49.34,-7.5)*R(math.atan2(4.8,19),0,0)
     b("Outer roof",slope,87.5,2.24,19.52,lead,M.Slate)
     b("Outer snow",slope*F(0,1.37,0),87.7,.65,19.85,drift,M.Snow)
-    -- Cut the cornice back under the snow so the alternating headers
-    -- stand proud of a continuous dark bedding joint.
-    b("Scotia",side*F(0,47.23,1.87),87.5,1.44,2.52,dark,M.Brick)
-    b("Drip moulding",side*F(0,48.18,2.41),87.5,.61,2.74,pale,M.Limestone)
-    b("Snow lip",side*F(0,48.71,2.54),87.65,.57,3.13,drift,M.Snow)
-    for k=-5,5 do
-        b("Cornice ashlar",side*F(k*7.95,47.45,3.18),7.82,.83,k%2==0 and .77 or .5,
-            k%3==0 and pale or c.stone,M.Limestone)
-    end
-    for _,j in {-1,1} do
-        -- Sweep the inner end upwards to the adjoining bay. The two ends
-        -- of this vault are intentionally different, mirrored per faction.
-        local joint=j==-s
-        local lastX,lastY=43.75,joint and 44.4 or 38.2
-        local arc=joint and {{39,44.91},{32.5,45.32},{25,45.65},{17,45.88},{8.6,46.04},{0,46.1}}
-            or {{39,40.68},{32.5,42.88},{25,44.32},{17,45.39},{8.6,45.94},{0,46.1}}
-        for k,pt in arc do
-            local dx,dy=lastX-pt[1],pt[2]-lastY
-            local f=side*F(j*(lastX+pt[1])*.5,(lastY+pt[2])*.5,0)*R(0,0,-j*math.atan2(dy,dx))
-            local len=math.sqrt(dx*dx+dy*dy)
-            b("Outer vault",f*F(0,2.53,-7.12)*R(.30,0,0),len+.68,3.41,19.1,dark,M.Brick)
-            b("Outer course",f*F(0,.25,1.92),len-.11,2.94,k%2==0 and 2.68 or 2.37,
-                k%3==1 and c.stone or pale,M.Limestone)
-            b("Soffit ribbon",f*F(0,-1.08,3.23),len+.07,.45,.64,edge,M.Metal)
-            b("Recess course",f*F(0,1.79,-2.76),len-.1,2.86,2.64,c.stone,M.Limestone)
-            b("Intrados",f*F(0,5.73,-15.18),len+.35,2.21,2.28,pale,M.Limestone)
-            lastX,lastY=pt[1],pt[2]
+    if not court then
+        showcaseArch(b,front*F(s*40.5,0,-3),c,pale,dark,edge,glass,drift)
+        for _,j in {-1,1} do
+            for _,u in {12.8,25,37.25} do
+                b("Roof flashing",slope*F(j*u,1.72,0),.61,.39,19.64,lead,M.Slate)
+            end
         end
-        if joint then
-            -- The shared keystone is entirely above the new spring.
-            local join=side*F(j*43.45,45.62,3.39)
-            b("Shared spring",join,4.14,3.72,1.52,pale,M.Limestone)
-            b("Shared fillet",join*F(0,1.21,0),4.93,.48,1.86,edge,M.Metal)
-            b("Shared jewel",join*F(0,-.24,.82)*R(0,0,pi/4),1.54,1.54,.68,glass,M.Neon)
-        else
-            b("Alpine wedge",side*F(j*34.25,44.95,-4.6)*R(0,j*pi*.5,pi),12.7,5.8,19,c.stone,M.Brick)
+    else
+        -- Cut the cornice back under the snow so the alternating headers
+        -- stand proud of a continuous dark bedding joint.
+        b("Scotia",side*F(0,47.23,1.87),87.5,1.44,2.52,dark,M.Brick)
+        b("Drip moulding",side*F(0,48.18,2.41),87.5,.61,2.74,pale,M.Limestone)
+        b("Snow lip",side*F(0,48.71,2.54),87.65,.57,3.13,drift,M.Snow)
+        for k=-5,5 do
+            b("Cornice ashlar",side*F(k*7.95,47.45,3.18),7.82,.83,k%2==0 and .77 or .5,
+                k%3==0 and pale or c.stone,M.Limestone)
         end
-        for _,u in {12.8,25,37.25} do
-            b("Roof flashing",slope*F(j*u,1.72,0),.61,.39,19.64,lead,M.Slate)
+        for _,j in {-1,1} do
+            -- Sweep the inner end upwards to the adjoining bay. The two ends
+            -- of this vault are intentionally different, mirrored per faction.
+            local joint=j==-s
+            local lastX,lastY=43.75,joint and 44.4 or 38.2
+            local arc=joint and {{39,44.91},{32.5,45.32},{25,45.65},{17,45.88},{8.6,46.04},{0,46.1}}
+                or {{39,40.68},{32.5,42.88},{25,44.32},{17,45.39},{8.6,45.94},{0,46.1}}
+            for k,pt in arc do
+                local dx,dy=lastX-pt[1],pt[2]-lastY
+                local f=side*F(j*(lastX+pt[1])*.5,(lastY+pt[2])*.5,0)*R(0,0,-j*math.atan2(dy,dx))
+                local len=math.sqrt(dx*dx+dy*dy)
+                b("Outer vault",f*F(0,2.53,-7.12)*R(.30,0,0),len+.68,3.41,19.1,dark,M.Brick)
+                b("Outer course",f*F(0,.25,1.92),len-.11,2.94,k%2==0 and 2.68 or 2.37,
+                    k%3==1 and c.stone or pale,M.Limestone)
+                b("Soffit ribbon",f*F(0,-1.08,3.23),len+.07,.45,.64,edge,M.Metal)
+                b("Recess course",f*F(0,1.79,-2.76),len-.1,2.86,2.64,c.stone,M.Limestone)
+                b("Intrados",f*F(0,5.73,-15.18),len+.35,2.21,2.28,pale,M.Limestone)
+                lastX,lastY=pt[1],pt[2]
+            end
+            if joint then
+                -- The shared keystone is entirely above the new spring.
+                local join=side*F(j*43.45,45.62,3.39)
+                b("Shared spring",join,4.14,3.72,1.52,pale,M.Limestone)
+                b("Shared fillet",join*F(0,1.21,0),4.93,.48,1.86,edge,M.Metal)
+                b("Shared jewel",join*F(0,-.24,.82)*R(0,0,pi/4),1.54,1.54,.68,glass,M.Neon)
+            else
+                b("Alpine wedge",side*F(j*34.25,44.95,-4.6)*R(0,j*pi*.5,pi),12.7,5.8,19,c.stone,M.Brick)
+            end
+            for _,u in {12.8,25,37.25} do
+                b("Roof flashing",slope*F(j*u,1.72,0),.61,.39,19.64,lead,M.Slate)
+            end
+            local tab=side*F(j*29.3,joint and 46.52 or 44.98,3.64)*R(0,0,pi/4)
+            b("Brooch",tab,2.82,2.82,.84,dark,M.Slate)
+            b("Brooch rim",tab*F(0,0,.46),2.15,2.15,.38,edge,M.Metal)
+            b("Brooch jewel",tab*F(0,0,.73),1.19,1.19,.39,glass,M.Neon)
         end
-        local tab=side*F(j*29.3,joint and 46.52 or 44.98,3.64)*R(0,0,pi/4)
-        b("Brooch",tab,2.82,2.82,.84,dark,M.Slate)
-        b("Brooch rim",tab*F(0,0,.46),2.15,2.15,.38,edge,M.Metal)
-        b("Brooch jewel",tab*F(0,0,.73),1.19,1.19,.39,glass,M.Neon)
     end
     if court then return end
     -- Light each tier from the aisle. Spread the two pools on each level
