@@ -1,0 +1,15 @@
+case,n,expected,DEV_matches,point30_matches,cast30_matches,cast120_matches,held120_matches,rays30,rays120,raysHeld
+static,120,target,120,2,120,120,120,360,1260,1260
+cross,120,target,120,2,12,48,12,828,2496,3132
+late,120,miss,0,120,96,36,96,776,1878,2941
+depart,120,miss,0,120,120,120,120,880,3320,3320
+wall,120,wall,0,0,120,120,120,240,720,720
+behind,120,target,120,2,120,120,120,360,1260,1260
+invalidated DEV hits = 0/3
+fire: peak 2.3949 studs, max raw center gap 2.4751 studs, max corrected gap 0.00000000 studs, impact 166.67 ms, DEV damage 300.00 ms, strafe offset 6.0 studs, folders at +1410 ms 0
+ice: peak 0.2994 studs, max raw center gap 0.6930 studs, max corrected gap 0.00000000 studs, impact 166.67 ms, DEV damage 300.00 ms, strafe offset 6.0 studs, folders at +1410 ms 0
+25 stud limit: ended at 28.00 studs in 58.333 ms, 27 stud plane = target
+normal drain: 2420 cloned, 2420 destroyed, 0 active including 256 simultaneous expiries
+immediate Destroy: 1 cosmetic remaining, 1 simulation IDs, termination callback = false
+explicit terminate + one tick + Destroy: 0 cosmetics, 0 simulation IDs
+PASS (includes assertions reproducing observed limitations)
