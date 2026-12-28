@@ -72,7 +72,22 @@ end
 verify("base")
 for _,code in {"tst2","tin2","tdx2","I000","I002"} do
  buy(code)
- input("buy",1,code) step(1) verify(code)
+ local t=packet.teams[1]
+ local h=t.heroes[1]
+ local args={slot=1,hero=h.code,gold=t.gold,revision=t.revision}
+ local delta=h.preview[code]
+ local wrong=table.clone(args)
+ wrong.slot=2
+ input("buy",wrong,code) step(1)
+ assert(packet.teams[1].gold==t.gold)
+ input("buy",args,code) step(1) verify(code)
+ local after=packet.teams[1]
+ assert(after.gold<t.gold)
+ if delta then
+  for key,value in delta do assert(after.heroes[1].loadoutStats[key]==value,key) end
+ end
+ input("buy",args,code) step(1)
+ assert(packet.teams[1].gold==after.gold,"duplicate purchase")
 end
 input("stash",1,1) step(1)
 assert(packet.teams[1].heroes[1].loadoutStats.low==base.damage+2-60)
@@ -159,7 +174,7 @@ for side,heroes in C.heroes do for _,code in heroes do
    end
   end
   assert(suite.purchase(match,team,1,item),item)
-  local card=suite.view(team,match.E.time,true).heroes[1].loadoutStats
+  local card=suite.view(team,match.E.time,true,match.E).heroes[1].loadoutStats
   local lo,hi=modules.CombatMath.damageBounds(C.units[code],td.damage)
   assert(card.low==lo and card.high==hi and card.health==td.maxHp and card.mana==td.maxMp)
   assert(math.abs(td.damage-old-(modifier[primary] or 0))<.001)

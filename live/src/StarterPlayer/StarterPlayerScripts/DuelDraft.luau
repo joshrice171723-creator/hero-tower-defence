@@ -245,7 +245,7 @@ return function(parent,send)
     -- Native buttons, independently placed sprites, live server state.
     local atlas,canvas,signature,failed
     local function inspectSlot(i)
-        focusSlot(i)
+        if i~=slot then focusSlot(i) end
         local hero=state.teams[state.side].heroes[i]
         if not canvas or not hero or not hero.loadoutStats then return end
         local veil=box(canvas,"HeroProfile",night,nil,function() end)
@@ -317,6 +317,111 @@ return function(parent,send)
         write(card,(primary or "Primary").." adds damage  •  Gear + tomes, before auras",16,h-56,w-32,18,gold,14,center)
         write(card,"Raw opening DPS excludes crit, armor and combos.",16,h-38,w-32,18,dim,14,center)
     end
+    local previewTome
+    local function heroCard(team,x,y,w,h,mobile)
+        local heroes=team.heroes
+        local index=slot
+        local hero=heroes[index]
+        local stats=hero.loadoutStats
+        local shell=place(box(canvas,"SelectedHero",night,gold),x,y,w,h)
+        shell.ZIndex=10
+        local function text(parent,value,left,top,width,height,color,align)
+            local t=place(label(parent,value,color,mobile and 17 or 26,align or center),left,top,width,height)
+            t.ZIndex=15 t.Font=Enum.Font.Garamond t.TextStrokeTransparency=.55
+            return t
+        end
+        local function button(name,left,top,width,height,value,fn,on)
+            local b=place(box(shell,name,on and teal or panel,on and gold or edge,fn),left,top,width,height)
+            b.ZIndex=12
+            if value then text(b,value,1,1,width-2,height-2,gold) end
+            return b
+        end
+        local function image(host,code,size)
+            drawHero(host,code,2,2,size-4)
+            for _,v in host:GetDescendants() do
+                if v:IsA("GuiObject") then v.ZIndex=14 end
+            end
+        end
+        local size=mobile and 44 or 70
+        local portrait=mobile and 52 or 100
+        local fullWidth=w
+        if mobile and h<150 then w=156 end
+        local mid=mobile and (w-portrait)/2 or 83
+        local head=mobile and 58 or 112
+        local function choose(i)
+            slot,pinned=i,page==1
+            refresh(false)
+        end
+        local function turn(by) choose((index-1+by)%#heroes+1) end
+        button("Previous",4,5,size,size,"❮",function() turn(-1) end)
+        button("Next",w-size-4,5,size,size,"❯",function() turn(1) end)
+        local art=place(box(shell,"Portrait",teal,gold),mid,3,portrait,portrait)
+        art.ZIndex=12
+        image(art,hero.code,portrait)
+        local left=mobile and 3 or 188
+        local width=mobile and w-6 or w-left-size-6
+        if not mobile then
+            text(shell,hero.name,left,8,width,42,gold)
+            text(shell,"Lv "..hero.level.."   ·   "..index.."/3",left,50,width,33,ink)
+        end
+        for i=1,3 do
+            local u=heroes[i]
+            local b=button("Slot"..i,(w-3*size-8)/2+(i-1)*(size+4),head,size,size,
+                not u and "+" or nil,function()
+                    if u then choose(i) else pinned=false switch(1) end
+                end,i==index)
+            if u then image(b,u.code,size) end
+        end
+        local ribbon=mobile and h<150
+        local top=ribbon and 0 or head+size+4
+        local bottom=mobile and 0 or 74
+        if not mobile then button("AllStats",5,h-bottom,w-10,bottom-5,"All stats   ›",function() inspectSlot(index) end,true) end
+        local list=Instance.new("ScrollingFrame")
+        list.BorderSizePixel=0 list.BackgroundTransparency=1 list.ScrollBarThickness=3
+        list.ScrollBarImageColor3=gold list.ZIndex=11 list.Parent=shell
+        local insetX=ribbon and 156 or 0
+        w=fullWidth-insetX
+        place(list,4+insetX,top,w-8,h-top-bottom-2)
+        local inset=mobile and 40 or 0
+        if mobile then
+            text(list,hero.name,0,0,w-12,21,gold)
+            text(list,"Lv "..hero.level.."   ·   "..index.."/3",0,21,w-12,19,ink)
+            local all=button("AllStats",2,inset+312,w-17,44,"All stats   ›",function() inspectSlot(index) end,true)
+            all.Parent=list
+        end
+        local title=text(list,"Owned",0,inset,w-12,mobile and 23 or 26,gold)
+        local rows={}
+        local line=mobile and 26 or 27
+        for i,spec in {{"HP","health"},{"Mana","mana"},{"Damage","low"},{"Basic DPS","dps","%.1f"},
+            {"Attack/s","rate","%.2f"},{"Crit","chance","%g%%"},{"Move/s","speed","%.1f"},
+            {"Armor","armor","%.1f"},{"STR","str"},{"AGI","agi"},{"INT","int"}} do
+            local yy=inset+i*line
+            local split=mobile and 64 or 180
+            if i%2==1 then place(box(list,"Band",slate),0,yy,w-12,line).ZIndex=12 end
+            local primary=C.units[hero.code].primary==spec[2]
+            text(list,spec[1]..(primary and " ★" or ""),4,yy,split-5,line,primary and gold or ink,Enum.TextXAlignment.Left)
+            rows[i]={spec=spec,value=text(list,"",split,yy,w-split-16,line,ink,right)}
+        end
+        list.CanvasSize=UDim2.fromOffset(0,inset+line*12+(mobile and 48 or 0))
+        local function show(code)
+            local changes=code and hero.preview and hero.preview[code]
+            if mobile then list.CanvasPosition=Vector2.new(0,changes and inset or 0) end
+            title.Text=changes and ("Preview · "..C.items[code].name) or "Owned"
+            for _,row in rows do
+                local key=row.spec[2]
+                local function format(data)
+                    if key=="low" then return ("%g–%g"):format(data.low or stats.low,data.high or stats.high) end
+                    return (row.spec[3] or "%g"):format(data[key])
+                end
+                local changed=changes and changes[key]~=nil
+                row.value.Text=format(stats)..(changed and " → "..format(changes) or "")
+                row.value.TextColor3=changed and rgb(151,255,139) or ink
+            end
+        end
+        previewTome=show
+        show()
+    end
+
     local function renderContents(team,heroes,hero,pw,compact,restore,selected,styled,bottom,sy,replacing,mobile)
         local offset = restore and (offsets[scrollKey()] or 0) or scroll.CanvasPosition.Y
 		scroll:ClearAllChildren()
@@ -374,7 +479,7 @@ return function(parent,send)
                 local bw=math.min(mobile and 76 or styled and 154 or 82,cell*.23)
                 local tw=cell-2*bw-22
                 local inset=7
-                if styled and build.codes and #build.codes==3 then
+                if styled and pw>=365 and build.codes and #build.codes==3 then
                     for j,code in build.codes do
                         local size=mobile and 36 or 72
                         local host=place(box(b,"Portrait",panel,gold),10+(j-1)*(size+6),mobile and 4 or 12,size,size)
@@ -439,7 +544,18 @@ return function(parent,send)
 					vendor=v.vendor
 					section(storefront[v.code] or vendor)
 				end
-				local b=entry(v.code,false)
+				local show=previewTome
+                local target=slot
+                local function preview()
+                    if show and show==previewTome then show(v.code) end
+                end
+                local b=entry(v.code,false,hero and Rules.tomes[v.code] and preview or nil)
+                if show and Rules.tomes[v.code] then
+                    b.MouseEnter:Connect(preview)
+                    b.MouseLeave:Connect(function()
+                        if show==previewTome then show() end
+                    end)
+                end
 				local d=math.min(row-14,math.floor(cell*.2))
 				itemIcon(b,v.code,d)
                 local tx=d+13
@@ -455,7 +571,10 @@ return function(parent,send)
 				desc.TextWrapped=true
 				desc.Font=Enum.Font.GothamMedium
 				local room=hero and (Rules.tomes[v.code] or countItems(hero.items)<6)
-				action(b,if v.code=="tgxp" then "Max level" else v.cost.." G",cell-74,68,room and v.code~="tgxp" and team.gold>=v.cost,function() send("buy",slot,v.code) end)
+				action(b,if v.code=="tgxp" then "Max level" else v.cost.." G",cell-74,68,room and v.code~="tgxp" and team.gold>=v.cost,function()
+                    if slot~=target or show~=previewTome or not b.Parent then return end
+                    send("buy",{slot=target,hero=hero.code,gold=team.gold,revision=team.revision or 0},v.code)
+                end)
 			end
 		else
 			cols=math.max(1,math.floor((pw-4)/(styled and 460 or 316)))
@@ -510,6 +629,7 @@ return function(parent,send)
 
     local clockLabel
     local function releaseShell()
+        previewTome=nil
         clockLabel=nil
         if canvas then
             scroll.Parent=root
@@ -519,14 +639,19 @@ return function(parent,send)
         end
     end
     -- Fixed physical controls around one vertically scrolling catalogue.
+    local function statKey(u)
+        local s=u and u.loadoutStats
+        return s and table.concat({s.str,s.agi,s.int,s.health,s.mana,s.dps},"/") or ""
+    end
     local function pocket(team,heroes,destination,replacing,w,h,restore)
-        local key={"pocket",w,h,state.side,page,filters[page],destination,slot,team.gold,
+        local key={"pocket",statKey(heroes[slot]),w,h,state.side,page,filters[page],destination,slot,team.gold,
             tostring(team.ready),tostring(replacing),state.message or "",tostring(state.slotSale)}
         for _,hero in heroes do table.insert(key,hero.code..table.concat(hero.items,"/")) end
         for _,v in state.options do table.insert(key,v.code..tostring(v.locked)) end
         for _,v in state.shop do table.insert(key,v.code..v.cost..v.vendor) end
         for _,v in state.presets or {} do table.insert(key,v.side..v.label) end
         table.insert(key,table.concat(team.bag or {},"/"))
+        table.insert(key,team.revision or 0)
         local id=table.concat(key,"|")
         if canvas and signature==id and not restore then return true end
         releaseShell()
@@ -543,10 +668,11 @@ return function(parent,send)
             if value then words(b,value,3,1,width-6,42,on and gold or ink,19) end
             return b
         end
-        local function strip(list,y,selected,fn)
-            local width=math.floor((w-12-4*(#list-1))/#list)
+        local function strip(list,y,selected,fn,start)
+            start=start or 0
+            local width=math.floor((w-start-12-4*(#list-1))/#list)
             for i,name in list do
-                keyButton(name,6+(i-1)*(width+4),y,width,name,i==selected,function() fn(i) end)
+                keyButton(name,start+6+(i-1)*(width+4),y,width,name,i==selected,function() fn(i) end)
             end
         end
         local mode=state.editor and "Presets" or state.ranked and "Ranked" or state.practice and "Practice" or "Friendly"
@@ -580,6 +706,17 @@ return function(parent,send)
         keyButton("Close",w-50,4,44,"×",false,function() send("leave") end)
         strip(tabs,52,page,function(i) switch(i) end)
         local selected={}
+        local sidebar=heroes[slot] and heroes[slot].loadoutStats and math.clamp(math.floor(w*.29),156,240) or 0
+        if sidebar>0 then
+            for i,u in heroes do selected[u.code]=i end
+            if w<440 then
+                heroCard(team,5,100,w-10,104,true)
+                sidebar=0
+            else
+                heroCard(team,5,100,sidebar,h-104,true)
+                sidebar+=6
+            end
+        else
         local width=math.floor((w-20)/3)
         for i=1,3 do
             local u=heroes[i]
@@ -595,14 +732,15 @@ return function(parent,send)
                 words(b,i.."   Open slot",2,1,width-4,42,dim,17)
             end
         end
-        local top=148
+        end
+        local top=sidebar>0 and 100 or heroes[slot] and heroes[slot].loadoutStats and 208 or 148
         if page<=2 then
-            strip(page==1 and tiers or categories,top,filters[page],function(i) switch(page,i) end)
+            strip(page==1 and tiers or categories,top,filters[page],function(i) switch(page,i) end,sidebar)
             top+=48
         end
         scroll.Parent=canvas scroll.Visible=true scroll.ZIndex=3
-        place(scroll,6,top,w-12,h-top-4)
-        renderContents(team,heroes,heroes[slot],w-12,true,restore,selected,true,h-4,top,replacing,true)
+        place(scroll,6+sidebar,top,w-sidebar-12,h-top-4)
+        renderContents(team,heroes,heroes[slot],w-sidebar-12,true,restore,selected,true,h-4,top,replacing,true)
         return true
     end
     local function royal(team,heroes,destination,replacing,w,h,restore)
@@ -617,7 +755,8 @@ return function(parent,send)
             if not ok then failed=true warn("Roster portraits",err) return false end
         end
         local tier=tiers[filters[1]]
-        local key={tostring(state.editor),tostring(state.ranked),state.side,w,h,destination,tier,team.gold,state.message or "",scrollKey(),slot,tostring(team.ready),tostring(state.slotSale),table.concat(team.bag or {},",")}
+        local key={statKey(heroes[slot]),tostring(state.editor),tostring(state.ranked),state.side,w,h,destination,tier,team.gold,state.message or "",scrollKey(),slot,tostring(team.ready),tostring(state.slotSale),table.concat(team.bag or {},",")}
+        table.insert(key,team.revision or 0)
         for _,u in heroes do table.insert(key,table.concat(u.items,",")) end
         for _,v in state.presets or {} do table.insert(key,v.side..v.label) end
         for _,v in state.shop do table.insert(key,v.code..v.cost..v.vendor) end
@@ -802,6 +941,9 @@ return function(parent,send)
             sprite(x-6,y-7,54,65,72,({298,475,651})[i],54,65,8)
         end
         inkbox(58,270,530,530,3)
+        if heroes[slot] and heroes[slot].loadoutStats then
+            heroCard(team,62,208,518,592,false)
+        else
         for i=1,3 do
             local y=({278,454,631})[i]
             local u=heroes[i]
@@ -850,6 +992,7 @@ return function(parent,send)
             hit("Slot"..i,68,y,503,164,function()
                 if u then inspectSlot(i) else pinned=false switch(1) end
             end)
+        end
         end
         inkbox(592,281,1023,444,3)
         if page~=1 then

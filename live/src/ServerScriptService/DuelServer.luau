@@ -170,6 +170,12 @@ local function replaceHero(m,t,index,code)
 end
 
 local function purchase(m,t,index,code,sell)
+    if not sell and type(index)=="table" then
+        local request=index
+        index=request.slot
+        if not slot(index) or not t.heroes[index] or t.heroes[index].code~=request.hero
+            or request.gold~=t.gold or request.revision~=(t.revision or 0) then return false end
+    end
     if not slot(index) then return end
     local u,E=t.heroes[index],m.E
     if not u then return end
@@ -188,6 +194,7 @@ local function purchase(m,t,index,code,sell)
         end
     end
     t.gold=u.gold
+    t.revision=(t.revision or 0)+1
     u.hp,u.mp=u.maxHp,u.maxMp
     return true
 end
@@ -1015,8 +1022,31 @@ local function advance(m)
     end
 end
 
-local function view(t,now,inspect)
-    local teamState={name=t.name,gold=t.gold,ready=t.ready,active=t.active,heroes={},swapCd=math.max(0,(t.swapAt or 0)-now)}
+-- Calculate on detached attributes. Economy.gear rebuilds bonuses and runs
+-- the same Engine.recalc used by a completed Tower Defence purchase.
+local function tomePreview(E,u)
+    local cache=u.draftPreview
+    if cache and cache.bonus==u.bonus then return cache.rows end
+    local rows={}
+    for code,bonus in Rules.tomes do
+        if bonus.xp then continue end
+        local copy=table.clone(u)
+        copy.tomes=table.clone(u.tomes or {})
+        for key,value in bonus do copy.tomes[key]=(copy.tomes[key] or 0)+value end
+        Economy.gear(E,copy)
+        local projected=draftStats(copy)
+        local delta={}
+        for key,value in draftStats(u) do
+            if projected[key]~=value then delta[key]=projected[key] end
+        end
+        rows[code]=delta
+    end
+    u.draftPreview={bonus=u.bonus,rows=rows}
+    return rows
+end
+
+local function view(t,now,inspect,E)
+    local teamState={revision=t.revision or 0,name=t.name,gold=t.gold,ready=t.ready,active=t.active,heroes={},swapCd=math.max(0,(t.swapAt or 0)-now)}
     teamState.bag,teamState.bagCodes={},{}
     for i,item in t.bag do teamState.bagCodes[i]=item.code teamState.bag[i]=C.items[item.code].name end
     for i,u in t.heroes do
@@ -1039,6 +1069,7 @@ local function view(t,now,inspect)
             h.items[j]=u.items[j] and C.items[u.items[j].code].name or "" end
         if inspect and u.duelBase then
             h.baseStats,h.loadoutStats=u.duelBase,draftStats(u)
+            h.preview=tomePreview(E,u)
         end
         teamState.heroes[i]=h
     end
@@ -1157,7 +1188,7 @@ function Server.new(queue,event)
         end
         local t=m.owner
         local packet={editor=true,phase="draft",time=0,side=t.side,teams={},options=t.options,shop=shop,fx={},loot={}}
-        packet.teams[t.side]=view(t,m.E.time,true)
+        packet.teams[t.side]=view(t,m.E.time,true,m.E)
         packet.teams[3-t.side]={name="",heroes={},bag={}}
         annotate(packet,t)
         event:FireClient(p,packet)
@@ -1283,7 +1314,7 @@ function Server.new(queue,event)
             state.roster[i]=t.name
             state.scores=state.scores or {} state.scores[i]={side=t.side,k=t.knockouts or 0,points=100*(t.knockouts or 0)+math.floor((t.totalDamage or 0)/100)}
             if m.phase=="queue" then continue end
-            local info=view(t,m.E and m.E.time or 0,m.phase=="draft")
+            local info=view(t,m.E and m.E.time or 0,m.phase=="draft",m.E)
             state.teams[i]=info
             if m.phase=="fight" then
                 local h=info.heroes[info.active]
