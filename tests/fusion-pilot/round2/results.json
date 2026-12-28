@@ -1,0 +1,36 @@
+{
+  "median_us": {
+    "diff": 1.0457200000002087,
+    "fusion": 8.171302407407454
+  },
+  "source_pairs": 540,
+  "field_writes_per_path": 214,
+  "device_results": {
+    "Phone": {
+      "paired_crops": 36,
+      "pixel_mismatches": 0,
+      "visible_targets_per_path": 13,
+      "browser_clicks_per_path": 15
+    },
+    "Tablet": {
+      "paired_crops": 36,
+      "pixel_mismatches": 0,
+      "visible_targets_per_path": 13,
+      "browser_clicks_per_path": 15
+    },
+    "Desktop": {
+      "paired_crops": 36,
+      "pixel_mismatches": 0,
+      "visible_targets_per_path": 13,
+      "browser_clicks_per_path": 15
+    }
+  },
+  "chromium": "156.0.8078.79",
+  "video": {
+    "codec_name": "h264",
+    "width": 1200,
+    "height": 720,
+    "duration": "11.500000",
+    "nb_frames": "138"
+  }
+}

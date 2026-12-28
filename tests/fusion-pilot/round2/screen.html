@@ -1,0 +1,115 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box} body{margin:0;background:#09131f;color:#f5f9ff;font-family:"DejaVu Sans",sans-serif;font-variant-numeric:tabular-nums}
+main{width:1200px;height:720px;padding:30px 38px;position:relative}
+header,nav,footer,.row,.metrics{display:flex;align-items:center;justify-content:space-between}
+header{height:52px} h1{font-size:34px;margin:0;letter-spacing:-1px}
+.badge{color:#ffce80;font-weight:bold;font-size:16px;border:1px solid #795832;padding:9px 14px;border-radius:6px;background:#231f1d}
+nav{height:78px;font-size:22px;color:#c5d8ea} #event{font-size:21px;color:#a9eddf}
+section{width:550px;background:#122235;border-radius:13px;padding:10px}
+.row{height:51px;padding:0 12px 8px;font-size:22px;font-weight:bold}
+.row small{color:#b4c8d9;font-weight:normal;font-size:16px}
+.screen{will-change:transform;position:relative;width:530px;height:212px;background:#060e19;overflow:hidden;border-radius:6px}
+.viewport{position:absolute;overflow:hidden;background-color:#192e41;background-image:linear-gradient(#284159 1px,transparent 1px),linear-gradient(90deg,#284159 1px,transparent 1px);background-size:36px 36px}
+.box{position:absolute;display:grid;place-items:center}
+.tray{background:linear-gradient(#192e41,#060e19);box-shadow:0 0 0 1px #648aa2 inset;border-radius:6px}
+button{font:700 15px "DejaVu Sans";color:white;background:linear-gradient(#294559,#060e19);border:1px solid #ffbf48;border-radius:6px;padding:0;box-shadow:inset 0 2px 0 #466279;outline:0}
+.item{background:linear-gradient(#192e41,#060e19);border-color:#648aa2}
+.team{font-size:12px;color:#fff4b9;background:#392211;border-color:#ffc977;box-shadow:none}
+.hot{background:#745220;box-shadow:0 0 0 2px #ffe2a3 inset}
+.key{position:absolute;bottom:2px}.cd{position:absolute;top:3px;color:#ffd58b}
+.meter{background:#040a13;border:2px solid #8cb8d9;border-radius:4px;font-weight:bold;font-size:14px}
+.fill{position:absolute;left:0;height:100%;background:linear-gradient(#41b798,#1e8e75 48%,#0e594e)}
+.mp .fill{background:linear-gradient(#71a6f5,#2768cb 48%,#143d80)}
+.meter span{position:relative;text-shadow:0 1px 2px #000,1px 0 2px #000}
+.metrics{padding:16px 12px 6px;font-size:17px;color:#b4c8d9}
+.metrics b{font-size:24px;color:#f0f7ff}
+.bar{height:7px;border-radius:4px;margin:6px 12px;background:#253f56}
+.bar div{height:100%;border-radius:4px;background:#80e0c6} #fusion .bar div{background:#eaba79}
+.note{margin:22px 0 0;font-size:21px;font-weight:bold;color:#ecf6ff}
+footer{font-size:16px;color:#afc4d7;margin-top:12px}
+#progress{position:absolute;bottom:0;left:0;height:5px;background:#80e0c6}
+#result{font-size:21px;font-weight:bold;color:#a9eddf;margin:15px 0 0}
+</style>
+<main>
+<header><h1>Duel HUD &nbsp; / &nbsp; Same inputs, same layout</h1><div class="badge">OFFLINE SIMULATION · CHROMIUM</div></header>
+<nav><b id="device"></b><div id="event"></div></nav>
+<div style="display:flex;justify-content:space-between"><section id="diff"></section><section id="fusion"></section></div>
+<p class="note">13 of 13 targets visible on each device &nbsp; · &nbsp; 44 × 44 px minimum &nbsp; · &nbsp; 540 matched states</p>
+<div id="result">Both paths wrote 214 fields. Plain Luau used less update time.</div>
+<footer><span>Luau CLI median per update with mock controls · 11 runs</span><span>1:1 bottom crops · synthetic data · no Studio footage</span></footer>
+<div id="progress"></div>
+</main>
+<script>
+const names=['Q','E','R','T','Y','U','1','2','3','4','5','6','Team'];
+const el=id=>document.getElementById(id);
+let clicks=[];
+function setup(data){
+  const max=Math.max(...Object.values(data.timings));
+  for(const [mode,ms] of Object.entries(data.timings)){
+    const section=el(mode);
+    const v=data.views[mode];
+    section.innerHTML='<div class="row"><span></span><small></small></div><div class="screen"><div class="viewport"></div></div><div class="metrics"><span>Median update time</span><b></b></div><div class="bar"><div></div></div>';
+    section.querySelector('.row span').textContent=mode==='diff'?'Native Luau diff':'Fusion 0.3';
+    section.querySelector('.metrics b').textContent=ms.toFixed(2)+' µs';
+    section.querySelector('.bar div').style.width=(ms/max*100)+'%';
+    let stage=section.querySelector('.viewport');
+    Object.assign(stage.style,{width:v.w+'px',height:v.h+'px',left:(530-v.w)/2+'px',bottom:'0px'});
+    v.boxes.forEach(([x,y,w,h],i)=>{
+      let node=document.createElement(i>=3?'button':'div');
+      node.className='box '+(i===0?'tray':i===1?'meter':i===2?'meter mp':i===15?'team':i>=9?'item':'spell');
+      Object.assign(node.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+      if(i===1||i===2)node.innerHTML='<div class="fill"></div><span></span>';
+      if(i>=3){
+        let id=names[i-3];
+        node.setAttribute('aria-label',id);
+        node.addEventListener('click',()=>clicks.push(mode+'/'+id));
+        node.innerHTML=i===15?'Team':'<span class="cd"></span><span class="key">'+id+'</span>';
+      }
+      stage.appendChild(node);
+    });
+  }
+  clicks=[];
+  el('device').textContent=data.device+'   /   '+data.views.diff.w+' × '+data.views.diff.h+' px';
+}
+function paint({rows,n,step}){
+  el('event').textContent=step>=108?'Result   /   Same HUD at every sampled frame':n<20?'Ready   /   HP 100   ·   MP 90':n<50?'Cast E   /   −36 MP   ·   2 s cooldown':n<85?'Damage   /   −46 HP':n<140?'Use item 5   /   +30 HP':n<169?'E ready   /   Mana regenerating':'Both cooldowns cleared';
+  el('progress').style.width=Math.min(100,(step+1)*100/108)+'%';
+  for(const [mode,row] of Object.entries(rows)){
+    const section=el(mode);
+    section.querySelector('small').textContent=row.writes+' field writes';
+    section.querySelectorAll('.meter').forEach((node,i)=>{
+      node.querySelector('span').textContent=row.values[i];
+      node.querySelector('.fill').style.width=parseInt(row.values[i].split(' ')[1])+'%';
+    });
+    section.querySelectorAll('button').forEach((node,i)=>{
+      if(i===12)return;
+      const cd=row.values[i+2];
+      node.querySelector('.cd').textContent=cd==='_'?'':cd;
+      node.classList.toggle('hot',(i===1&&n>=20&&n<40)||(i===10&&n>=85&&n<105));
+    });
+  }
+  for(const text of document.querySelectorAll('.box span,.team,.row,.note,footer,#event,.badge')){
+    if(text.scrollWidth>text.clientWidth+1||text.scrollHeight>text.clientHeight+1) throw Error(text.textContent);
+    if(text.parentElement.classList.contains('box')){
+      const a=text.getBoundingClientRect(),b=text.parentElement.getBoundingClientRect();
+      if(a.left<b.left||a.right>b.right||a.top<b.top||a.bottom>b.bottom)throw Error('text bounds');
+    }
+  }
+}
+function validate(){
+  for(const screen of document.querySelectorAll('.screen')){
+    const s=screen.getBoundingClientRect(),v=screen.firstElementChild.getBoundingClientRect();
+    const boxes=[...screen.querySelectorAll('.meter,button')].map(node=>node.getBoundingClientRect());
+    for(const [i,b] of boxes.entries()){
+      if(b.x<Math.max(v.x,s.x)||b.right>Math.min(v.right,s.right)||b.y<Math.max(v.y,s.y)||b.bottom>Math.min(v.bottom,s.bottom))throw Error('bounds');
+      if(i>=2 && Math.min(b.width,b.height)<44)throw Error('target size');
+      for(const a of boxes.slice(0,i))if(a.x<b.right&&b.x<a.right&&a.y<b.bottom&&b.y<a.bottom)throw Error('overlap');
+    }
+  }
+  return [...document.querySelectorAll('button')].map(b=>{
+    const r=b.getBoundingClientRect();
+    return [r.x+r.width/2,r.y+r.height/2,b.closest('section').id+'/'+b.ariaLabel];
+  });
+}
+</script>
