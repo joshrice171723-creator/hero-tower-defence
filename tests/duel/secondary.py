@@ -71,6 +71,24 @@ input("release",aim,u.code)
 assert(E.contestants[1]==u and not u.intent and not u.chargeStart)
 print("PASS no forged, early or stale release")
 
+local before=v.hp
+local away=V(0,0,-1)
+input("attack",away)
+step(1)
+assert(u.intent and u.intent.freeAim and packet.fighters[1].wind and not packet.fighters[1].threat)
+step(2)
+local misses=0
+for _,fx in packet.fx do
+ if fx.freeAim then
+  assert(fx.kind=="bolt" and fx.sourceCode=="HC08" and fx.target.Z<fx.pos.Z)
+  misses+=1
+ end
+end
+assert(misses==1 and v.hp==before and u.nextHit>E.time)
+step(20)
+assert(v.hp==before)
+print("PASS free shot, draw and one attributed arrow without rival damage")
+
 local function shot(ticks)
  v.hp=v.maxHp
  local expected=math.min(4,math.floor(ticks/5))
@@ -86,10 +104,16 @@ local function shot(ticks)
   assert(u.intent and u.intent.razor==expected and not u.chargeStart)
  end
  math.randomseed(42)
+ local launches=0
  for j=1,12 do
   step(1)
   for _,e in packet.fx do
+   if e.arrow then
+    launches+=1
+    assert(e.sourceCode=="HC08" and e.source==1 and e.target.Y>v.pos.Y)
+   end
    if e.kind=="contact" then
+    assert(launches==1)
     assert(e.razor==(ticks>0 and expected or nil))
     assert(e.sourceCode=="HC08" and e.critical==(expected>1))
     return e.amount
@@ -208,6 +232,48 @@ hero.razorMax=nil
 down(rmb,false) up(rmb)
 assert(#sent==9 and sent[9][1]=="secondary" and sent[9][3]=="HC10")
 print("PASS mouse, gamepad, independent touch release, cooldown and swapped hero input")
+""")
+subprocess.run(['node','tests/duel/run.mjs',str(q)],check=True)
+q.unlink()
+
+# Run the production shot renderer against small deterministic Roblox value/instance fakes.
+quill=Path('live/src/StarterPlayer/StarterPlayerScripts/DuelQuill.luau').read_text()
+q.write_text(Path('tests/duel/arena.lua').read_text().split('local task=')[0]+"""
+local now,alive,parts=0,0,0
+local os={clock=function()return now end}
+local Enum={Material={SmoothPlastic=1,Neon=2}}
+local Color3={fromRGB=function(r,g,b)return {r,g,b} end}
+local ColorSequence,NumberSequence={new=noop},{new=noop}
+local frame={}
+local function cf(x,y,z)
+ local pos=type(x)=="table" and x or V(x,y,z)
+ return setmetatable({Position=pos,LookVector=V(0,0,-1)},frame)
+end
+frame.__mul=function(a,b)return cf(a.Position+b.Position)end
+local CFrame={new=cf,lookAt=cf}
+local Instance={new=function(kind)
+ if kind=="Part" then parts+=1 end
+ if kind=="Folder" then alive+=1 end
+ return {Enabled=true,GetChildren=function() return {} end,Destroy=function() alive-=1 end}
+end}
+local art=(function()
+"""+quill+"""
+end)()
+local weight,draw,snap=art.sample(.03,nil,nil)
+assert(weight==1 and draw==1 and snap==0)
+weight,draw,snap=art.sample(nil,nil,.09)
+assert(weight==1 and draw==0 and snap>.9)
+assert(art.sample(nil,nil,.5)==0)
+local scene={}
+for i=1,30 do art.launch(scene,V(0,1,0),V(0,1,-12),.2,4,false) end
+assert(alive==6 and parts==36)
+art.step(.1) art.step(.21) art.step(.32)
+assert(alive==0)
+parts=0
+art.launch(scene,V(0,1,0),V(0,1,-12),.2,1,true)
+assert(parts==4 and alive==1)
+art.step(nil) assert(alive==0)
+print("PASS Quill draw/release curve, six-shot cap, trail expiry, reduced geometry and cleanup")
 """)
 subprocess.run(['node','tests/duel/run.mjs',str(q)],check=True)
 q.unlink()

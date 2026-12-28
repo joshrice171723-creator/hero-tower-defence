@@ -41,6 +41,7 @@ local actors,drops,buttons={},{},{}
 local firstPerson=false
 local reduced=false
 local Cadence=require(script.Parent.DuelCadence)
+local Quill=require(script.Parent.DuelQuill)
 local aim=V(1,0,0)
 local function gem(parent,size,c,frame,shape)
     local p=Instance.new("Part") p.Anchored=true p.CastShadow=false
@@ -248,7 +249,11 @@ local function renderHero(side,h,dt,now)
     end
     a.model:PivotTo(body)
     Motion.pose(r,body)
-    Cadence.finish(a,x,y,z,body)
+    if a.code=="HC08" and a.rig and a.rig.arms then
+        Quill.pose(a,h,now,body,side==state.slot and (firstPerson or (a.selfFade or 0)>0),muted)
+    else
+        Cadence.finish(a,x,y,z,body)
+    end
     a.posed=true
 end
 local function updateDrops()
@@ -699,8 +704,25 @@ local function effect(e)
 
 
 
+    if e.sourceCode=="HC08" and e.kind=="bolt" and (e.arrow or e.freeAim or e.cover) then
+        local a=actors[e.source]
+        local tip=Cadence.origin(actors,e,Map.offset)
+        local start=tip and a.quill and a.quill.tip.WorldPosition or tip or Map.offset+e.pos+(e.cover and V() or V(0,3,0))
+        local finish=Map.offset+e.target
+        local hand=launchSide(a,e)
+        if hand then
+            start=sightPoint(workspace.CurrentCamera,hand)
+            buttons.launch={time=os.clock(),code=e.sourceCode}
+        elseif tip and not Map.clear(a.pos+V(0,2.4,0),start-Map.offset,state.broken) then
+            start=Map.offset+a.pos+V(0,2.4,0)
+        end
+        Quill.launch(scene,start,finish,e.flight,e.razor,reduced or game:GetService("GuiService").ReducedMotionEnabled)
+        if not e.cover then return end
+    end
     if e.cover then
-        DuelArt.duelFlash(scene,e.kind,Map.offset+e.pos,Map.offset+e.target,e.side==1 and gold or ice,.12)
+        if e.sourceCode~="HC08" then
+            DuelArt.duelFlash(scene,e.kind,Map.offset+e.pos,Map.offset+e.target,e.side==1 and gold or ice,.12)
+        end
         local wall=ramparts[e.cover]
         local face=wall and wall:FindFirstChild("Cover")
         if face then face.Color=if e.hits==1 then rgb(113,104,132) else rgb(83,66,93) end
@@ -1520,6 +1542,7 @@ local function clear(holdArena)
     updateGate(false)
     if screen then screen:Destroy() end
     if scene then
+        Quill.step(nil)
         DuelArt.duelRender(nil)
         table.clear(ramparts)
         if holdArena then
@@ -1894,6 +1917,8 @@ local function refresh(s,notice)
             local tier=active.razorTier
             message=if tier then string.format("%d%%  •  %s",percent,tier>0 and tier.."× Razor Edge" or "Hold to 25%")
                 else string.format("POWER  %d%%",percent)
+        elseif active.code=="HC08" and me.wind then message="DRAW"
+        elseif active.code=="HC08" and me.recovery>0 then message=me.missed and "MISS" or "RELEASE"
         elseif alert and not me.wind and me.recovery<=0 then
             message=alert.melee and (s.guard>0 and "MELEE  /  EVADE" or "GUARD  /  DODGE") or "SHOT  /  SIDESTEP"
         elseif me.wind then
@@ -2090,6 +2115,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
         yaw-=delta.X*.0036 pitch=math.clamp(pitch-delta.Y*.0036,-1.1,.84)
     end
     local now=os.clock()
+    Quill.step(now)
     DuelArt.duelRender(now)
     for i,h in s.fighters do renderHero(i,h,dt,now) end
     if buttons.casts then
@@ -2123,6 +2149,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     local basis=R(0,yaw,0)
     local look=basis*R(pitch,0,0)
     if currentCode~=hero.code then
+        shoulder=hero.code=="HC08" and -1 or 1
         currentCode=hero.code
         firstPerson=viewChoice[currentCode]==true
         boom=1
@@ -2170,7 +2197,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
         end
         for _,part in mine.fadeParts do part.LocalTransparencyModifier=fade end
     end
-    camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=(if firstPerson then 78 elseif hero.melee then 76 else 72)-33*zoomBlend
+    camera.CameraType=Enum.CameraType.Scriptable camera.FieldOfView=(if firstPerson then 78 elseif hero.melee then 76 else 72)-(hero.code=="HC08" and 16 or 33)*zoomBlend
     camera.CFrame=F(from+Map.offset)*look camera.Focus=F(eye+Map.offset)
     if actors[s.slot] then sightDraw(actors[s.slot],s.fighters[s.slot],now) end
     local viewport=camera.ViewportSize

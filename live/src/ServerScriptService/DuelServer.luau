@@ -350,7 +350,7 @@ local function resolveBasic(E,u)
     local d=v.pos-u.pos
     local n=d.Magnitude
     local cone=math.rad(melee and 36 or 12)+math.atan2(2.35,math.max(1,n))
-    if interrupted or not v.inDuel or not visible(E,u,v) or n*scale>u.range+24
+    if interrupted or q.freeAim or not v.inDuel or not visible(E,u,v) or n*scale>u.range+24
         or n*scale<(C.units[u.code].minRange or 0)
         or (n>.1 and q.dir:Dot(d.Unit)<math.cos(cone)) then
         -- Credit only a dash taken during this windup that carried the target out.
@@ -358,6 +358,11 @@ local function resolveBasic(E,u)
             and not interrupted and visible(E,u,v) and (v.pos-q.dodgeFrom).Magnitude>=3
             and (n*scale>u.range+24 or (n>.1 and q.dir:Dot(d.Unit)<math.cos(cone))) then
             E.lesson=3
+        end
+        if not interrupted and u.code=="HC08" and E.quillMiss then
+            -- An off-target arrow can never acquire a hero during its flight.
+            u.strike=(u.strike or 0)+1
+            E.quillMiss(u,q)
         end
         u.recover=E.time+.4
         u.missed=true
@@ -430,7 +435,7 @@ local function act(E,u,v,action,i,aim,human)
                 local hits=(E.coverHits[index] or 0)+(if power>=.99999 then 3 else 1)
                 E.coverHits[index]=hits
                 E.broken[index]=hits>=3
-                E.coverImpact(index,start,point,u.t,u.range<=220)
+                E.coverImpact(index,start,point,u.t,u.range<=220,u)
                 return
             end
         end
@@ -439,6 +444,11 @@ local function act(E,u,v,action,i,aim,human)
             if u.duelSlot then prepare(E,u,v,power,razor) return end
             E.duelSwing(u,v,1+power*(u.duelDesign and u.duelDesign.powerBonus or 0))
             if u.range<=220 then E.fx("melee",u.x,u.y,v.x,v.y,u.t) end
+        elseif human and u.code=="HC08" and not u.noAttack and (razor or E.time+1e-6>=u.nextHit)
+            and typeof(aim)=="Vector3" and math.abs(aim.Magnitude-1)<.05 then
+            u.facing=aim.Unit
+            prepare(E,u,v,power,razor)
+            u.intent.freeAim=true
         elseif human and E.time>=u.nextHit then
             report(E,u,u.noAttack and "DISARMED" or dist>u.range+24 and "OUT OF RANGE" or not seen and "AIM AT RIVAL" or "TOO CLOSE")
         end
@@ -726,10 +736,27 @@ local function fight(m)
         if #m.fx<24 then
             local owner=E and E.fxOwner
             if owner and (owner.t~=side or not owner.inDuel or math.abs(owner.x-x)>1 or math.abs(owner.y-y)>1) then owner=nil end
+            if owner and owner.code=="HC08" and owner.resolving and kind=="bolt" then
+                local shot=owner.resolving
+                table.insert(m.fx,{kind=kind,source=owner.duelSlot,sourceCode=owner.code,side=side,
+                    flight=flight,pos=owner.pos,target=shot.target.pos+eye,arrow=true,razor=shot.razor})
+                return
+            end
             table.insert(m.fx,{kind=kind,source=owner and owner.duelSlot,sourceCode=owner and owner.code,flight=if typeof(flight)=="number" then math.clamp(flight,.05,2) else nil,pos=V(x/scale,0,(y-origin)/scale),target=V((x2 or x)/scale,0,((y2 or y)-origin)/scale),side=side})
         end
     end)
     E.cues={}
+    E.quillMiss=function(u,q)
+        if #m.fx>=24 then return end
+        local start=u.pos+eye
+        local ray=q.dir*((u.range+24)/scale)
+        local _,stop=Map.trace(start,start+ray,E.broken)
+        local t=if ray.Y<0 then math.min(1,-start.Y/ray.Y) else 1
+        local finish=start+ray*t
+        if stop and (stop-start).Magnitude<(finish-start).Magnitude then finish=stop end
+        table.insert(m.fx,{kind="bolt",side=u.t,source=u.duelSlot,sourceCode=u.code,
+            pos=u.pos,target=finish,freeAim=true,flight=.3,razor=q.razor})
+    end
     E.duelReport=function(u,label)
         if #m.fx<32 then
             table.insert(m.fx,{kind="report",source=u.duelSlot,sourceCode=u.code,label=label})
@@ -737,7 +764,7 @@ local function fight(m)
     end
     E.duelEffectCount=function() return #m.fx end
     E.broken,E.coverHits=Map.newCover(),{}
-    E.coverImpact=function(index,start,point,side,melee)
+    E.coverImpact=function(index,start,point,side,melee,owner)
         if E.broken[index] then
             for _,entries in {m.loot,m.drops or {}} do
                 for _,entry in entries do entry.pos=Map.ground(entry.pos,E.broken) end
@@ -745,7 +772,8 @@ local function fight(m)
         end
         if #m.fx<24 then
             table.insert(m.fx,{kind=if melee then "melee" else "bolt",side=side,
-                pos=start,target=point,cover=index,hits=E.coverHits[index]})
+                pos=start,target=point,cover=index,hits=E.coverHits[index],
+                source=owner.duelSlot,sourceCode=owner.code})
         end
     end
     m.E=E
@@ -1263,7 +1291,7 @@ function Server.new(queue,event)
                 local q=actor.alive and actor.intent or nil
                 state.fighters[i]={code=h.code,pos=h.pos,facing=h.facing,strike=h.strike,
                     wind=q and math.max(0,q.due-m.E.time),beat=q and q.beat,melee=h.melee,
-                    threat=q and q.target.duelSlot,recovery=math.max(0,(actor.recover or 0)-m.E.time),
+                    threat=q and not q.freeAim and q.target.duelSlot or nil,recovery=math.max(0,(actor.recover or 0)-m.E.time),
                     missed=actor.missed,guarding=(actor.guardUntil or 0)>m.E.time,
                     side=t.side,name=h.name,playerName=t.name ,charging=h.charging,out=t.out or false,hp=h.hp,maxHp=h.maxHp,charging=h.charging}
                 for _,life in t.heroes do if life.hp>0 then state.remaining[t.side]+=1 end end
