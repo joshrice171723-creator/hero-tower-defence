@@ -110,19 +110,41 @@ local function loadRoster(s)
     Pilot.observe({phase="fight",units=units,training=true,self={t=s.side}},Map.offset,stands,{},{})
     Pieces.duelPreviews()
 end
+-- A non-combatant crest anchors camera and labels while approved geometry streams.
+local function arriving(h)
+    local model=Instance.new("Model")
+    model.Name="Duel arrival"
+    local root=Instance.new("Part")
+    root.Anchored=true root.Transparency=1 root.CanQuery=false root.CanTouch=false root.CanCollide=false
+    root.Size=V(.1,.1,.1) root.Parent=model model.PrimaryPart=root
+    local badge=Instance.new("BillboardGui",root)
+    badge.Size=px(116,46) badge.StudsOffset=V(0,2.9,0)
+    local name=text(badge,"◆  "..h.name,0,6,116,34,h.side==1 and gold or ice)
+    name.Font=Enum.Font.Garamond name.TextSize=17
+    model:PivotTo(F(Map.offset+h.pos))
+    model.Parent=scene
+    return {model=model,code=h.code,side=h.side,pos=h.pos,base=0,yaw=h.side==1 and -math.pi/2 or math.pi/2,
+        birth=os.clock(),detail=false,arrival=true,retry=os.clock()+.08}
+end
+
 local function spawnHero(slot,h)
     local side=h.side
     local old=actors[slot]
     local upgrade=old and old.code==h.code and old.side==side
     stats.builds+=1
-    local m,view,rig,size,center,detail=Pieces.preview(screen,h.code,side,false,true,upgrade)
+    local m,view,rig,size,center,detail=Pieces.preview(screen,h.code,side,false,true,true)
     if upgrade and not m then
         stats.retries+=1
         old.backoff=math.min(2,(old.backoff or .25)*2)
         old.retry=os.clock()+old.backoff
         return
     end
-    if not m then return end
+    if not m then
+        actors[slot]=arriving(h)
+        if old then old.model:Destroy() end
+        shift(Map.offset+h.pos,side==1 and gold or ice)
+        return
+    end
     -- Stage scale, joints and pose off-world before committing the replacement.
     -- Scale the clone and its saved pose pivots together. Keep attack contacts at chest height.
     local factor=math.clamp(5.85/math.max(size.Y,1),.43,1.08)
@@ -147,16 +169,16 @@ local function spawnHero(slot,h)
     if upgrade then
         stats.promoted+=1
         a.birth,a.pos,a.yaw=old.birth,old.pos,old.yaw
-        a.sample,a.since,a.start=old.sample,old.since,old.start
+        a.sample,a.since,a.start,a.alpha=old.sample,old.since,old.start,old.alpha
         a.primed,a.release=old.primed,old.release
+        if old.arrival then a.birth=os.clock()-1 end
     end
     m:PivotTo(if upgrade then old.model:GetPivot() else at)
     m.Parent=scene
     view:Destroy()
     actors[slot]=a
     if old then old.model:Destroy() end
-    if old and old.code==h.code then a.birth=old.birth a.pos=old.pos
-    else shift(Map.offset+h.pos,side==1 and gold or ice) end
+    if not upgrade then shift(Map.offset+h.pos,side==1 and gold or ice) end
 end
 local function syncActors(fighters,now)
     local candidate
@@ -178,12 +200,16 @@ local function renderHero(side,h,dt,now)
     local a=actors[side]
     if not a then return end
     if a.sample~=h then
-        a.start=a.pos a.sample=h a.since=now
+        a.start=a.pos a.sample=h a.since=now a.alpha=0
+        local span=(h.pos-a.pos).Magnitude
+        if span>.03 and span<13 then a.travelUntil=now+.13 end
         if (h.pos-a.pos).Magnitude>13 then a.start=h.pos end
     end
-    a.pos=a.start:Lerp(h.pos,math.min(1,(now-a.since+dt)/.1))
+    -- Monotone interpolation even after a long render frame.
+    a.alpha=math.max(a.alpha or 0,math.min(1,(now-a.since+dt)/.1))
+    a.pos=a.start:Lerp(h.pos,a.alpha)
     local dir=h.facing
-    if side==state.slot and not h.wind and (h.recovery or 0)<=0 then
+    if side==state.slot and not h.wind and not h.guarding and (h.recovery or 0)<=0 and now>(a.travelUntil or 0) then
         dir=R(0,yaw,0).LookVector
     end
     if dir and dir.Magnitude>.01 then
@@ -194,7 +220,10 @@ local function renderHero(side,h,dt,now)
     local base=F(Map.offset+a.pos+V(0,a.base+intro*1.2,0))*R(0,a.yaw,0)
     local r=a.motion
     if not r then a.model:PivotTo(base) return end
-    if r.strike~=h.strike then
+    local whiff=h.missed and h.recovery>0
+    local releaseMiss=whiff and not a.whiff and a.primed
+    a.whiff=whiff
+    if r.strike~=h.strike or releaseMiss then
         r.strike=h.strike
         a.release=now
         Motion.duelStrike(r,now)
@@ -533,6 +562,13 @@ local function castSeal(e)
     for i=1,(quiet and 2 or 6) do layer(i) end
 end
 local function effect(e)
+    if e.kind=="report" then
+        if e.source==state.slot and state.fighters[e.source].code==e.sourceCode then
+            buttons.combo.Text=e.label buttons.combo.TextColor3=gold
+            buttons.combo.Visible=true buttons.comboUntil=os.clock()+.68
+        end
+        return
+    end
     if e.dir and (e.kind=="guard" or e.kind=="blocked") then
         local hit=e.kind=="blocked"
         if e.source==state.slot then heldAt=nil chargeCode=nil end
@@ -546,6 +582,10 @@ local function effect(e)
             game:GetService("TweenService"):Create(shard,TweenInfo.new(hit and .24 or .55),
                 {Transparency=1,Size=V(.58,.2,.06)}):Play()
 
+        end
+        if hit and e.source~=state.slot then
+            buttons.combo.Text="BLOCKED BY RIVAL" buttons.combo.TextColor3=ice
+            buttons.combo.Visible=true buttons.comboUntil=os.clock()+.65
         end
         if hit and e.source==state.slot then
             lensCue(ice)
@@ -649,7 +689,8 @@ local function effect(e)
             number.BackgroundTransparency=1 number.TextStrokeTransparency=.2 number.UIStroke.Enabled=false number.TextSize=23
             tween:Create(tag,TweenInfo.new(.46),{StudsOffset=V(0,5,0)}):Play()
             buttons.combo.Visible=true
-            buttons.combo.Text=e.ko and ("KNOCKOUT   /   "..e.name) or e.counter and "COUNTER HIT" or e.critical and "CRITICAL HIT" or e.chain.." HIT"..(e.chain==1 and "" or "S")
+            local verdict=e.ko and "KO" or e.counter and "COUNTER" or e.critical and "CRIT" or e.finisher and "FINISHER" or "HIT"
+            buttons.combo.Text=string.format("%s   −%d   /   %s",verdict,math.ceil(e.amount),e.name)
             buttons.combo.TextColor3=e.ko and gold or ice
             buttons.comboUntil=os.clock()+(e.ko and 1.65 or .83)
         end
@@ -792,11 +833,15 @@ local function crossbar(p,x,y,d,actionName,i)
 	local count=legend(b,"",1,1,d-2,skill and min(d*.29,18) or tagSize,15,U.text)
 	count.Name="SlotState"
 	count.BackgroundColor3=coal
-	count.ZIndex=2
+	shade.ZIndex=15
+    count.ZIndex=16
+    count.Position=px(1,math.floor((d-22)/2))
+    count.Size=px(d-2,22)
+    count.TextColor3=gold
 	U.round(count,3)
 	
         local last,icon
-        return function(id,seconds)
+        return function(id,seconds,mode)
             if id~=last then
                 if icon then icon:Destroy() end
                 icon=id and (not skill and Art.item(art,id) or Icons.draw(art,skill and "skill" or "item",id,0,0,d,d))
@@ -804,8 +849,8 @@ local function crossbar(p,x,y,d,actionName,i)
             end
             shade.Visible=seconds>0
             shade.BackgroundTransparency=.38
-            count.Visible=seconds>0
-            count.Text=seconds>0 and string.format("%.1f",seconds) or ""
+            count.Visible=seconds>0 or mode~=nil
+            count.Text=seconds>0 and string.format("%.1f",math.max(.1,math.ceil(seconds*10-1e-6)/10)) or mode or ""
             b.Visible=not skill or id~=nil
         end
     end
@@ -826,7 +871,7 @@ local function crossbar(p,x,y,d,actionName,i)
         mp(h.mp,h.maxMp)
         for i=1,6 do
             local sk=h.skills[i]
-            spells[i](sk and sk.code,sk and sk.cd or 0)
+            spells[i](sk and sk.code,sk and sk.cd or 0,sk and sk.mode)
             items[i](h.itemCodes[i]~="" and h.itemCodes[i] or nil,h.itemCooldowns[i])
         end
     end
@@ -1619,7 +1664,60 @@ local function resultMenu(host,initial,won)
     end
 end
 
-local function refresh(s)
+local function searchPanel(host)
+    local W=require(script.Parent.DuelWardrobe)
+    local card=W.box(host,"OpponentSearch",navy,gold)
+    card.AnchorPoint=Vector2.new(.5,0)
+    card.Position=UDim2.new(.5,0,0,5)
+    card.Size=px(390,78)
+    local border=W.border(card)
+    if border then border(390,78,.16) end
+    local function line(y,height,size,color)
+        local o=W.label(card,"",color,size,Enum.TextXAlignment.Center)
+        o.Position=px(18,y) o.Size=px(254,height) o.ZIndex=8
+        return o
+    end
+    buttons.search=line(10,31,24,gold)
+    buttons.search.Font=Enum.Font.Garamond
+    buttons.detail=line(41,23,16,ice)
+    local cancel=W.box(card,"CancelSearch",rgb(78,39,139),gold,function()
+        send("cancelSearch")
+    end)
+    cancel.Text="Cancel" cancel.Font=Enum.Font.Garamond cancel.TextColor3=gold
+    cancel.TextSize=20 cancel.ZIndex=8 cancel.Selectable=true
+    cancel.Position=px(278,17) cancel.Size=px(92,44)
+    local function fit()
+        local width=math.clamp(host.AbsoluteSize.X-8,280,390)
+        card.Size=px(width,78)
+        if border then border(width,78,.16) end
+        buttons.search.Size=px(width-136,31)
+        buttons.detail.Size=px(width-136,23)
+        cancel.Position=px(width-112,17)
+    end
+    host:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    fit()
+end
+
+-- The duel has its own inventory. Preserve whatever the experience enabled before entry.
+local backpackWasEnabled
+local function duelBackpack(inside)
+    local starter=game:GetService("StarterGui")
+    local kind=Enum.CoreGuiType.Backpack
+    if inside and backpackWasEnabled==nil then
+        local ok,on=pcall(starter.GetCoreGuiEnabled,starter,kind)
+        if ok and on and pcall(starter.SetCoreGuiEnabled,starter,kind,false) then backpackWasEnabled=true end
+    elseif not inside and backpackWasEnabled then
+        if pcall(starter.SetCoreGuiEnabled,starter,kind,true) then backpackWasEnabled=nil end
+    end
+end
+script.Destroying:Connect(function() duelBackpack(false) end)
+
+local function refresh(s,notice)
+    if notice then
+        local msg=text(gui,notice,0,0,300,48,gold)
+        msg.Position=UDim2.new(.5,-150,0,8)
+        game:GetService("Debris"):AddItem(msg,4)
+    end
     roundToken=s and s.phase=="fight" and s.token or nil
     state=s
     local nextPhase=s and s.phase or nil
@@ -1636,13 +1734,15 @@ local function refresh(s)
             end)
         end
         phase=nextPhase
-        leave.Visible=phase~=nil
+        duelBackpack(phase~=nil and phase~="queue")
+        leave.Visible=phase~=nil and phase~="queue"
         local base=G:FindFirstChild("Frostbound")
-        if base then base.Enabled=not phase end
+        if base then base.Enabled=not phase or phase=="queue" end
         join.Visible=false
         if not phase then return end
         screen=Instance.new("Frame",gui) screen.Size=UDim2.fromScale(1,1) screen.BackgroundTransparency=1
-        if phase=="draft" then draft=Draft(screen,send)
+        if phase=="queue" then searchPanel(screen)
+        elseif phase=="draft" then draft=Draft(screen,send)
         elseif phase=="fight" then
             battle()
             buttons.openBag=toggle
@@ -1670,27 +1770,10 @@ local function refresh(s)
         return
     end
     if phase=="queue" then
-        local card=buttons.info
-        card.Size=UDim2.new(.86,0,0,96)
-        card.AnchorPoint=Vector2.new(.5,.5)
-        card.Position=UDim2.fromScale(.5,.5)
-        if not card:FindFirstChild("QueueWidth") then
-            local limit=Instance.new("UISizeConstraint",card)
-            limit.Name="QueueWidth"
-            limit.MaxSize=Vector2.new(422,96)
-            card.Font=Enum.Font.Garamond
-            card.TextSize=24
-            card.BackgroundTransparency=.04
-            card.UIStroke.Transparency=.12
-            local line=Instance.new("Frame",card)
-            line.Size=UDim2.new(.64,0,0,2)
-            line.Position=UDim2.fromScale(.18,.49)
-            line.BorderSizePixel=0
-            line.BackgroundColor3=gold
-        end
-        local mode=s.ranked and "Ranked" or "Friendly"
-        local status=(s.ranked or s.series) and "Finding opponent" or ("Draft in "..s.time.."s")
-        card.Text=string.format("%s   •   1v1 · Three heroes each%s\n%s",mode,s.series and "   •   Best of 3" or "",status)
+        local elapsed=s.searchElapsed or 0
+        local mode=s.ranked and "Ranked" or s.series and "Friendly • Best of 3" or "Friendly"
+        buttons.search.Text=string.format("%s    %d:%02d",mode,math.floor(elapsed/60),elapsed%60)
+        buttons.detail.Text=s.confirming and "Confirming match…" or "Looking for another player"
         return
     end
     if phase=="ready" then
@@ -1986,22 +2069,30 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
         if clearance>zoom+.24 then
             shoulder=-shoulder
             arm,zoom=other,clearance
-            boom=math.min(boom,.25)
+            boom=math.min(boom,clearance)
         end
     end
     if firstPerson then zoom=0 end
     boom=math.min(zoom,boom+(zoom-boom)*(1-math.exp(-11*dt)))
     local from=eye+arm*boom
     local fade=firstPerson and 1 or 0
-    if not firstPerson and boom<.24 then
-        -- Slide upward along the clear vertical instead of fading out the player.
-        local lift=V(0,5.8*(1-boom/.24),0)
-        local raised=from+lift*Map.cameraFraction(from,lift,s.broken)
-        if Map.clear(eye,raised,s.broken) then from=raised end
-        look=look*R(-math.min(.42,lift.Y*.078),0,0)
+    if not firstPerson and boom<.62 then
+        -- Sweep the entire raised arm. A clear centre ray alone can clip the near plane.
+        local blend=math.clamp((.62-boom)/.46,0,1)
+        local raised=arm*boom+V(0,6.8*blend,0)
+        local candidate=raised*Map.cameraFraction(eye,raised,s.broken)
+        if candidate.Magnitude<5 then
+            local overhead=V(0,7,0)
+            -- A disk can touch a rounded corner while inside its padded AABB.
+            if Map.clear(eye,eye+overhead,s.broken) then candidate=overhead end
+        end
+        from=eye+candidate
+        local correction=math.clamp(math.atan2(candidate.Y-arm.Y*boom,10),0,.51)
+        look=basis*R(math.max(-1.15,pitch-correction),0,0)
     end
     if mine.selfFade~=fade then
         mine.selfFade=fade
+        if mine.arrival then mine.model.PrimaryPart:FindFirstChildOfClass("BillboardGui").Enabled=fade==0 end
         if fade>0 then Cadence.hide(mine) end
         if not mine.fadeParts then
             mine.fadeParts={}
@@ -2042,7 +2133,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
             actor.nameplate.Position=px(pos.X-inset2.X,pos.Y-inset2.Y)
             if actor.labelSample~=other then
                 actor.labelSample=other
-                actor.nameplate.Text=other.wind and (other.melee and (other.beat==3 and "FINISHER" or "WINDUP") or "DRAW") or other.guarding and "GUARD" or string.format("%s  %s   %d%%",other.side==s.side and "+" or "◆",other.name,math.ceil(100*other.hp/other.maxHp))
+                actor.nameplate.Text=other.wind and (other.melee and (other.beat==3 and "FINISHER" or "WINDUP") or "DRAW") or other.guarding and "GUARD" or string.format("%s  %s   %d%%",other.side==s.side and "+" or "◆",other.name,math.clamp(math.floor(100*other.hp/math.max(1,other.maxHp)),0,100))
             end
         end
     end
@@ -2093,7 +2184,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
 end)
 Event.OnClientEvent:Connect(refresh)
 return {
-    active=function() return phase~=nil end,
+    active=function() return phase~=nil and phase~="queue" end,
     talk=talk,lobby=function(show,s,transmit) updateGate(show and not phase,s,transmit) end
 }
 

@@ -8,8 +8,8 @@ local cover = {}
 local function add(x,z,w,d,h)
     table.insert(cover,{x=x,z=z,w=w,d=d,h=h,l=x-w/2,r=x+w/2,b=z-d/2,t=z+d/2})
 end
-local limitX,limitZ=115,75
-local startX=72
+local limitX,limitZ=230,150
+local startX=112
 -- A four-way crown, with two lower terraces on each approach.
 add(0,0,24,24,12)
 for _,s in {-1,1} do
@@ -18,28 +18,31 @@ for _,s in {-1,1} do
     add(0,s*18,20,12,8)
     add(0,s*30,16,12,4)
     -- Outer galleries. The short route starts at the inside edge.
-    add(0,s*54,26,14,16)
-    add(0,s*42,16,10,12)
+    add(0,s*103,26,14,16)
+    add(0,s*91,16,10,12)
     for _,t in {-1,1} do
-        add(s*19,t*54,12,14,12)
-        add(s*31,t*54,12,12,8)
-        add(s*44,t*54,14,10,4)
-        add(s*52,t*19,9,12,13)
-        add(s*51,t*34,20,6,4)
-        add(s*76,t*36,10,18,8)
-        add(s*85,t*36,8,12,4)
-        add(s*64,t*60,8,8,25)
+        add(s*19,t*103,12,14,12)
+        add(s*31,t*103,12,12,8)
+        add(s*44,t*103,14,10,4)
+        add(s*82,t*28,9,12,13)
+        add(s*78,t*58,20,6,4)
+        add(s*141,t*65,10,18,8)
+        add(s*150,t*65,8,12,4)
+        add(s*107,t*114,8,8,25)
+        add(s*185,t*32,14,16,9)
+        add(s*182,t*110,26,14,4)
     end
 end
 Map.pickups={V(0,12,0)}
 for _,s in signs do
-    table.insert(Map.pickups,V(0,16,s*54))
+    table.insert(Map.pickups,V(0,16,s*103))
     table.insert(Map.pickups,V(s*30,4,0))
     for _,t in signs do
-        table.insert(Map.pickups,V(s*76,8,t*36))
-        table.insert(Map.pickups,V(s*51,4,t*34))
+        table.insert(Map.pickups,V(s*141,8,t*65))
+        table.insert(Map.pickups,V(s*78,4,t*58))
         table.insert(Map.pickups,V(s*36,0,t*14))
         table.insert(Map.pickups,V(s*21,0,t*41))
+        table.insert(Map.pickups,V(s*182,4,t*110))
     end
 end
 
@@ -93,18 +96,19 @@ end
 -- Sweep a padded near plane against intact cover, floor and arena perimeter.
 function Map.cameraFraction(a,d,broken)
     local last=1
+    local pad=1.25
     local function bound(origin,velocity,low,high)
         if velocity>0 then last=math.min(last,(high-origin)/velocity)
         elseif velocity<0 then last=math.min(last,(low-origin)/velocity) end
     end
-    bound(a.X,d.X,-116,116)
-    bound(a.Z,d.Z,-76,76)
+    bound(a.X,d.X,-limitX-1,limitX+1)
+    bound(a.Z,d.Z,-limitZ-1,limitZ+1)
     bound(a.Y,d.Y,1,80)
     for i,c in cover do
         if broken and broken[i] then continue end
-        local lo,hi=slab(a.X,d.X,c.l-1,c.r+1,0,last)
-        if lo<=hi then lo,hi=slab(a.Z,d.Z,c.b-1,c.t+1,lo,hi) end
-        if lo<=hi then lo,hi=slab(a.Y,d.Y,0,c.h+1,lo,hi) end
+        local lo,hi=slab(a.X,d.X,c.l-pad,c.r+pad,0,last)
+        if lo<=hi then lo,hi=slab(a.Z,d.Z,c.b-pad,c.t+pad,lo,hi) end
+        if lo<=hi then lo,hi=slab(a.Y,d.Y,0,c.h+pad,lo,hi) end
         if lo<=hi then last=lo end
     end
     return math.clamp(last-.015,0,1)
@@ -314,11 +318,11 @@ function Map.build(parent,client)
         Art.ensurePaving()
         Art.put(target,"Tumbled stone",frame,V(w/8,1,d/4))
     end
-    solid(part("Court foundation",CF(0,-1,0),234,2,154,limestone,M.Pavement))
-    part("Snowfield",CF(0,-2.2,0),340,4,260,snow,M.Snow)
+    solid(part("Court foundation",CF(0,-1,0),464,2,304,limestone,M.Pavement))
+    part("Snowfield",CF(0,-2.2,0),570,4,410,snow,M.Snow)
     for i=-6,5 do
         for j=-4,3 do
-            pave((i+.5)*19.5,0,(j+.5)*19.25,19.5,19.25)
+            pave((i+.5)*(464/12),0,(j+.5)*38,464/12,38)
         end
     end
     local Hall=require(client.PlazaArt)
@@ -331,16 +335,17 @@ function Map.build(parent,client)
         local marble=team==1 and rgb(194,167,138) or rgb(139,139,172)
         local cloth=team==1 and sapphire or violet
         -- Keep the camera arm clear behind the low boundary kerb.
-        part("Court edge",CF(0,.18,77*s),234,.36,1,trim,M.Neon)
-        part("Court edge",CF(117*s,.18,0),1,.36,154,trim,M.Neon)
-        wall(130*s,0,-s*pi/2,184,25)
+        part("Court edge",CF(0,.18,152*s),464,.36,1,trim,M.Neon)
+        part("Court edge",CF(232*s,.18,0),1,.36,304,trim,M.Neon)
+        wall(245*s,0,-s*pi/2,334,25)
         for _,t in signs do
-            turret(133*s,92*t,40,9)
-            turret(133*s,21*t,35,6)
-            banner(CF(126*s,16,54*t)*rot(0,-s*pi/2,0),9,s<0)
+            turret(248*s,167*t,40,9)
+            wall(184*t,166*s,yaw,124,19)
+            turret(248*s,21*t,35,6)
+            banner(CF(241*s,16,54*t)*rot(0,-s*pi/2,0),9,s<0)
         end
-        banner(CF(126*s,16,0)*rot(0,-s*pi/2,0),10,s<0)
-        local front=CF(0,0,89*s)*face
+        banner(CF(241*s,16,0)*rot(0,-s*pi/2,0),10,s<0)
+        local front=CF(0,0,164*s)*face
         Hall.grandstand(target,front*CF(0,43,-44),team)
         part("Gallery backing",front*CF(0,45,-63),165,90,4,basalt,M.Brick)
         part("Upper terrace",front*CF(0,21.5,-51.5),164,43,19,marble,M.Brick)
@@ -373,7 +378,7 @@ function Map.build(parent,client)
             local legend=p.kind=="Legendary"
             local x=(n-(legend and 3 or 5.5))*r[3]
             local rise=legend and (p.lift-21) or (p.kind=="Pass" and 3 or 2.5)
-            Pieces.spectator(target,p,-s*x,s*(96+r[1]),yaw,r[2],r[2]+rise)
+            Pieces.spectator(target,p,-s*x,s*(171+r[1]),yaw,r[2],r[2]+rise)
         end
     end
     local arena=target

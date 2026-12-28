@@ -100,6 +100,10 @@ function Hub.new(queue,bus,mastery)
     function hub.finish() end
     local Party=require(script.Parent.PlazaParty)
     local parties
+    function hub.canSearch(p)
+        local a=members[p]
+        return a and not a.ticket and not a.trial and not a.committing and not (a.party and a.ready)
+    end
     function hub.gate(p)
         local a=members[p]
         if a and not a.ticket and not a.trial then return Plaza.gateAt(a.seat.x,a.seat.y) end
@@ -126,6 +130,7 @@ function Hub.new(queue,bus,mastery)
     end
 
     local function visit(a,station)
+        if queue.users[a.player].duelSearching then return end
         if station.kind=="scores" then
             a.serial+=1
             a.offer="scores"
@@ -195,6 +200,7 @@ function Hub.new(queue,bus,mastery)
     local round,deadline=1,nil
 
     local function reserve(a,team)
+        if queue.users[a.player].duelSearching then return end
         a.team=team
         if a.ticket then return end
         serial+=1

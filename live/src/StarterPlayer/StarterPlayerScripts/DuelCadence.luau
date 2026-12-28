@@ -118,10 +118,10 @@ function Art.bind(actor,side,compact)
     local ribbon=Instance.new("Trail")
     ribbon.Enabled=false ribbon.Attachment0=tip ribbon.Attachment1=seat
     ribbon.Color=ColorSequence.new(shine,tint)
-    ribbon.Lifetime=(compact and .046 or .075)+tier*.023
+    ribbon.Lifetime=(compact and .087 or .117)+tier*.023
     ribbon.MinLength=.045 ribbon.MaxLength=6
     ribbon.LightEmission=.78
-    ribbon.Transparency=NumberSequence.new(.56-tier*.10,1)
+    ribbon.Transparency=NumberSequence.new(.38-tier*.08,1)
     ribbon.WidthScale=NumberSequence.new(1,0)
     ribbon.Parent=seat
     actor.ribbon=ribbon
@@ -149,7 +149,7 @@ function Art.frame(a,h,now,suppressed)
     else a.deadline=nil a.windSample=nil end
     local left=a.deadline and math.max(.001,a.deadline-now)
     local age=a.release and now-a.release
-    if suppressed or h.out or h.guarding or (h.missed and h.recovery>0) then
+    if suppressed or h.out or h.guarding then
         a.release=nil Art.hide(a) return
     end
     if not left and (not age or age>.38) then
@@ -162,7 +162,7 @@ function Art.frame(a,h,now,suppressed)
     r.wind,r.drive,r.follow=w*(1-mix)+r.wind*mix,d*(1-mix)+r.drive*mix,f*(1-mix)+r.follow*mix
     local heavy=a.form[1]=="heavy"
     if heavy or a.form[1]=="blade" then
-        local k=heavy and 1 or .72
+        local k=heavy and 1.16 or .94
         local load=w*(1-mix)
         local drive=(d+.6*f)*(1-mix)
         a.weight={load=load*k,drive=drive*k,brace=math.min(1,load+drive)}
@@ -170,8 +170,8 @@ function Art.frame(a,h,now,suppressed)
         y+=k*(.29*w-.32*d)
     end
     if a.ribbon then
-        a.ribbon.Enabled=left~=nil or age<.15
-        a.flare.Enabled=left~=nil or age<.06
+        a.ribbon.Enabled=(left~=nil and left<.085) or (age~=nil and age<.22)
+        a.flare.Enabled=left~=nil or (age~=nil and age<.09)
         a.showing=true
     end
     return x*(1-mix),y*(1-mix),z*(1-mix)

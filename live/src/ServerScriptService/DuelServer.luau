@@ -56,6 +56,24 @@ local function team(p,side,faction)
     return t
 end
 
+local CombatMath=require(S.CombatMath)
+local function draftStats(u)
+    local lo,hi=CombatMath.damageBounds(C.units[u.code],u.damage)
+    -- Opening tap only. prepare() budgets .3s windup and .2s recovery.
+    local interval=math.max(.5,u.cooldown)
+    local ranks=u.ranks or {}
+    local rank=math.max(ranks.AOcr or 0,u.formCode=="E002" and 3 or 0)
+    local crit=if rank>0 then Book.AOcr.stats[rank] elseif (ranks.ACct or 0)>0 then Book.ACct.stats[1] else nil
+    return {
+        health=u.maxHp,mana=u.maxMp,str=u.str,agi=u.agi,int=u.int,armor=u.armor,
+        low=lo,high=hi,rate=1/interval,dps=(lo+hi)/2/interval,
+        chance=crit and crit.a or 0,multiplier=crit and crit.b,
+        speed=u.speed*u.duelDesign.pace/scale,
+        drain=u.bonus and u.bonus.leech and not (u.buff and u.buff.vamp) and .2*u.damage or 0,
+        regen=u.regen,manaRegen=u.manaRegen,
+    }
+end
+
 local function hero(E,t,code)
     local u=E.spawn(code,t.side,0,0)
     u.player=t.p
@@ -71,6 +89,7 @@ local function hero(E,t,code)
     u.pos=Map.spawn(t.side)
     u.tomeCost=0
     u.duelBooks={}
+    if u.damage then u.duelBase=draftStats(u) end
     return u
 end
 
@@ -267,6 +286,12 @@ local function prepare(E,u,v,power)
     u.nextHit=E.time+math.max(u.cooldown,wind+.2)
 end
 
+local function report(E,u,label)
+    if not u.player or not E.duelReport or E.time<(u.reportAt or 0) then return end
+    u.reportAt=E.time+.45
+    E.duelReport(u,label)
+end
+
 local function resolveBasic(E,u)
     local q=u.intent
     if not q then return end
@@ -291,6 +316,7 @@ local function resolveBasic(E,u)
         end
         u.recover=E.time+.4
         u.missed=true
+        report(E,u,interrupted and "INTERRUPTED" or "MISS")
         if u.drill then u.drill.misses+=1 end
         u.nextHit=math.max(u.nextHit,u.recover)
         return
@@ -361,12 +387,14 @@ local function act(E,u,v,action,i,aim,human)
             if u.duelSlot then prepare(E,u,v,power) return end
             E.duelSwing(u,v,1+power*(u.duelDesign and u.duelDesign.powerBonus or 0))
             if u.range<=220 then E.fx("melee",u.x,u.y,v.x,v.y,u.t) end
+        elseif human and E.time>=u.nextHit then
+            report(E,u,u.noAttack and "DISARMED" or dist>u.range+24 and "OUT OF RANGE" or not seen and "AIM AT RIVAL" or "TOO CLOSE")
         end
     elseif action=="cast" and slot(i) then
         local s=Book[u.abilityCodes[i]]
         if not s or s.target=="passive" then return end
         local target=if s.target=="ally" or s.target=="self" then u else v
-        if target==v and not seen then return end
+        if target==v and not seen then report(E,u,"AIM AT RIVAL") return end
         local count=E.duelEffectCount()
         E.fxOwner=u
         if Spells.cast(E,u,i,target.x,target.y,target) then
@@ -377,6 +405,11 @@ local function act(E,u,v,action,i,aim,human)
             if E.duelEffectCount()==count and target~=u then
                 E.fx("burst",u.x,u.y,target.x,target.y,u.t)
             end
+            report(E,u,s.name)
+        else
+            local rank=s.stats and s.stats[u.skills[i]]
+            report(E,u,u.cds[i]>E.time and "RECHARGING" or rank and u.mp<(rank.mana or 0) and "LOW MANA"
+                or rank and rank.range and (u.pos-target.pos).Magnitude*scale>rank.range and "OUT OF RANGE" or "CAST UNAVAILABLE")
         end
         E.fxOwner=nil
     elseif action=="use" and slot(i) and u.items[i] then
@@ -645,6 +678,11 @@ local function fight(m)
         end
     end)
     E.cues={}
+    E.duelReport=function(u,label)
+        if #m.fx<32 then
+            table.insert(m.fx,{kind="report",source=u.duelSlot,sourceCode=u.code,label=label})
+        end
+    end
     E.duelEffectCount=function() return #m.fx end
     E.broken,E.coverHits=Map.newCover(),{}
     E.coverImpact=function(index,start,point,side,melee)
@@ -706,7 +744,7 @@ local function fight(m)
         if b.hp<=0 then t.knockouts=(t.knockouts or 0)+1 end
         local counter=a.returnTarget==b and E.time<=a.returnUntil and a.inDuel and n>0
         if counter then a.returnTarget=nil end
-        if #m.fx<40 then table.insert(m.fx,{kind="contact",counter=counter,source=a.duelSlot,sourceCode=a.code,attacker=a.name,victim=b.duelSlot,victimCode=b.code,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
+        if #m.fx<40 then table.insert(m.fx,{kind="contact",finisher=a.resolving and a.resolving.beat==3,counter=counter,source=a.duelSlot,sourceCode=a.code,attacker=a.name,victim=b.duelSlot,victimCode=b.code,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
     end
     if m.difficulty=="Course" then E.lesson=1 end
     E.heroDuel=function() tick(m) end
@@ -897,7 +935,7 @@ local function advance(m)
     end
 end
 
-local function view(t,now)
+local function view(t,now,inspect)
     local teamState={name=t.name,gold=t.gold,ready=t.ready,active=t.active,heroes={},swapCd=math.max(0,(t.swapAt or 0)-now)}
     teamState.bag,teamState.bagCodes={},{}
     for i,item in t.bag do teamState.bagCodes[i]=item.code teamState.bag[i]=C.items[item.code].name end
@@ -906,13 +944,17 @@ local function view(t,now)
             skills={},items={},range=(u.range+24)/scale,melee=u.range<=220,chargeTime=u.duelDesign.chargeTime,charging=u.chargeStart and math.clamp((now-u.chargeStart)/u.duelDesign.chargeTime,0,1),level=u.level,strike=u.strike or 0,facing=u.facing or V(math.cos(u.angle),0,math.sin(u.angle)),attackCd=math.max(0,u.nextHit-now)}
         for j,code in u.abilityCodes do
             local spell=Book[code]
-            h.skills[j]={code=code,name=spell and spell.name or code,cd=math.max(0,u.cds[j]-now),rank=u.skills[j]}
+            h.skills[j]={code=code,name=spell and spell.name or code,cd=math.max(0,u.cds[j]-now),rank=u.skills[j],
+                mode=if spell and spell.target=="passive" then "PASS" elseif code=="AEim" then (u.burn and "ON" or "OFF") elseif code=="AHfa" or code=="AHca" then (u.arrows==code and "ON" or "OFF") else nil}
         end
         h.itemCodes,h.itemCooldowns={},{}
         for j=1,6 do
             h.itemCodes[j]=u.items[j] and u.items[j].code or ""
             h.itemCooldowns[j]=math.max(0,(u.itemCds[j] or 0)-now)
             h.items[j]=u.items[j] and C.items[u.items[j].code].name or "" end
+        if inspect and u.duelBase then
+            h.baseStats,h.loadoutStats=u.duelBase,draftStats(u)
+        end
         teamState.heroes[i]=h
     end
     return teamState
@@ -1030,7 +1072,7 @@ function Server.new(queue,event)
         end
         local t=m.owner
         local packet={editor=true,phase="draft",time=0,side=t.side,teams={},options=t.options,shop=shop,fx={},loot={}}
-        packet.teams[t.side]=view(t,m.E.time)
+        packet.teams[t.side]=view(t,m.E.time,true)
         packet.teams[3-t.side]={name="",heroes={},bag={}}
         annotate(packet,t)
         event:FireClient(p,packet)
@@ -1156,7 +1198,7 @@ function Server.new(queue,event)
             state.roster[i]=t.name
             state.scores=state.scores or {} state.scores[i]={side=t.side,k=t.knockouts or 0,points=100*(t.knockouts or 0)+math.floor((t.totalDamage or 0)/100)}
             if m.phase=="queue" then continue end
-            local info=view(t,m.E and m.E.time or 0)
+            local info=view(t,m.E and m.E.time or 0,m.phase=="draft")
             state.teams[i]=info
             if m.phase=="fight" then
                 local h=info.heroes[info.active]
@@ -1174,6 +1216,10 @@ function Server.new(queue,event)
             if not t.p then continue end
             local packet=table.clone(state)
             packet.side,packet.slot=t.side,i
+            if m.phase=="queue" then
+                packet.searchElapsed=math.max(0,os.time()-t.searchAt)
+                packet.confirming=m.rankKey~=nil
+            end
             packet.forfeit=m.forfeit
             packet.token=m.token
             if m.series then
@@ -1210,10 +1256,11 @@ function Server.new(queue,event)
         m.fx={}
         if m.E then m.E.cues={} end
     end
-    local function depart(p,restore)
+    local function depart(p,restore,notice)
         local m=players[p]
         if not m then return end
         players[p]=nil
+        if queue.users[p] then queue.users[p].duelSearching=nil end
         for i,t in m.teams do
             if t.p~=p then continue end
             if m.phase=="queue" then
@@ -1222,6 +1269,7 @@ function Server.new(queue,event)
                 for k,entry in m.teams do
                     local fresh=team(entry.p,2-k%2)
                     fresh.slot=k
+                    fresh.searchAt=entry.searchAt
                     m.teams[k]=fresh
                 end
                 if #m.teams==0 and waiting[m.key]==m then waiting[m.key]=nil end
@@ -1247,14 +1295,24 @@ function Server.new(queue,event)
             break
         end
         if restore and queue.users[p] then
-            queue.hub.join(p)
-            event:FireClient(p,false)
+            if m.phase~="queue" then queue.hub.join(p) end
+            event:FireClient(p,false,notice)
         end
         for _,t in m.teams do if t.p then send(m) return end end
         matches[m]=nil
     end
+    local function enterDraft(m)
+        for _,t in m.teams do
+            local user=queue.users[t.p]
+            if user and user.duelSearching then
+                user.duelSearching,user.inLobby=nil,nil
+                queue.hub.leave(t.p)
+            end
+        end
+        draft(m)
+    end
     local function begin(m)
-        if not m.ranked then draft(m) return end
+        if not m.ranked then enterDraft(m) return end
         local ids={}
         for i,t in m.teams do ids[i]=t.userId end
         m.rankKey=game:GetService("HttpService"):GenerateGUID(false)
@@ -1265,7 +1323,7 @@ function Server.new(queue,event)
                 for id,r in profiles do history[id]=r end
                 for _,t in m.teams do status(t.p,"occupied") end
                 m.lease=expiry
-                draft(m)
+                enterDraft(m)
                 send(m)
                 return
             end
@@ -1273,10 +1331,14 @@ function Server.new(queue,event)
             for i=#m.teams,1,-1 do
                 local p=m.teams[i].p
                 status(p,"unavailable")
-                depart(p,true)
+                depart(p,true,"Ranked match unavailable. Try again.")
                 task.spawn(loadPlayer,p)
             end
         end)
+    end
+    function server:allowsMovement(p,action)
+        local m=players[p]
+        return m~=nil and m.phase=="queue" and (action=="walk" or action=="jump" or action=="hubMove")
     end
     function server:contains(p) return editors[p]~=nil or players[p]~=nil end
     function server:leave(p) honors:leave(p.UserId) editors[p],profiles[p]=nil,nil depart(p,false) end
@@ -1284,20 +1346,35 @@ function Server.new(queue,event)
 
         if action=="join" then
 
-            if b==true and not Rank.ready(p) then return end
+            if b==true and not Rank.ready(p) then
+                if not players[p] and not editors[p] then event:FireClient(p,false,"Ranked is unavailable right now.") end
+                return
+            end
         end
         if editors[p] or action=="presets" then edit(p,action,a,b) return end
         local m=players[p]
+        if action=="cancelSearch" then
+            if m and m.phase=="queue" then depart(p,true) end
+            return
+        end
         if action=="leave" then depart(p,true) return end
         if action=="join" then
             local user=queue.users[p]
             if m or not queue.hub or not user or user.match~=queue.hub or not user.inLobby or user.ticket
                 or (queue.cluster and queue.cluster.tickets and queue.cluster.tickets[p]) then return end
-            queue.hub.leave(p)
-            user.inLobby=nil
+            if queue.hub.canSearch and not queue.hub.canSearch(p) then
+                event:FireClient(p,false,"Finish your lobby activity first.")
+                return
+            end
             local size=1 -- Three roster entries per player, including legacy join requests.
             local ranked=b==true
             local practice=a=="practice" and not ranked
+            if practice then
+                queue.hub.leave(p)
+                user.inLobby=nil
+            else
+                user.duelSearching=true
+            end
             local difficulty=if b=="Calm" or b=="Expert" or b=="Course" or b=="Duelist" then b else nil
             local key=size+(if ranked then 10 else 0)
             if ranked and size==1 then key=p end
@@ -1306,7 +1383,7 @@ function Server.new(queue,event)
             if practice then key={} honors:join(p.UserId) end
             m=waiting[key]
             if not m then
-                m={series=series,teams={},phase="queue",time=if Studio then 8 else 20,fx={},key=key,size=size,ranked=ranked}
+                m={series=series,teams={},phase="queue",time=120,fx={},key=key,size=size,ranked=ranked}
                 waiting[key]=m
                 if key==p then m.queuedAt=os.time() solo[p]=m end
                 matches[m]=true
@@ -1316,6 +1393,7 @@ function Server.new(queue,event)
             if f.row and not f.busy then f.message="" end
             local entry=team(p,2-i%2)
             entry.slot=i
+            entry.searchAt=os.time()
             m.teams[i]=entry
             players[p]=m
             if practice then m.practice=true m.difficulty=difficulty end
@@ -1455,11 +1533,13 @@ function Server.new(queue,event)
             local a,b=Rating.pick(solo,history,now)
             if a then
                 local m=solo[a]
+                local otherStart=solo[b].queuedAt
                 matches[solo[b]]=nil
                 solo[a],solo[b],waiting[a],waiting[b]=nil,nil,nil,nil
                 players[b]=m
                 local entry=team(b,2)
                 entry.slot=2
+                entry.searchAt=otherStart
                 m.teams[2]=entry
                 begin(m)
                 send(m)
@@ -1474,7 +1554,6 @@ function Server.new(queue,event)
             for _,t in m.teams do t.inputs=0 end
             local before=math.ceil(m.time)
             for _=1,steps do
-                if m.phase=="queue" and (m.ranked or m.series) then break end
                 if m.phase~="fight" then m.time-=.1 end
                 if m.phase=="fight" then advance(m)
                 elseif m.time<=1e-7 then
@@ -1482,8 +1561,10 @@ function Server.new(queue,event)
                         m.phase,m.time,m.dirty="fight",0,true
                         break
                     elseif m.phase=="queue" then
-                        waiting[m.key]=nil
-                        draft(m)
+                        for i=#m.teams,1,-1 do
+                            depart(m.teams[i].p,true,"Search ended • No match in 2 minutes")
+                        end
+                        break
                     elseif m.phase=="draft" then
                         for _,t in m.teams do fill(m,t) end
                         fight(m)

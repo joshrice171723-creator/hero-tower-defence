@@ -935,7 +935,7 @@ end)
 for _,p in Players:GetPlayers() do enter(p) end
 game:BindToClose(function() mastery:close() end)
 bus.OnServerEvent:Connect(function(p,...)
-    if duel:contains(p) then return end
+    if duel:contains(p) and not duel:allowsMovement(p,...) then return end
     local user=queue.users[p]
     if user then user.match.request(p,...) end
 end)

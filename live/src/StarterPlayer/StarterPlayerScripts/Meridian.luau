@@ -120,6 +120,8 @@ return function(scene,court,offset,compact,low)
     zones[1]=court:FindFirstChild("Rampart 1")
     design(function(name,x,z,y,w,d,h,k,yaw,roll,zone)
         if not zones[zone] then return end
+        if math.abs(zone)==2 then x+=math.sign(zone)*115 end
+        if math.abs(zone)==3 then z+=math.sign(zone)*75 end
         local p=Instance.new("Part")
         local c=palette[k]
         p.Name=name p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
@@ -143,8 +145,8 @@ return function(scene,court,offset,compact,low)
         local pos=cam.CFrame.Position-offset
         for _,s in {-1,1} do
             local x,z=zones[s*2],zones[s*3]
-            if (x.Parent~=nil)~=(s*pos.X<117) then x.Parent=if x.Parent then nil else scene end
-            if (z.Parent~=nil)~=(s*pos.Z<78) then z.Parent=if z.Parent then nil else scene end
+            if (x.Parent~=nil)~=(s*pos.X<232) then x.Parent=if x.Parent then nil else scene end
+            if (z.Parent~=nil)~=(s*pos.Z<153) then z.Parent=if z.Parent then nil else scene end
         end
         if elapsed<.12 then return end
         clock+=elapsed elapsed=0

@@ -244,6 +244,79 @@ return function(parent,send)
 
     -- Native buttons, independently placed sprites, live server state.
     local atlas,canvas,signature,failed
+    local function inspectSlot(i)
+        focusSlot(i)
+        local hero=state.teams[state.side].heroes[i]
+        if not canvas or not hero or not hero.loadoutStats then return end
+        local veil=box(canvas,"HeroProfile",night,nil,function() end)
+        veil.Size=UDim2.fromScale(1,1)
+        veil.ZIndex=50 veil.BackgroundTransparency=.24 veil.AutoButtonColor=false
+        local card=box(veil,"Character",panel,gold)
+        card.ZIndex=51 card.AnchorPoint=Vector2.new(.5,.5)
+        card.Position=UDim2.fromScale(.5,.5)
+        local pocket=canvas.Name=="Pocket"
+        local w=pocket and math.min(490,root.AbsoluteSize.X-12) or 548
+        local h=pocket and math.min(550,root.AbsoluteSize.Y-12) or 572
+        card.Size=UDim2.fromOffset(w,h)
+        if not pocket then Instance.new("UIScale",card).Scale=1.5 end
+        local rim=wingedBorder(card)
+        if rim then
+            rim(w,h,.24)
+            for _,piece in card:GetChildren() do
+                if piece:IsA("ImageLabel") then piece.ZIndex=52 end
+            end
+        end
+        local function write(parent,value,x,y,width,height,tint,size,align)
+            local line=place(label(parent,value,tint,size,align),x,y,width,height)
+            line.ZIndex=56
+            return line
+        end
+        write(card,hero.name.."  •  Lv "..hero.level,23,17,w-124,33,gold,25).Font=Enum.Font.Garamond
+        local close=place(box(card,"CloseProfile",teal,gold,function() veil:Destroy() end),w-91,14,68,44)
+        close.ZIndex=57 close.Text="Done" close.TextSize=18 close.TextColor3=ink close.Font=Enum.Font.GothamBold
+        local width=w-48
+        local col=math.floor(width*.25)
+        write(card,"Level 10",20,61,width-2*col,22,dim,15)
+        write(card,"Base",20+width-2*col,61,col,22,ink,16,right)
+        write(card,"Loadout",20+width-col,61,col,22,gold,16,right)
+        local list=Instance.new("ScrollingFrame")
+        list.BorderSizePixel=0 list.BackgroundTransparency=1 list.ScrollBarThickness=4
+        list.ScrollBarImageColor3=gold list.ZIndex=53 list.Parent=card
+        place(list,20,87,width+8,h-146)
+        local y=0
+        local function row(name,key,format)
+            local function show(data)
+                if key=="low" then return string.format("%g–%g",data.low,data.high) end
+                if data[key]==nil then return "—" end
+                return string.format(format or "%g",data[key])
+            end
+            local a,b=show(hero.baseStats),show(hero.loadoutStats)
+            if y%54==0 then place(box(list,"Band",slate),0,y,width,26).ZIndex=54 end
+            write(list,name,4,y,width-2*col-5,26,ink,16)
+            write(list,a,width-2*col,y,col,26,dim,16,right)
+            write(list,b,width-col,y,col,26,a==b and ink or gold,16,right)
+            y+=27
+        end
+        row("Health","health")
+        row("Mana","mana")
+        row("Strength","str")
+        row("Agility","agi")
+        row("Intelligence","int")
+        row("Damage","low")
+        row("Attacks / s","rate","%.2f")
+        row("Basic DPS","dps","%.1f")
+        row("Crit chance","chance","%g%%")
+        row("Crit multiplier","multiplier","%g×")
+        row("Run · studs/s","speed","%.1f")
+        row("Armor","armor","%.1f")
+        row("Gear leech · HP/hit","drain","%.1f")
+        row("Health / s","regen","%.2f")
+        row("Mana / s","manaRegen","%.2f")
+        list.CanvasSize=UDim2.fromOffset(0,y)
+        local primary=({str="Strength",agi="Agility",int="Intelligence"})[C.units[hero.code].primary]
+        write(card,(primary or "Primary").." adds damage  •  Gear + tomes, before auras",16,h-56,w-32,18,gold,14,center)
+        write(card,"Raw opening DPS excludes crit, armor and combos.",16,h-38,w-32,18,dim,14,center)
+    end
     local function renderContents(team,heroes,hero,pw,compact,restore,selected,styled,bottom,sy,replacing,mobile)
         local offset = restore and (offsets[scrollKey()] or 0) or scroll.CanvasPosition.Y
 		scroll:ClearAllChildren()
@@ -372,7 +445,13 @@ return function(parent,send)
                 local tx=d+13
 				local tw=cell-tx-81
 				place(caption(b,v.name,ink,16),tx,4,tw,mobile and 26 or styled and 35 or 22)
-				local desc=place(caption(b,C.items[v.code].desc or "",dim,14),tx,mobile and 31 or styled and 40 or 26,tw,row-(mobile and 35 or styled and 45 or 30))
+				local description=C.items[v.code].desc or ""
+                local tome=Rules.tomes[v.code]
+                if hero and tome and not tome.xp then
+                    local bonus=tome[C.units[hero.code].primary] or 0
+                    description..=if bonus>0 then "  +"..bonus.." damage" else "  No direct damage bonus"
+                end
+                local desc=place(caption(b,description,dim,14),tx,mobile and 31 or styled and 40 or 26,tw,row-(mobile and 35 or styled and 45 or 30))
 				desc.TextWrapped=true
 				desc.Font=Enum.Font.GothamMedium
 				local room=hero and (Rules.tomes[v.code] or countItems(hero.items)<6)
@@ -505,13 +584,13 @@ return function(parent,send)
         for i=1,3 do
             local u=heroes[i]
             local b=keyButton("Slot"..i,6+(i-1)*(width+4),100,width,nil,i==destination,function()
-                if u then focusSlot(i) else pinned=false switch(1) end
+                if u then inspectSlot(i) else pinned=false switch(1) end
             end)
             if u then
                 selected[u.code]=i
                 drawHero(b,u.code,3,3,38)
                 words(b,u.name,44,1,width-47,23,ink,17)
-                words(b,countItems(u.items).."/6 gear",44,24,width-47,18,gold,14)
+                words(b,"Stats · "..countItems(u.items).."/6",44,24,width-47,18,gold,14)
             else
                 words(b,i.."   Open slot",2,1,width-4,42,dim,17)
             end
@@ -750,6 +829,7 @@ return function(parent,send)
             Instance.new("UICorner",scene).CornerRadius=UDim.new(0,12)
             if u then
                 portrait(u.code,80,y+10,142,202)
+                words("VIEW STATS",268,y+12,283,28,19,amber)
                 words(string.upper(u.name),268,y+42,283,50,31,ivory)
                 sprite(286,y+101,29,28,291,378,29,28,6)
                 words(u.maxHp.." HP",316,y+97,100,35,23)
@@ -768,7 +848,7 @@ return function(parent,send)
                 game:GetService("TweenService"):Create(g,TweenInfo.new(2.2,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true,.45),{Offset=Vector2.new(.55,0)}):Play()
             end
             hit("Slot"..i,68,y,503,164,function()
-                if u then focusSlot(i) else pinned=false switch(1) end
+                if u then inspectSlot(i) else pinned=false switch(1) end
             end)
         end
         inkbox(592,281,1023,444,3)
