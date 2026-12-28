@@ -1082,8 +1082,12 @@ local Commerce=require(script.Parent.Commerce)
 -- Studio has no durable storage in an unpublished simulation. Keep its
 -- isolated records keyed by user, independent of the lifetime of Player.
 local sessionRows={}
+local devUniverse=game.GameId==10796113915
+local verifiedDev=devUniverse and game.PlaceId==139143472131925 and game.CreatorId==12278421654
+local memoryOnly=(Studio or devUniverse) and not verifiedDev
+local presetName=verifiedDev and "HTD_DEV_DuelPresets_v1" or "HTD_DuelPresets_v1"
 local saving=0
-if not Studio then
+if not memoryOnly then
     game:BindToClose(function()
         local deadline=os.clock()+24
         while saving>0 and os.clock()<deadline do task.wait(.1) end
@@ -1091,10 +1095,11 @@ if not Studio then
     end)
 end
 local function presetStore()
-    return game:GetService("DataStoreService"):GetDataStore("HTD_DuelPresets_v1")
+    assert(not memoryOnly,"Memory-only preset session")
+    return game:GetService("DataStoreService"):GetDataStore(presetName)
 end
 local function readPresetRow(id)
-    if Studio then return sessionRows[id] end
+    if memoryOnly then return sessionRows[id] end
     local options=Instance.new("DataStoreGetOptions")
     options.UseCache=false
     return presetStore():GetAsync(tostring(id),options)
@@ -1163,7 +1168,7 @@ local function saveBuild(id,i,expected,build)
     end
     for attempt=1,3 do
         local ok,row=pcall(function()
-            if Studio then
+            if memoryOnly then
                 local result=update(sessionRows[id])
                 if result then sessionRows[id]=result end
                 return result
@@ -1306,7 +1311,7 @@ function Server.new(queue,event)
                     if row==nil then row={count=1,slots={}} end
                     if validRow(row) then
                         f.row=row
-                        f.message=Studio and "Studio presets reset when Play stops." or ""
+                        f.message=memoryOnly and "Presets reset when this session ends." or ""
                     else
                         f.message="Preset data unavailable. Nothing was replaced."
                     end
@@ -1377,7 +1382,7 @@ function Server.new(queue,event)
                     end
                 end
                 if confirmed then
-                    f.message=Studio and ("Preset "..i.." kept until Play stops.") or ("Saved preset "..i..".")
+                    f.message=memoryOnly and ("Preset "..i.." kept until Play stops.") or ("Saved preset "..i..".")
                 elseif row then
                     f.message="Preset changed on another server. Check it before replacing."
                 else

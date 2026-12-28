@@ -23,14 +23,16 @@ function db:UpdateAsync(id,callback)
 end
 task.wait=noop
 task.defer=function(fn,...) fn(...) end
+local universe,mockPlaceId,creator=0,0,0
+local opened={}
 local function boot(simulation)
 """).replace("local sessionRows={}", """
 local Studio=simulation
 local sessionRows={}
-local game=setmetatable({GetService=function(_,key)
+local game=setmetatable({GameId=universe,PlaceId=mockPlaceId,CreatorId=creator,GetService=function(_,key)
  if key=="DataStoreService" then
-  assert(not Studio)
-  return {GetDataStore=function(_,name)assert(name=="HTD_DuelPresets_v1")return db end}
+  table.insert(opened,"requested")
+  return {GetDataStore=function(_,name)opened[#opened]=name return db end}
  end
  return game:GetService(key)
 end},{__index=game})
@@ -99,6 +101,8 @@ assert(db.writes==writes+1)
 task.defer=function(fn,...) fn(...) end
 reads,writes=db.reads,db.writes
 print("PASS pending write survives player departure")
+for _,name in opened do assert(name=="HTD_DuelPresets_v1") end
+local before=#opened
 open(true)
 pickThree()
 input("savePreset",1)
@@ -110,4 +114,27 @@ assert(packet.message=="Loaded preset 1")
 open(true)
 assert(packet.presets[1].side==0 and db.reads==reads and db.writes==writes)
 print("PASS Studio same-server rejoin, restart resets, no DataStore access")
+for _,ids in {{42,139143472131925,12278421654},{10796113915,42,12278421654},{10796113915,139143472131925,42}} do
+ universe,mockPlaceId,creator=table.unpack(ids)
+ open(true)
+ pickThree()
+ input("savePreset",1)
+ assert(string.find(packet.message,"Play stops") and #opened==before)
+end
+universe,mockPlaceId,creator=10796113915,139143472131925,12278421654
+db.row=nil
+open(true)
+pickThree()
+input("savePreset",1)
+assert(packet.message=="Saved preset 1." and db.writes==writes+1)
+open(true)
+input("loadPreset",1)
+assert(packet.message=="Loaded preset 1")
+open(false)
+assert(packet.presets[1].side==1)
+db.offline=true
+open(true)
+assert(#packet.presets==0 and string.find(packet.message,"Could not load"))
+for i=before+1,#opened do assert(opened[i]=="HTD_DEV_DuelPresets_v1") end
+print("PASS all three ID mismatches, isolated DEV restart, private server, storage disabled and production routing")
 """)
