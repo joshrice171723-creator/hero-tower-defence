@@ -114,14 +114,18 @@ assert(packet.message=="Loaded preset 1")
 open(true)
 assert(packet.presets[1].side==0 and db.reads==reads and db.writes==writes)
 print("PASS Studio same-server rejoin, restart resets, no DataStore access")
-for _,ids in {{42,139143472131925,12278421654},{10796113915,42,12278421654},{10796113915,139143472131925,42}} do
+for _,ids in {{0,0,0},{42,139143472131925,0},{10796113915,42,0},{42,139143472131925,12278421654},{10796113915,42,12278421654},{10796113915,139143472131925,42}} do
  universe,mockPlaceId,creator=table.unpack(ids)
  open(true)
  pickThree()
  input("savePreset",1)
  assert(string.find(packet.message,"Play stops") and #opened==before)
 end
-universe,mockPlaceId,creator=10796113915,139143472131925,12278421654
+universe,mockPlaceId,creator=10796113915,139143472131925,0
+open(false)
+pickThree()
+input("savePreset",1)
+assert(#opened==before and string.find(packet.message,"Play stops"))
 db.row=nil
 open(true)
 pickThree()
@@ -130,8 +134,12 @@ assert(packet.message=="Saved preset 1." and db.writes==writes+1)
 open(true)
 input("loadPreset",1)
 assert(packet.message=="Loaded preset 1")
+creator=12278421654
+open(true)
+assert(packet.presets[1].side==1)
 open(false)
 assert(packet.presets[1].side==1)
+print("PASS Studio zero creator only at exact DEV IDs, live zero denied, verified owner accepted")
 db.offline=true
 open(true)
 assert(#packet.presets==0 and string.find(packet.message,"Could not load"))

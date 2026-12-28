@@ -1083,7 +1083,8 @@ local Commerce=require(script.Parent.Commerce)
 -- isolated records keyed by user, independent of the lifetime of Player.
 local sessionRows={}
 local devUniverse=game.GameId==10796113915
-local verifiedDev=devUniverse and game.PlaceId==139143472131925 and game.CreatorId==12278421654
+local verifiedDev=devUniverse and game.PlaceId==139143472131925
+    and (game.CreatorId==12278421654 or (Studio and game.CreatorId==0))
 local memoryOnly=(Studio or devUniverse) and not verifiedDev
 local presetName=verifiedDev and "HTD_DEV_DuelPresets_v1" or "HTD_DuelPresets_v1"
 local saving=0
