@@ -18,3 +18,10 @@ For visual review, ask an independent grader to compare matching Studio and refe
 ## Delegation
 
 For each new implementation request, the lead delegates a defined part to a low-effort GPT-6.3 Astra agent at standard speed. The lead stays available for conversation, coordinates scopes, integrates, tests and reports. Reuse the current owner for related adjustments. Workers do not delegate. Respect requests to pause, work alone or avoid a specific resource. If a worker cannot run, tell Joshua.
+
+## Resource decisions and DEV builds
+
+Read [Resource decisions](docs/workflow/RESOURCE-DECISIONS.md) before adding a package, changing an art pipeline or handing off a DEV build.
+Work from a named private checkpoint in an isolated branch. Keep the existing duel gate. Run the additional Rojo check for DEV artifacts.
+Keep gameplay, data and HUD migrations on hold as listed. Preserve the Roblox VFX Studio and Blender FBX/PBR workflows.
+Report a decision, evidence, rollback and outstanding Studio checks. Never infer native acceptance from offline results.
