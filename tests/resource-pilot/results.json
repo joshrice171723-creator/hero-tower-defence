@@ -1,0 +1,169 @@
+{
+  "python": "3.12.14",
+  "machine": "x86_64",
+  "cases": {
+    "clean": {
+      "baseline": "accepted",
+      "checked": "accepted",
+      "fresh": true,
+      "baseline_ms": [
+        760.87,
+        315.893,
+        252.373,
+        340.775,
+        252.04
+      ],
+      "checked_ms": [
+        1055.007,
+        1188.725,
+        1181.914,
+        940.511,
+        1409.083
+      ],
+      "distinct_place_hashes": 1
+    },
+    "interval": {
+      "baseline": "accepted",
+      "checked": "spec",
+      "fresh": true,
+      "baseline_ms": [
+        278.755
+      ],
+      "checked_ms": [
+        795.843
+      ]
+    },
+    "expiry": {
+      "baseline": "accepted",
+      "checked": "spec",
+      "fresh": true,
+      "baseline_ms": [
+        226.151
+      ],
+      "checked_ms": [
+        771.781
+      ]
+    },
+    "omission": {
+      "baseline": "accepted",
+      "checked": "mapping",
+      "fresh": true,
+      "baseline_ms": [
+        217.98
+      ],
+      "checked_ms": [
+        534.658
+      ]
+    },
+    "swap": {
+      "baseline": "accepted",
+      "checked": "mapping",
+      "fresh": true,
+      "baseline_ms": [
+        407.15
+      ],
+      "checked_ms": [
+        554.706
+      ]
+    },
+    "rebuilt": {
+      "baseline": "accepted",
+      "checked": "accepted",
+      "fresh": true,
+      "baseline_ms": [
+        280.508
+      ],
+      "checked_ms": [
+        1057.09
+      ]
+    },
+    "unchanged": {
+      "baseline": "accepted",
+      "checked": "accepted",
+      "fresh": false,
+      "baseline_ms": [
+        0.025,
+        0.086,
+        0.012,
+        0.085,
+        0.059
+      ],
+      "checked_ms": [
+        190.043,
+        180.801,
+        174.62,
+        208.319,
+        190.689
+      ]
+    },
+    "stale": {
+      "baseline": "accepted",
+      "checked": "input_sha256",
+      "fresh": false,
+      "baseline_ms": [
+        0.021
+      ],
+      "checked_ms": [
+        176.307
+      ]
+    },
+    "tampered": {
+      "baseline": "accepted",
+      "checked": "artifact_sha256",
+      "fresh": false,
+      "baseline_ms": [
+        0.116
+      ],
+      "checked_ms": [
+        199.42
+      ]
+    },
+    "wrong base": {
+      "baseline": "accepted",
+      "checked": "base",
+      "fresh": false,
+      "baseline_ms": [
+        0.081
+      ],
+      "checked_ms": [
+        187.129
+      ]
+    }
+  },
+  "receipt": {
+    "base": "982e2757b519d6e764e13beb14e3a7f09d0985ac",
+    "input_sha256": "40e9995baaa4289e56c3b05b40a32b5e9c016c54daac72bb3fb8592a992934ca",
+    "testez_commit": "6c424186fde426c53541c0c848aa76f2da2bc22c",
+    "commands": [
+      [
+        "rojo",
+        "build",
+        "live",
+        "-o",
+        "Test.rbxlx"
+      ],
+      [
+        "rojo",
+        "sourcemap",
+        "live",
+        "-o",
+        "map.json"
+      ],
+      [
+        "luau",
+        "runner.luau"
+      ]
+    ],
+    "binary_sha256": {
+      "rojo": "a8b7d86abd6d4fded83975acb6849562f693f875eb0c37c14e728ef25cbb79f7",
+      "luau": "36e58b900fb32d04ca141fb0c38ed38d3f8e23fb79a96ddf0577d2b64db8ee09"
+    },
+    "runner_sha256": "afe2f8572b2faa38e1f671259acedd45e273186365c7fde8ce19b160564d9bc8",
+    "spec_sha256": "133462e2b66d8094f2fc3a343489dd905557e27054e0fc304d630be02cd6bf79",
+    "sourcemap_sha256": "d483a6fe7e5d6fc083b5f11608b0a73afa5bc93d3342819e3915d9ca1459236e",
+    "artifact_bytes": 81479187,
+    "artifact_sha256": "044c73d0b09122d7cf9f7981531f97fce6ec236663196cd2f9f14b18f144aeab"
+  },
+  "suite": "Test results:\n[+] regression\n   [+] CombatMath\n      [+] applies positive armor\n      [+] enforces the minimum attack interval\n      [+] excludes flat bonuses from the tower multiplier\n      [+] returns both endpoints for two six-sided dice\n   [+] DuelRating\n      [+] accepts an operation aged 3599 seconds\n      [+] awards a single equal-strength win\n      [+] ignores a retry\n      [+] rejects an operation aged 3600 seconds\n8 passed, 0 failed, 0 skipped\n",
+  "scripts": 420
+}
