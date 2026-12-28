@@ -468,6 +468,7 @@ local castFamilies={
     AHtc="fault",AOeq="fault",AOs2="fault",AOw2="fault",AOws="fault",
     AEsb="spiral",AOsh="spiral",AOwk="spiral",AOww="spiral",AUcs="spiral",
 }
+local combatSounds=require(script.Parent.DuelSFX).new(Cadence.forms,castFamilies,Map.offset)
 local castColors={
     vine=rgb(149,232,84),ember=rgb(255,116,42),frost=rgb(98,218,255),arc=rgb(196,126,255),
     halo=rgb(255,224,133),portal=rgb(86,241,187),fault=rgb(233,155,73),spiral=rgb(144,163,255),
@@ -1535,6 +1536,7 @@ local function talk(index,s,transmit)
 end
 
 local function clear(holdArena)
+    combatSounds.reset()
     recycle()
     if buttons.pad then
         leave.Position=UDim2.new(1,-98,0,7) leave.Size=px(88,34)
@@ -2000,6 +2002,7 @@ local function refresh(s,notice)
         buttons.step.Text=s.dash>0 and string.format("Dash\n%.1f",math.ceil(s.dash*10)/10) or "Dash"
         buttons.mobileUpdate(team)
     end
+    combatSounds.sync(s)
     buttons.updateHero(active)
     syncCover(s.broken)
     items(active) inventory() updateDrops()

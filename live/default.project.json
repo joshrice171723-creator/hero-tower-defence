@@ -303,6 +303,10 @@
      "$path": "src/StarterPlayer/StarterPlayerScripts/DuelCadence.luau",
      "$ignoreUnknownInstances": true
     },
+    "DuelSFX": {
+     "$path": "src/StarterPlayer/StarterPlayerScripts/DuelSFX.luau",
+     "$ignoreUnknownInstances": true
+    },
     "DuelQuill": {
      "$path": "src/StarterPlayer/StarterPlayerScripts/DuelQuill.luau",
      "$ignoreUnknownInstances": true
