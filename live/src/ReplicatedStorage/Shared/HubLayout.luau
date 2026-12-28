@@ -2,6 +2,7 @@
 local tiers=require(script.Parent.HeroTiers)
 local Plaza={
     center=8800,halfWidth=173*16,halfDepth=85*16,northLimit=115*16,
+    gardenShift={outward=20,arrival=3},
     galleryEntry=27*16,stations={},byHero={},wings={-68,68},yaw=math.rad(35),originX=48,originN=7.5,
     -- Each stair starts behind the preceding exhibits. The lift is cosmetic.
     stairs={{start=42,rise=11},{start=80,rise=10}},
@@ -72,9 +73,10 @@ end
 function Plaza.near(x,y,s)
     return (x-s.x)^2+(y-s.y)^2<=56^2
 end
+local boothYaw=math.deg(Plaza.yaw)
 local gates={
-    {x=-17,n=-24,yaw=10,title="HERO DUEL",code="Emoo",attendant="Comet Archer",color=Color3.fromRGB(111,217,255)},
-    {x=17,n=-24,yaw=-10,title="TOWER DEFENCE",code="Hmkg",attendant="Argent Knight",color=Color3.fromRGB(255,199,94)},
+    {x=-24.5,n=-25,yaw=boothYaw,title="HERO DUEL",code="Emoo",attendant="Comet Archer",color=Color3.fromRGB(111,217,255)},
+    {x=24.5,n=-25,yaw=-boothYaw,title="TOWER DEFENCE",code="Hmkg",attendant="Argent Knight",color=Color3.fromRGB(255,199,94)},
 }
 Plaza.duelGates=gates
 function Plaza.gateAt(x,y)

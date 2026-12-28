@@ -163,9 +163,9 @@ end
 return function(env,base)
     env.mesh("Solstice lamp",lamp)
     env.mesh("Gallery carving",carving)
-    -- One cut stone kit for both main arches and the wider outer bays.
+    local layout=require(game:GetService("ReplicatedStorage").Shared.HubLayout)
     for _,s in {-1,1} do
-        local front=base*F(s*48,0,-7.5)*R(0,-s*math.rad(35),0)
+        local front=base*F(s*layout.originX,0,-layout.originN)*R(0,-s*layout.yaw,0)
         local tint=if s<0 then C(255,242,223) else C(198,187,244)
         -- Raised watch spires tie both ends of the arch to the valley keeps.
         local hall=front*F(s*40.5,0,0)
@@ -175,8 +175,8 @@ return function(env,base)
             env.put("Signal keep",f,V(scale,scale,scale),tint,M.Limestone,true)
         end
         -- Framing is above the three unobstructed display rows.
-        env.put("Gallery carving",front*F(s*74,27,0),V(1.365,.49,1),tint,M.Limestone,true)
-        env.put("Gallery carving",front*F(0,27,0),V(1,.49,1),tint,M.Limestone,true)
+        -- The half span of the carved mesh is 33.5514 studs before scaling.
+        env.put("Gallery carving",hall*F(0,27.8,0),V(78.5/33.5514,.49,1),tint,M.Limestone,true)
         for _,d in {38,74,110} do
             local y=53+32*(d-19)/110+13.1
             env.put("Gallery carving",hall*F(0,y-35,-d),V(2.34,.985,1.44),tint,M.Limestone,true)
@@ -224,8 +224,7 @@ return function(env,base)
             env.put("Rock shelf",ledge,V(52,height,15.3),C(232,240,255),M.Rock,false)
         end
         for _,j in {-1,1} do
-            local x=j*(j==s and 22 or 20)
-            local f=front*F(x,50.18,-.61)
+            local f=hall*F(j*50,50.18,-.61)
             env.put("Cornice",f*F(j*6,0,.25),V(.99,.61,.68),nil,M.Snow,true)
             env.put("Cornice",f*F(-j*7,0,.55),V(.84,.38,.57),nil,M.Snow,true)
             for k=0,3 do
@@ -235,9 +234,9 @@ return function(env,base)
             end
         end
     end
-    -- Same origin as PlazaGarden. Keep the first spawn row at +44 clear.
-    local beds=base*F(0,0,-1.6)
+    local shift=layout.gardenShift
     for _,s in ipairs({-1,1}) do
+        local beds=base*F(s*shift.outward,0,-1.6+shift.arrival)
         local f=beds*F(s*16.34,0,41.96)*R(0,-.085*s,0)
         env.put("Solstice lamp",f,one,nil,M.SmoothPlastic,true)
         local pane=env.part("Honey glass",f*F(0,2.945,0),1.30,1.354,1.30,

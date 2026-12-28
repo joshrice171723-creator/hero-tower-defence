@@ -5,13 +5,14 @@ local sin,cos,tau = math.sin,math.cos,math.pi*2
 local M = Enum.Material
 local up,one = V(0,1,0),V(1,1,1)
 local width,depth,columns,rows = 70.4,25,18,7
-local bedOffset=-1.6
+local shift=require(game:GetService("ReplicatedStorage").Shared.HubLayout).gardenShift
+local bedOffset=-1.6+shift.arrival
 
 -- The central panel belongs to the compass mesh. Bake short-range occlusion
 -- into its individual stone colours, so contacts follow the bevels and joints.
 -- The same centres drive the two raised beds and their lanterns below.
 local function contact(q,tint)
-    local x,z=math.abs(q.X),q.Z-bedOffset
+    local x,z=math.abs(q.X)-shift.outward,q.Z-bedOffset
     local dx,dz=(x-20.5)/7.66,(z-33.62)/8.69
     local edge=math.max(0,(math.sqrt(dx*dx+dz*dz)-1)*7.66)
     local pier=math.max(0,math.max(math.abs(x-16.34),math.abs(z-41.96))-1.19)
@@ -249,9 +250,9 @@ return function(env,base)
         end
     end
 
-    -- Move both beds a little north to clear the first full row of arrivals.
-    local beds=base*F(0,0,bedOffset)
+    -- Keep the planters and every inset clear of the new diagonal booth entrances.
     for _,s in {-1,1} do
+        local beds=base*F(s*shift.outward,0,bedOffset)
         local function place(key,x,y,z,turn,w,h,d,mat)
             local f=beds*F(s*x,y,z)*R(0,s*turn,0)
             env.put(key,f,V(w,h,d),nil,mat,true)

@@ -343,7 +343,8 @@ local function paving(b,base)
     end
     disc(5.1,.116,gilt,M.Metal)
     disc(3.9,.13,rgb(255,231,163),M.Marble)
-    for _,s in {-1,1} do garden(b,base,s) end
+    local shift=layout.gardenShift
+    for _,s in {-1,1} do garden(b,base*F(s*shift.outward,0,shift.arrival),s) end
 end
 
 local function spire(b,f,c,h,play)

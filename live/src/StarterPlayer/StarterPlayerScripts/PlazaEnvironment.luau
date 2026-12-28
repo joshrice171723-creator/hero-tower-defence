@@ -190,7 +190,7 @@ local function finishStone(scene)
         if scene.wash~=w then return end
     end
     local function stain(p,side,kind,u,v)
-        if #w.faces>=(if small then 52 elseif touch then 76 else 130) then return end
+        if #w.faces>=512 then return end
         local t=Instance.new("Texture")
         table.insert(w.faces,t)
         t.Name="Plaza "..kind
@@ -203,27 +203,52 @@ local function finishStone(scene)
         t.Parent=p
     end
     local face=Enum.NormalId
+    -- The same bonded stone as the window bays, including the exposed
+    -- returns at both entrances. The keep is built from crossed bars, so
+    -- only the two end faces of each bar form the visible octagon.
+    local front={face.Back}
+    local sides={face.Left,face.Right}
+    local ends={face.Back,face.Front}
+    local pier={face.Left,face.Right,face.Back}
+    local mass={face.Left,face.Right,face.Back,face.Front}
+    local stone={
+        ["Stone flank"]=mass, ["Gate tower"]=mass, Buttress=pier,
+        Belfry=pier, ["Splayed return"]=front, Apse=ends, Spandrel=front,
+        ["Gable block"]=front, ["Flank pier"]=front, ["Battered foot"]=front,
+        ["Ashlar pier"]=front, ["Fortress course"]=front,
+    }
+    -- Finish all wall faces before roof trim. A single shared image serves
+    -- both wings. Reserve complete surface groups, never a partial wall.
     local trim={}
+    local wallFaces=0
+    local nextBatch=64
     for _,p in scene.root:GetChildren() do
         local name=p.Name
-        if name=="Terrace" then stain(p,face.Top,"inlay",24,24)
-        elseif name=="Spandrel" or name=="Splayed return" then
-            stain(p,face.Back,"masonry",24,21)
-        elseif name=="Apse" then
-            stain(p,face.Back,"masonry",24,21)
-            stain(p,face.Front,"masonry",24,21)
-        elseif name=="Stone flank" then
-            stain(p,face.Left,"masonry",24,21)
-            stain(p,face.Right,"masonry",24,21)
-        elseif name=="Snow mantle" and maps.rime then
-            stain(p,face.Top,"rime",21,38)
-        elseif name=="Flank pier" or name=="Vault shell" then table.insert(trim,p) end
-    end
-    if not touch then
-        for _,p in trim do
-            if p.Name=="Vault shell" then stain(p,face.Bottom,"timber",12,31)
-            else stain(p,face.Back,"masonry",24,21) end
+        local faces=stone[name]
+        if name=="Keep foundation" and p.Size.Y>8 then faces=sides
+        elseif name=="Keep return" and p.Size.Y>8 then faces=ends
+        elseif name=="Alpine wedge" and p.Material==Enum.Material.Brick then
+            -- Gable infill faces the plaza, long side walls are seen from both sides.
+            faces=if p.Size.Z>40 then sides elseif p.CFrame.RightVector.Z>0 then {face.Right} else {face.Left}
+        elseif name=="Springer" and p.Size.Z>10 then faces=pier
+        elseif name=="Fortress course" and p.Size.Y<3 then faces=nil
+        elseif name=="Terrace" or name=="Snow mantle" or name=="Vault shell" then
+            table.insert(trim,p)
         end
+        if faces and wallFaces+#faces<=448 then
+            for _,side in faces do stain(p,side,"masonry",24,21) end
+            wallFaces+=#faces
+            if wallFaces>=nextBatch then
+                task.wait()
+                if scene.wash~=w then return end
+                nextBatch=wallFaces+64
+            end
+        end
+    end
+    for _,p in trim do
+        if p.Name=="Terrace" then stain(p,face.Top,"inlay",24,24)
+        elseif p.Name=="Snow mantle" and maps.rime then stain(p,face.Top,"rime",21,38)
+        elseif p.Name=="Vault shell" and maps.timber then stain(p,face.Bottom,"timber",12,31) end
     end
     -- Restrict contacts to centered lobby plinths. The 15.24-wide
     -- Legendary lip is behind the boots. A draft stand is never visited.
