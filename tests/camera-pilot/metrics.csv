@@ -1,0 +1,13 @@
+scenario,method,peak_studs,max_step_studs,last_nonzero_ms
+damage,DEV,0.092869,0.072193,133.333
+damage,Shaker,0.009604,0.009604,141.667
+damage,Impulse,0.066819,0.028173,158.333
+eclipse,DEV,0.091301,0.053147,116.667
+eclipse,Shaker,0.009604,0.009604,133.333
+eclipse,Impulse,0.079201,0.035473,158.333
+overlap,DEV,0.091301,0.053147,133.333
+overlap,Shaker,0.006084,0.006084,141.667
+overlap,Impulse,0.091004,0.049625,158.333
+burst32,DEV,0.091301,0.053147,133.333
+burst32,Shaker,0.095013,0.095013,141.667
+burst32,Impulse,0.091004,0.049625,158.333

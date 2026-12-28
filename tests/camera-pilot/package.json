@@ -1,0 +1,1 @@
+{"name":"camera-pilot","private":true,"type":"module","scripts":{"test":"node test.mjs"},"dependencies":{"luau-web":"1.5.1"}}

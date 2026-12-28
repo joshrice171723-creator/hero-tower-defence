@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frostgate · Camera trial</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:30px 22px;background:#0c1020;color:#ebefff;max-width:1000px;font:16px system-ui}header,nav,footer,.head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header,footer,.head{justify-content:space-between}
+b{font:bold 12px system-ui;letter-spacing:2.6px;color:#f4ce88}h1{font:36px Georgia;margin:8px 0 20px}
+button,select{border:1px solid #525776;background:#202946;color:white;border-radius:8px;font:inherit;padding:10px 14px}button{background:#ffd48a;color:#171426;border-color:#ffd48a;font-weight:bold;cursor:pointer}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+article{background:#161e35;border:1px solid #313954;border-radius:12px;overflow:hidden}svg{width:100%;display:block}article .head{padding:11px;font-size:14px}.head strong{color:var(--ink)}output,small,footer{font:14px system-ui;color:#c3cce5;font-variant-numeric:tabular-nums}output{font:14px monospace}
+figure{margin:0;padding:18px 10px 12px;background:#11192e;border-radius:12px}figure .head{padding:0 10px 8px}input{width:100%;accent-color:#f4ce88;margin:16px 0;cursor:pointer}footer{line-height:1.6}label{cursor:pointer}label input{width:auto;margin:6px}
+@media(max-width:680px){section{grid-template-columns:1fr}body{padding:16px}article{display:flex;align-items:center}article .head,article svg{width:50%}h1{font-size:30px}figure{padding:10px 0}nav{gap:6px}button,select{font-size:14px}}
+</style>
+<header><div><b>FROSTGATE &nbsp; / &nbsp; CAMERA TRIAL</b><h1>How a hit settles</h1></div><small>Offline Luau replay · 120 Hz</small></header>
+<nav><button id="play">▶ Replay</button><select id="scenario" aria-label="Hit sequence"><option value="damage">Damage</option><option value="eclipse">Eclipse</option><option value="overlap">Both hits</option><option value="burst32">32 hits</option></select>
+<select id="speed" aria-label="Speed"><option value="6">⅙ speed</option><option value="1">Real time</option></select><label><input type="checkbox" id="magnify" checked>100× motion</label></nav>
+<section></section>
+<figure><div class="head"><strong>Camera offset · studs</strong><output id="time"></output></div><svg id="chart" viewBox="0 0 900 210"></svg></figure>
+<input type="range" min="0" max="30" value="6" id="scrub" aria-label="Replay frame">
+<footer><span>Drag to compare frames. The white sight stays fixed.</span><span>43° vertical FOV · 104 studs · phase seed 12345</span></footer>
+<script id="data" type="text/plain">MEASURED_TRACES</script>
+<script>
+const el=id=>document.getElementById(id)
+const rows=el('data').textContent.trim().split('\n').slice(1).map(s=>s.split(','))
+const colors=['#ffbd73','#b69aff','#57edd8']
+document.querySelector('section').innerHTML=['DEV','ShakeOnce','Impulse'].map((name,i)=>`
+<article style="--ink:${colors[i]}"><div class="head"><strong>${name}</strong><output id="read${i}"></output></div>
+<svg viewBox="0 0 300 168" role="img" aria-label="Crystal keep seen through fixed sights">
+<defs><linearGradient id="sky${i}" x2="0%" y2="100%"><stop stop-color="#232554"/><stop offset=".8" stop-color="#7761aa"/><stop offset="1" stop-color="#ffaf92"/></linearGradient></defs>
+<rect width="300" height="168" fill="url(#sky${i})"/>
+<g id="scene${i}"><circle cx="229" cy="53" r="30" fill="#ffdcb0"/>
+${Array.from({length:43},(_,j)=>`<circle fill="#fff2ce" cx="${j*73%350-25}" cy="${(j*j*7+13*j+9)%83}" r="${j%2?.9:.55}"/>`).join('')}
+<path d="M-50 109L42 48 77 87 95 70 152 128 195 84 211 92 267 46 350 124V180H-50" fill="#444476"/>
+<path d="M14 67L42 48 59 67 40 60 32 66 33 59M232 75L267 46 287 64 269 57 266 63 259 58" fill="#c1c6f0"/>
+<path d="M-40 80L75 126 150 111 229 115 340 65V180H-40" fill="#242d52"/>
+${[71,229].map(x=>`<g transform="translate(${x} 0)"><path d="M-13 153V87L0 58 13 87V153" fill="#131e37"/><path d="M0 58L13 87H0" fill="#556294"/><path d="M-17 87H17M0 58V42" stroke="#efb86a" stroke-width="2"/><path d="M0 42L20 47 0 52" fill="#df6b85"/><path d="M0 98V106" stroke="#ffbc66" stroke-width="5"/></g>`).join('')}
+<path d="M-50 165L91 131H209L350 165V180H-50" fill="#111b32"/>
+<path d="M51 167L120 132H180L249 167M88 150H212M109 139H191" fill="none" stroke="#5e699a" stroke-width="2"/>
+<path d="M112 133L122 118H178L188 133" fill="#5f628e"/><path d="M117 126H183" stroke="#ffce81" stroke-width="2"/>
+<circle cx="150" cy="84" r="30" stroke="#ffdf91" fill="#373560" stroke-width="2" stroke-dasharray="39 8"/>
+<path d="M150 48L167 82 150 117 133 82Z" fill="#4ad6cf" stroke="#f5ffff"/><path d="M150 48L133 82 150 76" fill="#ddfcff"/><path d="M150 76L167 82 150 117" fill="#237eab"/><path d="M133 82L150 76 167 82" fill="none" stroke="white"/>
+</g><path d="M132 84H143M157 84H168M150 66V77M150 91V102" stroke="white" stroke-width="2"/><circle cx="150" cy="84" r="2" fill="white"/></svg></article>`).join('')
+let data,anim
+function draw(n){
+  el('scrub').value=n
+  const row=data[n]
+  el('time').textContent=Number(row[1]).toFixed(1)+' ms'
+  el('cursor').setAttribute('x1',65+27*n)
+  el('cursor').setAttribute('x2',65+27*n)
+  colors.forEach((c,i)=>{
+    let x=Number(row[2+i])
+    el('read'+i).textContent=(x>0?'+':'')+x.toFixed(4)
+    let dx=-x*84/(104*Math.tan(Math.PI*43/360))*(el('magnify').checked?100:1)
+    el('scene'+i).setAttribute('transform','translate('+dx+' 0)')
+    el('dot'+i).setAttribute('cx',65+27*n)
+    el('dot'+i).setAttribute('cy',95-770*x)
+  })
+}
+function update(){
+  cancelAnimationFrame(anim)
+  data=rows.filter(r=>r[0]===el('scenario').value)
+  el('chart').innerHTML=[.1,.05,0,-.05,-.1].map(y=>`<path d="M65 ${95-y*770}h810" stroke="#36405b"/><text x="55" y="${100-y*770}" text-anchor="end" fill="#bfc9e7">${y.toFixed(2)}</text>`).join('')+
+    [0,50,100,150,200,250].map(x=>`<text x="${65+x*3.24}" y="201" text-anchor="middle" fill="#bfc9e7">${x}</text>`).join('')+
+    '<path d="M0 0" fill="none"/><line id="cursor" y1="7" y2="179" stroke="#fff" stroke-dasharray="4 4"/>'+
+    colors.map((c,i)=>`<polyline stroke="${c}" stroke-width="3" fill="none" points="${data.map((r,j)=>(65+27*j)+','+(95-770*Number(r[i+2]))).join(' ')}"/><circle id="dot${i}" r="5" fill="${c}"/>`).join('')
+  draw(+el('scrub').value)
+}
+el('scenario').onchange=el('magnify').onchange=el('scrub').oninput=update
+el('play').onclick=()=>{
+  cancelAnimationFrame(anim)
+  const start=performance.now(),speed=+el('speed').value
+  function tick(now){let n=Math.max(0,Math.min(30,Math.round((now-start)*.12/speed)));draw(n);if(n<30)anim=requestAnimationFrame(tick)}
+  anim=requestAnimationFrame(tick)
+}
+update()
+</script></html>
