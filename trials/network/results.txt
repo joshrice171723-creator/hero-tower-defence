@@ -1,0 +1,11 @@
+attack bytes	5
+units / Frame B / Zap B	0	0	2
+units / Frame B / Zap B	1	18	20
+units / Frame B / Zap B	16	288	290
+units / Frame B / Zap B	32	576	578
+units / Frame B / Zap B	64	1152	1154
+PASS 65 sizes, 2080 rows, hidden/dead filtering, header mismatch; 65 units refused
+PASS raw Zap errors on 5 bad snapshots and 5 bad attacks; bad suffix dispatched 1; raw burst dispatched 17/17
+PASS mock guard refused 10/10 invalid envelopes, 0 callbacks
+PASS Frame bus model and guarded Zap accepted A 50/62 (16,6,12,16), B 1/1; ineligible target rejected
+attack payload proxy B / Zap B / 16 batched Zap B	14	5	80
