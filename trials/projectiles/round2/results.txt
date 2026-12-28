@@ -1,0 +1,16 @@
+moving   native 48/48 correct   matched MAE 0.0000 ms   max 0.0000 ms   604 queries
+moving   fast   32/48 correct   matched MAE 5.8454 ms   max 11.1111 ms   784 queries
+   0 ground 0.8000000000 0.3717391304
+   1 ground 0.8000000000 0.3744565217
+   2 ground 0.8000000000 0.3771739130
+   3 shield 0.3691666667 0.3798913043
+   4 shield 0.3733333333 0.3826086957
+   5 shield 0.3775000000 0.3853260870
+blocked  native 48/48 correct   matched MAE 0.0000 ms   max 0.0000 ms   522 queries
+blocked  fast   48/48 correct   matched MAE 0.0000 ms   max 0.0000 ms   522 queries
+clear    native 48/48 correct   matched MAE 0.0000 ms   max 0.0000 ms   1152 queries
+clear    fast   48/48 correct   matched MAE 0.0000 ms   max 0.0000 ms   1152 queries
+visual   native 2/2 correct   matched MAE 0.0000 ms   max 0.0000 ms   0 queries
+visual   fast   2/2 correct   matched MAE 0.0000 ms   max 0.0000 ms   48 queries
+Visual gap across 48 tick pairs <= 0.0000001 studs
+All FastCast2 collision samples match a native end-pose control within 0.0000001 studs.
