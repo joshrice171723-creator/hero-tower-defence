@@ -667,7 +667,7 @@ local function wake(E,u)
 		u.sleepUntil=0
 	end
 end
-function Spells.onDamage(E,a,u,damage,kind,keepStealth)
+function Spells.onDamage(E,a,u,damage,kind,keepStealth,manualCrit)
 	local critical=false
 	if damage<=0 or (a and a.illusion) then return 0 end
 	if u.illusion then damage*=stats("AOmi").c end
@@ -705,8 +705,14 @@ function Spells.onDamage(E,a,u,damage,kind,keepStealth)
 		if not u.building then
 			local critRank=math.max(rank(a,"AOcr"),a.formCode=="E002" and 3 or 0)
 			local crit=if critRank>0 then stats("AOcr",critRank) elseif rank(a,"ACct")>0 then stats("ACct") else nil
-			if crit and math.random()<crit.a/100 then
-				damage*=crit.b
+			-- Only converted duel attacks supply a manual multiplier. TD still rolls normally.
+			if E.heroDuel and a.manualRazor then
+				manualCrit=manualCrit or 1
+			else
+				manualCrit=nil
+			end
+			if crit and (if manualCrit then manualCrit>1 else math.random()<crit.a/100) then
+				damage*=math.min(manualCrit or crit.b,crit.b)
 				critical=true
 				if rank(a,"AOcr")>0 then Ground.confirm(Ground.capture(E,a,u,true),"notch") end
 				E.fx("burst",u.x,u.y,u.x,u.y,a.t)

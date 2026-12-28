@@ -689,7 +689,7 @@ local function effect(e)
             number.BackgroundTransparency=1 number.TextStrokeTransparency=.2 number.UIStroke.Enabled=false number.TextSize=23
             tween:Create(tag,TweenInfo.new(.46),{StudsOffset=V(0,5,0)}):Play()
             buttons.combo.Visible=true
-            local verdict=e.ko and "KO" or e.counter and "COUNTER" or e.critical and "CRIT" or e.finisher and "FINISHER" or "HIT"
+            local verdict=e.ko and "KO" or e.counter and "COUNTER" or e.razor and "RAZOR "..e.razor.."×" or e.critical and "CRIT" or e.finisher and "FINISHER" or "HIT"
             buttons.combo.Text=string.format("%s   −%d   /   %s",verdict,math.ceil(e.amount),e.name)
             buttons.combo.TextColor3=e.ko and gold or ice
             buttons.comboUntil=os.clock()+(e.ko and 1.65 or .83)
@@ -746,6 +746,38 @@ local function effect(e)
     end
     local traced=hand~=nil or (tip and (profile[1]=="staff" or profile[4]=="bow"))
     DuelArt.duelFlash(scene,e.kind,start,finish,e.side==1 and gold or ice,e.flight,traced,muted)
+end
+local bagOpen=false
+local function activeFighter()
+    if phase~="fight" or not state then return nil end
+    local team=state.teams[state.side]
+    return team.heroes[team.active]
+end
+
+local function startSecondary(input)
+    local hero=activeFighter()
+    if not hero or bagOpen or state.lesson or heldAt then return end
+    local spell=hero.skills[hero.secondarySlot]
+    if hero.razorMax or not spell then
+        if spell and spell.cd>0 then return end
+        heldAt,chargeCode=os.clock(),hero.code
+        buttons.powerInput=input
+        fire=false
+    end
+    send("secondary",aim,hero.code)
+end
+
+local function finishSecondary(input)
+    local button=buttons.powerInput
+    if not heldAt or not button then return end
+    if button~=input and (button.UserInputType==Enum.UserInputType.Touch
+        or button.UserInputType~=input.UserInputType or button.KeyCode~=input.KeyCode) then return end
+    local hero=activeFighter()
+    local code=chargeCode
+    heldAt,chargeCode,buttons.powerInput=nil,nil,nil
+    if hero and code==hero.code then
+        send(if bagOpen then "cancel" else "release",aim,code)
+    end
 end
 local function fireSlot(i) send("cast",i,aim) end
 local touchDir=Vector3.zero
@@ -815,6 +847,14 @@ local function crossbar(p,x,y,d,actionName,i)
 		if not held then activate(actionName,i) end
 	end)
 	
+    if skill then
+        b.InputBegan:Connect(function(inputObject)
+            local kind=inputObject.UserInputType
+            if held and (kind==Enum.UserInputType.Touch or kind==Enum.UserInputType.MouseButton1) then
+                startSecondary(inputObject)
+            end
+        end)
+    end
 	local tagSize=skill and clamp(d*.27,14,20) or clamp(d*.24,12,15)
 	if not skill then
 		-- Dark recessed sockets keep items distinct from the illuminated spells.
@@ -841,7 +881,9 @@ local function crossbar(p,x,y,d,actionName,i)
 	U.round(count,3)
 	
         local last,icon
-        return function(id,seconds,mode)
+        return function(id,seconds,mode,isPower,isSecondary)
+            held=isPower==true
+            if skill then b.UIStroke.Color=isSecondary and gold or theme.edge end
             if id~=last then
                 if icon then icon:Destroy() end
                 icon=id and (not skill and Art.item(art,id) or Icons.draw(art,skill and "skill" or "item",id,0,0,d,d))
@@ -851,7 +893,7 @@ local function crossbar(p,x,y,d,actionName,i)
             shade.BackgroundTransparency=.38
             count.Visible=seconds>0 or mode~=nil
             count.Text=seconds>0 and string.format("%.1f",math.max(.1,math.ceil(seconds*10-1e-6)/10)) or mode or ""
-            b.Visible=not skill or id~=nil
+            b.Visible=not skill or id~=nil or held
         end
     end
     -- One compact strip for duel spells, carried items and live mana.
@@ -871,7 +913,9 @@ local function crossbar(p,x,y,d,actionName,i)
         mp(h.mp,h.maxMp)
         for i=1,6 do
             local sk=h.skills[i]
-            spells[i](sk and sk.code,sk and sk.cd or 0,sk and sk.mode)
+            local secondary=h.secondarySlot==i
+            local power=(secondary and h.razorMax~=nil) or (not h.secondarySlot and i==6 and not sk and touch)
+            spells[i](sk and sk.code,sk and sk.cd or 0,power and "HOLD" or sk and sk.mode,power,secondary or power)
             items[i](h.itemCodes[i]~="" and h.itemCodes[i] or nil,h.itemCooldowns[i])
         end
     end
@@ -1040,6 +1084,15 @@ local function battle()
     trace.BorderSizePixel=0 trace.Position=UDim2.new(.5,0,1,1)
     trace.AnchorPoint=Vector2.new(.5,0) trace.Size=px(0,3)
     buttons.trace=trace
+    local meter=Instance.new("Frame",buttons.rhythm)
+    meter.BorderSizePixel=0 meter.Position=px(0,23) meter.Size=px(180,5)
+    meter.BackgroundColor3=navy meter.Visible=false
+    buttons.chargeMeter=meter
+    for i=1,3 do
+        local mark=Instance.new("Frame",meter)
+        mark.BorderSizePixel=0 mark.Size=px(2,7) mark.Position=px(45*i-1,-1)
+        mark.BackgroundColor3=gold mark.ZIndex=trace.ZIndex+2
+    end
     buttons.combo=text(screen,"",0,0,232,35,gold)
     buttons.combo.Position=UDim2.new(.5,-116,.28,0) buttons.combo.Visible=false
     buttons.hints=text(screen,"",0,0,460,24,ice)
@@ -1097,7 +1150,7 @@ local function battle()
     buttons.clock.AnchorPoint=Vector2.new(.5,0)
     fitLine(buttons.clock,14)
 end
-local bagOpen,bagPanel,bagKey,nearLoot=false,nil,nil,nil
+local bagPanel,bagKey,nearLoot
 local toggle
 
 local function inventory()
@@ -1836,6 +1889,11 @@ local function refresh(s,notice)
     local message
     if not me.out then
         if me.guarding then message="GUARDING"
+        elseif active.charging then
+            local percent=math.floor(100*active.charging+.0001)
+            local tier=active.razorTier
+            message=if tier then string.format("%d%%  •  %s",percent,tier>0 and tier.."× Razor Edge" or "Hold to 25%")
+                else string.format("POWER  %d%%",percent)
         elseif alert and not me.wind and me.recovery<=0 then
             message=alert.melee and (s.guard>0 and "MELEE  /  EVADE" or "GUARD  /  DODGE") or "SHOT  /  SIDESTEP"
         elseif me.wind then
@@ -1846,12 +1904,17 @@ local function refresh(s,notice)
         end
     end
     cue.Visible=message~=nil
+    local charging=active.charging~=nil
+    buttons.chargeMeter.Visible=charging and active.razorMax~=nil
     if message then
         cue.Text=message cue.TextColor3=alert and rgb(255,171,115) or ice
         local wind=alert and alert.wind or me.wind
-        buttons.trace.Visible=wind~=nil and not reduced and not game:GetService("GuiService").ReducedMotionEnabled
-        buttons.trace.BackgroundColor3=cue.TextColor3
-        buttons.trace.Size=px(180*math.clamp(1-(wind or 0)/.5,0,1),3)
+        buttons.trace.Visible=charging or wind~=nil and not reduced and not game:GetService("GuiService").ReducedMotionEnabled
+        buttons.trace.AnchorPoint=Vector2.new(charging and 0 or .5,0)
+        buttons.trace.Position=UDim2.new(charging and 0 or .5,0,1,charging and 2 or 1)
+        buttons.trace.ZIndex=buttons.chargeMeter.ZIndex+1
+        buttons.trace.BackgroundColor3=charging and ((active.razorTier or 0)>0 and gold or ice) or cue.TextColor3
+        buttons.trace.Size=px(180*(active.charging or math.clamp(1-(wind or 0)/.5,0,1)),3)
     end
     local label=active.name
     local function roster(t)
@@ -1899,10 +1962,13 @@ local function refresh(s,notice)
     buttons.board.Size=px(buttons.pad and 236 or 190,math.min(screen.AbsoluteSize.Y-100,18*#rows+8))
     buttons.board.TextScaled=true
     buttons.board.Text=table.concat(rows,"\n")
-    buttons.hints.Text=string.format("1–3 Tag   Attack %.1f   G Guard %.1f   C Dash %.1f   V View",active.attackCd,s.guard,s.dash)
-    if s.lesson or UIS.PreferredInput==Enum.PreferredInput.Gamepad then
-        buttons.hints.Visible=false
-    end
+    local alt=active.skills[active.secondarySlot]
+    local action=active.razorMax and "Hold Razor Edge" or alt and alt.name or "Hold power"
+    if alt and alt.cd>0 then action..=string.format(" %.1fs",alt.cd) end
+    local pad=UIS.PreferredInput==Enum.PreferredInput.Gamepad
+    buttons.hints.Text=pad and ("RT Attack   LT "..action.."   LB Guard   B Dash")
+        or string.format("1–3 Tag   RMB %s   G %.1f   C %.1f   V View",action,s.guard,s.dash)
+    buttons.hints.Visible=not buttons.pad and not s.lesson
     if os.clock()>(buttons.comboUntil or 0) then buttons.combo.Visible=false end
     if buttons.guard then
         buttons.guard.Text=s.guard>0 and string.format("Guard\n%.1f",math.ceil(s.guard*10)/10) or "Guard"
@@ -1949,9 +2015,10 @@ UIS.InputBegan:Connect(function(i,busy)
     if k==keys.ButtonB then send("dash",aim) return end
     if k==keys.ButtonR2 then buttons.trigger=true send("attack",aim) attack=os.clock() return end
     if state.lesson and (k==keys.B or i.UserInputType==Enum.UserInputType.MouseButton2) then return end
-    if i.UserInputType==Enum.UserInputType.MouseButton2 and not bagOpen and held(keys.LeftAlt)==0 then
-        local t=state.teams[state.side]
-        heldAt=os.clock() chargeCode=t.heroes[t.active].code fire=false send("charge")
+    local hero=activeFighter()
+    if k==keys.ButtonL2 or (i.UserInputType==Enum.UserInputType.MouseButton2 and held(keys.LeftAlt)==0)
+        or (hero and hero.razorMax and skills[k]==hero.secondarySlot) then
+        startSecondary(i)
     elseif k==keys.M then reduced=not reduced
     elseif k==keys.V then firstPerson=not firstPerson
     elseif k==keys.G and not bagOpen then send("guard",aim)
@@ -1967,10 +2034,7 @@ end)
 UIS.InputEnded:Connect(function(i)
     if i.KeyCode==keys.ButtonR2 then buttons.trigger=false end
     if i.UserInputType==Enum.UserInputType.MouseButton1 then fire=false end
-    if i.UserInputType==Enum.UserInputType.MouseButton2 and heldAt then
-        heldAt=nil
-        if phase=="fight" then send(if bagOpen then "cancel" else "release",aim) end
-    end
+    finishSecondary(i)
 end)
 UIS.WindowFocusReleased:Connect(function()
     if phase=="fight" then buttons.trigger=false resetTouch() send("move",0,0) lastDir=V() end
@@ -2049,8 +2113,12 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     if not mine then return end
     local team=s.teams[s.side]
     local hero=team.heroes[team.active]
-    if heldAt and (free or hero.code~=chargeCode or now-heldAt>5.95) then heldAt=nil send("cancel") end
-    local charge=heldAt and math.min(1,(now-heldAt)/hero.chargeTime) or 0
+    if heldAt and (hero.code~=chargeCode or now-heldAt>5.95 or bagOpen or UIS:GetFocusedTextBox()
+        or game:GetService("GuiService").MenuIsOpen or (not hero.charging and now-heldAt>.65)) then
+        heldAt,buttons.powerInput=nil,nil
+        send("cancel")
+    end
+    local charge=hero.charging or 0
     zoomBlend+=((heldAt and not hero.melee and 1 or 0)-zoomBlend)*(1-math.exp(-14*dt))
     local basis=R(0,yaw,0)
     local look=basis*R(pitch,0,0)
@@ -2163,7 +2231,9 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
     buttons.rhythm.Position=buttons.status.Position+px(-90,76)
     buttons.combo.Position=buttons.status.Position+px(-116,buttons.pad and 76 or 101)
     buttons.combo.Size=px(232,buttons.pad and 24 or 30)
-    if buttons.pad and buttons.combo.Visible then buttons.rhythm.Visible=false end
+    if buttons.pad and buttons.combo.Visible then
+        if hero.charging then buttons.combo.Visible=false else buttons.rhythm.Visible=false end
+    end
     do
         local d=V(held(keys.D)-held(keys.A),0,held(keys.S)-held(keys.W))+touchDir+padMove
         if UIS:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then d=V() fire=false end
@@ -2171,7 +2241,7 @@ RS:BindToRenderStep("TagCamera",Enum.RenderPriority.Camera.Value+4,function(dt)
         transmitMove(dir,now)
     end
     if buttons.pad and game:GetService("GuiService").MenuIsOpen then resetTouch() end
-    if (buttons.trigger or (fire and not free) or (buttons.fireFinger and not bagOpen)) and now-attack>.12 then send("attack",aim) attack=now end
+    if not heldAt and (buttons.trigger or (fire and not free) or (buttons.fireFinger and not bagOpen)) and now-attack>.12 then send("attack",aim) attack=now end
     if started then
         stats.frames+=1
         stats.max=math.max(stats.max,(os.clock()-started)*1000)

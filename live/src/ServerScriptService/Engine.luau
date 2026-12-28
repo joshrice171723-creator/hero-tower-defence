@@ -282,18 +282,18 @@ function Engine.new(roster,mode,say,fx,trainingBase)
         if u.building or u.hero then E.fx("fall",u.x,u.y,u.x,u.y,u.t) end
         if not u.hero then E.remove(u) end
     end
-    function E.hit(a,b,amount,kind,keepStealth)
+    function E.hit(a,b,amount,kind,keepStealth,manualCrit)
         if not b or not b.alive or b.invulnUntil>E.time or b.protected or amount<=0 then return 0 end
         if E.duel and not b.inDuel then return 0 end
         if a and a.x and L.zone(a.x,a.y)~=L.zone(b.x,b.y) then return 0 end
         if kind~="pure" and a then amount*=strikeFactor(a,b,kind,kind=="attack" and b.building and (C.units[a.code].siegeDamage or 0)>0) end
         local critical
-        amount,critical=Spells.onDamage(E,a,b,amount,kind,keepStealth)
+        amount,critical=Spells.onDamage(E,a,b,amount,kind,keepStealth,manualCrit)
         amount=Economy.onDamage(E,a,b,amount,kind)
         if amount<=0 or not b.alive then return 0 end
         local n=math.min(b.hp,amount)
         b.hp-=n
-        if E.duelContact and a and a.t~=b.t and b.hero then E.duelContact(a,b,n,critical) end
+        if E.duelContact and a and a.t~=b.t and b.hero then E.duelContact(a,b,n,critical,manualCrit) end
         -- Feedback only. Keep the exact HP subtraction before death or revival.
         if n>0 and a and a.hero and a.player and not a.bot and a.t~=b.t
             and E.phase=="fight" and not a.selecting and not b.selecting
@@ -356,6 +356,11 @@ function Engine.new(roster,mode,say,fx,trainingBase)
             flight=math.max(3,math.ceil(seconds*10))*.1
             E.fx("bolt",u.x,u.y,v.x,v.y,u.t,flight-.14)
         end
+        -- Capture the decision at launch. A later power-up cannot convert an arrow already in flight.
+        local manualCrit
+        if E.heroDuel and u.manualRazor then
+            manualCrit=u.resolving and u.resolving.razor
+        end
         local shotStart,shotEnd=E.heroDuel and u.pos,E.heroDuel and v.pos
         local duelDeadline=E.duelEnd
         local launchedHidden=u.hiddenUntil
@@ -368,7 +373,7 @@ function Engine.new(roster,mode,say,fx,trainingBase)
             local shifted=u.hero and u.effects.AEme and u.formCode~="E002"
             local mark=u.hero and (melee or shifted) and Ground.capture(E,u,v,true)
             local silkBolt=u.code=="UC28" and not melee and Ground.capture(E,u,v)
-            if not (E.hit(u,v,amount,"attack",keepStealth)>0) then return end
+            if not (E.hit(u,v,amount,"attack",keepStealth,manualCrit)>0) then return end
             if silkBolt then Ground.confirm(silkBolt,"silkBolt") end
             Ground.confirm(mark,if shifted then "shift" elseif u.formCode=="E002" then "claws" else "melee")
             Spells.onAttack(E,u,v)

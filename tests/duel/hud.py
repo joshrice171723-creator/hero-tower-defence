@@ -9,11 +9,11 @@ local function signal() return {Connect=stub} end
 local seen={}
 local function ui(p,name,x,y,w,h)
  if p and p.w then assert(x>=0 and y>=0 and x+w<=p.w+1 and y+h<=p.h+1,tostring(name)) end
- local o={w=w,h=h,Caption={FindFirstChildOfClass=function()end},UIStroke={},UICorner={},MouseButton2Click=signal(),Activated=signal(),FindFirstChildOfClass=stub}
+ local o={w=w,h=h,Caption={FindFirstChildOfClass=function()end},UIStroke={},UICorner={},InputBegan=signal(),MouseButton2Click=signal(),Activated=signal(),FindFirstChildOfClass=stub}
  table.insert(seen,o) return o
 end
 local function round(t)return t end
-local U={button=ui,rect=ui,textAt=ui,round=round,shade=stub,stroke=stub,meter=stub,mark=stub,team=stub,draw=stub,item=stub}
+local U={button=ui,rect=ui,textAt=ui,round=round,shade=stub,stroke=stub,meter=stub,mark=stub,team=function()return {}end,draw=stub,item=stub}
 local function require()return U end
 local function rgb()return {} end
 local script={Parent={}}

@@ -5,11 +5,11 @@ import sys
 root = Path('tests/duel')
 scripts = sorted(str(p) for p in Path('live/src').rglob('*.luau') if p.name in {
     'DuelClient.luau','DuelDraft.luau','DuelMap.luau','DuelServer.luau',
-    'DuelCadence.luau','SocialHub.luau','Main.server.luau','Meridian.luau',
+    'DuelCadence.luau','SocialHub.luau','Main.server.luau','Meridian.luau','Engine.luau','Spells.luau',
 })
-assert len(scripts) == 8
+assert len(scripts) == 10
 run(['node',root/'run.mjs',*scripts],check=True)
-print('PASS compiled 8 changed Luau scripts',flush=True)
-for name in ['parity','motionRepair','handoff','hud','pair','touch','tag','search','walk','searchUI','friendly','exit','menu']:
+print('PASS compiled 10 changed Luau scripts',flush=True)
+for name in ['secondary','parity','motionRepair','handoff','hud','pair','touch','tag','search','walk','searchUI','friendly','exit','menu']:
     run([sys.executable,'-X','utf8',root/(name+'.py')],check=True)
 run(['node',root/'check.mjs'],check=True)

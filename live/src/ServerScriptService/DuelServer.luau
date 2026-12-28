@@ -57,6 +57,40 @@ local function team(p,side,faction)
 end
 
 local CombatMath=require(S.CombatMath)
+-- Bind a learned spell, never a client-selected power or fabricated skill.
+-- Heroes without a suitable direct attack keep their charged basic.
+local secondaryByHero={
+    HC10="AOsh", HC24="AOw2", HC30="AOcl", HC23="AHtb", HC06="AOw2",
+    EC14="AEmb", Edem="AOs2", EC11="AUfn", EC29="AHtb", EC34="AEer",
+    HC33="AUfn", Emoo="AOs2", EC01="AOcl", H00S="AHhb", O009="ANfb",
+    UC07="AUfn", UC28="ANfb", OC35="AHtc", OC26="AUcs", HC22="ANfb",
+    OC32="AUcs", Ulic="AUfn", OC04="AOcl", EC36="AHtc", O00C="AHtc",
+    U005="AUin", U006="AUdd", U008="AUfn", OC27="AOw2", O00A="AEer",
+    EC02="AHtc", Hmkg="AOws", E00B="AHtc", H00R="AEmb", UC31="AHtb",
+    OC25="AHtb", UC13="AHtb", UC09="AUcs", UC00="AOw2", Udre="AUcs",
+    E00C="ANfd", Otch="AOsh", OC03="AHtb",
+    HC08="AOcr", E00D="AOcr", O00D="AOcr",
+}
+local function bindSecondary(u)
+    local code=secondaryByHero[u.code]
+    local i=code and table.find(u.abilityCodes,code)
+    if not i or not Book[code] or (u.skills[i] or 0)<1 then return end
+    if code=="AOcr" and not u.player then return end
+    u.secondarySlot=i
+    if code=="AOcr" then
+        u.manualRazor=Book[code].stats[u.skills[i]]
+    end
+end
+
+local function chargeFraction(u,now)
+    if not u.chargeStart then return nil end
+    return math.clamp((now-u.chargeStart)/(u.manualRazor and 2 or u.duelDesign.chargeTime),0,1)
+end
+
+local function chargeTier(u,fraction)
+    return math.min(u.manualRazor.b,math.floor(fraction*4+1e-6))
+end
+
 local function draftStats(u)
     local lo,hi=CombatMath.damageBounds(C.units[u.code],u.damage)
     -- Opening tap only. prepare() budgets .3s windup and .2s recovery.
@@ -67,7 +101,7 @@ local function draftStats(u)
     return {
         health=u.maxHp,mana=u.maxMp,str=u.str,agi=u.agi,int=u.int,armor=u.armor,
         low=lo,high=hi,rate=1/interval,dps=(lo+hi)/2/interval,
-        chance=crit and crit.a or 0,multiplier=crit and crit.b,
+        chance=if u.manualRazor then 0 else crit and crit.a or 0,multiplier=crit and crit.b,
         speed=u.speed*u.duelDesign.pace/scale,
         drain=u.bonus and u.bonus.leech and not (u.buff and u.buff.vamp) and .2*u.damage or 0,
         regen=u.regen,manaRegen=u.manaRegen,
@@ -84,6 +118,7 @@ local function hero(E,t,code)
         while Spells.learn(E,u,i) do end
     end
     u.skillPoints=0
+    bindSecondary(u)
     E.recalc(u)
     u.hp,u.mp=u.maxHp,u.maxMp
     u.pos=Map.spawn(t.side)
@@ -277,13 +312,23 @@ local function committed(E,u)
     return u.intent~=nil or (u.recover or 0)>E.time+1e-6
 end
 
-local function prepare(E,u,v,power)
+local function prepare(E,u,v,power,razor)
     local melee=u.range<=220
     local beat=if melee and u.chainTarget==v and E.time<=(u.linkUntil or 0) then u.link%3+1 else 1
+    if razor then beat=1 end
     local wind=if power>.5 or beat==3 and melee then .4 elseif melee and beat==2 then .2 else .3
     if u.drill then u.drill.attempts+=1 end
-    u.intent={target=v,dir=u.facing,power=power,beat=beat,start=E.time,due=E.time+wind}
-    u.nextHit=E.time+math.max(u.cooldown,wind+.2)
+    if razor then
+        -- Spend the cooldown on commitment, even if the opponent later blocks or dodges.
+        -- A full shot replaces one expected passive proc per 100/chance normal attacks.
+        local crit=u.manualRazor
+        local intervals=100/crit.a*(razor-1)/(crit.b-1)
+        local reload=math.max(.5,u.cooldown)*math.max(1,intervals)
+        u.cds[u.secondarySlot]=E.time+reload
+    end
+    u.intent={target=v,dir=u.facing,power=power,razor=razor,beat=beat,start=E.time,due=E.time+wind}
+    -- Razor Edge shares the attack animation lock, but has its own cooldown.
+    u.nextHit=if razor then math.max(u.nextHit,E.time+wind+.2) else E.time+math.max(u.cooldown,wind+.2)
 end
 
 local function report(E,u,label)
@@ -351,11 +396,18 @@ local function act(E,u,v,action,i,aim,human)
         if u.rootUntil<=E.time and u.pos.Y<=Map.floor(u.pos.X,u.pos.Z,u.pos.Y,E.broken)+.001 and u.vy==0 then u.vy=29 end
         return
     end
-    local power=0
+    local power,razor=0,nil
     if action=="release" then
         if not u.chargeStart then return end
-        power=math.clamp((E.time-u.chargeStart)/u.duelDesign.chargeTime,0,1)
+        local fraction=chargeFraction(u,E.time)
         u.chargeStart=nil
+        if u.manualRazor then
+            if u.silenceUntil>E.time or u.cds[u.secondarySlot]>E.time then return end
+            razor=chargeTier(u,fraction)
+            if razor==0 then report(E,u,"HOLD TO 25%") return end
+        else
+            power=fraction
+        end
         action="attack"
     elseif action=="attack" and u.chargeStart then return end
     local seen=visible(E,u,v)
@@ -382,9 +434,9 @@ local function act(E,u,v,action,i,aim,human)
                 return
             end
         end
-        if seen and not u.noAttack and E.time+1e-6>=u.nextHit and dist<=u.range+24 and dist>=(C.units[u.code].minRange or 0) then
+        if seen and not u.noAttack and (razor or E.time+1e-6>=u.nextHit) and dist<=u.range+24 and dist>=(C.units[u.code].minRange or 0) then
             u.facing=if dist>0 then (v.pos-u.pos).Unit else u.facing
-            if u.duelSlot then prepare(E,u,v,power) return end
+            if u.duelSlot then prepare(E,u,v,power,razor) return end
             E.duelSwing(u,v,1+power*(u.duelDesign and u.duelDesign.powerBonus or 0))
             if u.range<=220 then E.fx("melee",u.x,u.y,v.x,v.y,u.t) end
         elseif human and E.time>=u.nextHit then
@@ -735,7 +787,7 @@ local function fight(m)
         end
         return damage
     end
-    E.duelContact=function(a,b,n,critical)
+    E.duelContact=function(a,b,n,critical,razor)
         local t=a.duelSlot and m.teams[a.duelSlot]
         if not t or not b.pos then return end
         t.combo=if t.lastHit and E.time-t.lastHit<1.45 then t.combo+1 else 1
@@ -744,7 +796,7 @@ local function fight(m)
         if b.hp<=0 then t.knockouts=(t.knockouts or 0)+1 end
         local counter=a.returnTarget==b and E.time<=a.returnUntil and a.inDuel and n>0
         if counter then a.returnTarget=nil end
-        if #m.fx<40 then table.insert(m.fx,{kind="contact",finisher=a.resolving and a.resolving.beat==3,counter=counter,source=a.duelSlot,sourceCode=a.code,attacker=a.name,victim=b.duelSlot,victimCode=b.code,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
+        if #m.fx<40 then table.insert(m.fx,{kind="contact",razor=razor,finisher=a.resolving and a.resolving.beat==3,counter=counter,source=a.duelSlot,sourceCode=a.code,attacker=a.name,victim=b.duelSlot,victimCode=b.code,target=b.pos,name=b.name,amount=n,critical=critical==true,chain=t.combo,ko=b.hp<=0}) end
     end
     if m.difficulty=="Course" then E.lesson=1 end
     E.heroDuel=function() tick(m) end
@@ -941,11 +993,16 @@ local function view(t,now,inspect)
     for i,item in t.bag do teamState.bagCodes[i]=item.code teamState.bag[i]=C.items[item.code].name end
     for i,u in t.heroes do
         local h={code=u.code,name=u.name,hp=u.hp,maxHp=u.maxHp,mp=u.mp,maxMp=u.maxMp,pos=u.pos,
-            skills={},items={},range=(u.range+24)/scale,melee=u.range<=220,chargeTime=u.duelDesign.chargeTime,charging=u.chargeStart and math.clamp((now-u.chargeStart)/u.duelDesign.chargeTime,0,1),level=u.level,strike=u.strike or 0,facing=u.facing or V(math.cos(u.angle),0,math.sin(u.angle)),attackCd=math.max(0,u.nextHit-now)}
+            skills={},items={},range=(u.range+24)/scale,melee=u.range<=220,chargeTime=u.manualRazor and 2 or u.duelDesign.chargeTime,charging=chargeFraction(u,now),level=u.level,strike=u.strike or 0,facing=u.facing or V(math.cos(u.angle),0,math.sin(u.angle)),attackCd=math.max(0,u.nextHit-now)}
+        h.secondarySlot=u.secondarySlot
+        if u.manualRazor then
+            h.razorMax=u.manualRazor.b
+            h.razorTier=chargeTier(u,h.charging or 0)
+        end
         for j,code in u.abilityCodes do
             local spell=Book[code]
             h.skills[j]={code=code,name=spell and spell.name or code,cd=math.max(0,u.cds[j]-now),rank=u.skills[j],
-                mode=if spell and spell.target=="passive" then "PASS" elseif code=="AEim" then (u.burn and "ON" or "OFF") elseif code=="AHfa" or code=="AHca" then (u.arrows==code and "ON" or "OFF") else nil}
+                mode=if u.manualRazor and j==u.secondarySlot then "HOLD" elseif spell and spell.target=="passive" then "PASS" elseif code=="AEim" then (u.burn and "ON" or "OFF") elseif code=="AHfa" or code=="AHca" then (u.arrows==code and "ON" or "OFF") else nil}
         end
         h.itemCodes,h.itemCooldowns={},{}
         for j=1,6 do
@@ -1478,6 +1535,16 @@ function Server.new(queue,event)
             if E.lesson and action=="attack" and (E.lesson<4 or E.lesson==4 and (u.returnUntil or 0)<E.time) then return end
             if committed(E,u) and action~="move" and action~="cancel" then return end
             if (u.guardUntil or 0)>E.time and action~="move" and action~="cancel" then return end
+            if action=="secondary" then
+                if b~=u.code then return end
+                if u.secondarySlot and not u.manualRazor then
+                    action,a,b="cast",u.secondarySlot,a
+                else
+                    action="charge"
+                end
+            end
+            if action=="release" and b~=u.code then return end
+            if u.chargeStart and action=="cast" then return end
             local v=targetFor(E,u,if action=="attack" or action=="release" then a else b)
             if action=="stash" or action=="equip" then transfer(m,t,action,a,b)
             elseif action=="loot" then collect(m,t,u,a)
@@ -1500,7 +1567,12 @@ function Server.new(queue,event)
                 t.dashAt=E.time+3
                 u.dash=dir.Unit*4 u.dashSteps=2
             elseif action=="charge" then
-                if u.alive and not u.chargeStart and math.max(u.stunUntil,u.frozenUntil,u.channelUntil)<=E.time then u.chargeStart=E.time end
+                if u.secondarySlot and not u.manualRazor then return end
+                if u.manualRazor and (u.cds[u.secondarySlot]>E.time or u.silenceUntil>E.time) then
+                    report(E,u,"RAZOR EDGE UNAVAILABLE")
+                    return
+                end
+                if not u.chargeStart and math.max(u.stunUntil,u.frozenUntil,u.channelUntil)<=E.time then u.chargeStart=E.time end
             elseif action=="cancel" then u.chargeStart=nil
             elseif action=="move" then
                 if type(a)~="number" or type(b)~="number" or not (math.abs(a)<=1.01 and math.abs(b)<=1.01) then return end
