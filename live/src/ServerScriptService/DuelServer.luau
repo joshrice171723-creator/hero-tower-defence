@@ -1079,9 +1079,104 @@ end
 local Server={}
 
 local Commerce=require(script.Parent.Commerce)
-local store
+-- Studio has no durable storage in an unpublished simulation. Keep its
+-- isolated records keyed by user, independent of the lifetime of Player.
+local sessionRows={}
+local saving=0
 if not Studio then
-    pcall(function() store=game:GetService("DataStoreService"):GetDataStore("HTD_DuelPresets_v1") end)
+    game:BindToClose(function()
+        local deadline=os.clock()+24
+        while saving>0 and os.clock()<deadline do task.wait(.1) end
+        if saving>0 then warn("Duel preset writes still unconfirmed at shutdown",saving) end
+    end)
+end
+local function presetStore()
+    return game:GetService("DataStoreService"):GetDataStore("HTD_DuelPresets_v1")
+end
+local function readPresetRow(id)
+    if Studio then return sessionRows[id] end
+    local options=Instance.new("DataStoreGetOptions")
+    options.UseCache=false
+    return presetStore():GetAsync(tostring(id),options)
+end
+local function validRow(row)
+    return type(row)=="table" and (row.version==nil or row.version==1)
+        and (row.schema==nil or row.schema==1) and (row.v==nil or row.v==1)
+        and (row.schemaVersion==nil or row.schemaVersion==1)
+        and type(row.count)=="number" and row.count%1==0 and row.count>=1 and row.count<=1000
+        and type(row.slots)=="table" and (row.receipts==nil or type(row.receipts)=="table")
+end
+local function arrayOf(list,limit,accept)
+    if type(list)~="table" or #list>limit then return false end
+    local count=0
+    for index,value in list do
+        if type(index)~="number" or index%1~=0 or index<1 or index>#list or not accept(value) then return false end
+        count+=1
+    end
+    return count==#list
+end
+local function validBuild(b,player)
+    if type(b)~="table" or (b.side~=1 and b.side~=2) then return false end
+    for k in b do if k~="side" and k~="heroes" and k~="bag" then return false end end
+    local function item(code)
+        return type(code)=="string" and vendors[code]~=nil and not Rules.tomes[code]
+    end
+    local seen={}
+    local function member(h)
+        if type(h)~="table" or type(h.code)~="string" or seen[h.code] or Tiers.team[h.code]~=b.side then return false end
+        for k in h do if k~="code" and k~="books" and k~="gear" then return false end end
+        if player and not allowed(player,h.code) then return false end
+        seen[h.code]=true
+        return arrayOf(h.books,5000,function(code)
+            return type(code)=="string" and Rules.tomes[code]~=nil and code~="tgxp"
+        end) and arrayOf(h.gear,6,function(code) return code=="" or item(code) end) and #h.gear==6
+    end
+    return arrayOf(b.heroes,3,member) and #b.heroes==3 and arrayOf(b.bag,5000,item)
+end
+-- Compare the exact slot last seen by this editor. Unrelated slots and
+-- receipt fields are always taken from the latest atomic update.
+local function same(a,b)
+    if a==b then return true end
+    if type(a)~="table" or type(b)~="table" then return false end
+    for k,v in a do if not same(v,b[k]) then return false end end
+    for k in b do if a[k]==nil then return false end end
+    return true
+end
+local function saveBuild(id,i,expected,build)
+    local key=tostring(i)
+    local conflict
+    local function update(old)
+        conflict=nil
+        if old==nil then old={count=1,slots={}} end
+        if not validRow(old) or i>old.count or i<1 or i%1~=0 then return nil end
+        if old.slots[i]~=nil then return nil end -- Never mix numeric and string slot keys.
+        local current=old.slots[key]
+        if current~=nil and not validBuild(current) then return nil end
+        if not same(current,expected) and not same(current,build) then
+            conflict=old
+            return nil
+        end
+        local nextRow=table.clone(old)
+        nextRow.slots=table.clone(old.slots)
+        nextRow.slots[key]=build
+        return nextRow
+    end
+    for attempt=1,3 do
+        local ok,row=pcall(function()
+            if Studio then
+                local result=update(sessionRows[id])
+                if result then sessionRows[id]=result end
+                return result
+            end
+            return presetStore():UpdateAsync(tostring(id),update)
+        end)
+        if ok then
+            if validRow(row) and row.count>=i and same(row.slots[key],build) then return row,true end
+            return conflict,false
+        end
+        if attempt<3 then task.wait(attempt) end
+    end
+    return nil,false
 end
 local profiles,editors={},{}
 local function capture(t)
@@ -1096,7 +1191,7 @@ local function capture(t)
 end
 -- Build a replacement alongside the old draft. Discard failures before changing the player's squad.
 local function restore(m,t,build)
-    if not build or (build.side~=1 and build.side~=2) or #build.heroes~=3 then return false end
+    if not validBuild(build,t.p) then return false end
     local temp=team(t.p,t.side,build.side)
     local function discard(squad)
         for _,u in squad.heroes do
@@ -1144,6 +1239,7 @@ local function restore(m,t,build)
     discard(t)
     t.faction,t.options=temp.faction,temp.options
     t.heroes,t.bag,t.gold=temp.heroes,temp.bag,temp.gold
+    t.revision=(t.revision or 0)+1
     return true
 end
 local function restart(m,p,mode)
@@ -1168,6 +1264,10 @@ local function annotate(packet,t)
     if not f or not f.row then return end
     for i=1,f.row.count do
         local b=f.row.slots[tostring(i)]
+        if b~=nil and not validBuild(b) then
+            packet.presets[i]={side=0,codes={},label="Unavailable · preserved"}
+            continue
+        end
         local names,codes={},{}
         if b then
             for _,h in ipairs(b.heroes) do table.insert(codes,h.code) table.insert(names,C.units[h.code] and C.units[h.code].name or "?") end
@@ -1194,32 +1294,50 @@ function Server.new(queue,event)
         event:FireClient(p,packet)
     end
     local function profile(p)
-        if profiles[p] then return profiles[p] end
+        local previous=profiles[p]
+        if previous and (not previous.retryAt or os.clock()<previous.retryAt) then return previous end
         local f={message="Loading presets…",nextSave=0}
         profiles[p]=f
         task.defer(function()
-            local ok,row=pcall(function()
-                if Studio then return nil end
-                return store:GetAsync(tostring(p.UserId))
-            end)
-            if profiles[p]~=f or f.row then return end
-            if ok then
-                f.row=row or {slots={},count=1}
-                f.message=Studio and "Studio presets last for this session." or ""
-            else
-                f.message="Preset storage unavailable. Rejoin to retry."
+            for attempt=1,3 do
+                local ok,row=pcall(readPresetRow,p.UserId)
+                if profiles[p]~=f or f.row then return end
+                if ok then
+                    if row==nil then row={count=1,slots={}} end
+                    if validRow(row) then
+                        f.row=row
+                        f.message=Studio and "Studio presets reset when Play stops." or ""
+                    else
+                        f.message="Preset data unavailable. Nothing was replaced."
+                    end
+                    display(p)
+                    return
+                end
+                if attempt<3 then
+                    task.wait(attempt)
+                    if profiles[p]~=f or f.row then return end
+                end
             end
+            f.retryAt=os.clock()+8
+            f.message="Could not load presets. Reopen the editor to retry."
             display(p)
         end)
         return f
     end
     Commerce.onSlot=function(id,row)
         local p=game.Players:GetPlayerByUserId(id)
-        if p and profiles[p] then
-            profiles[p].row=row
-            profiles[p].message="Extra preset unlocked."
-            display(p)
-        end
+        local f=p and profiles[p]
+        if not f or not validRow(row) then return end
+        -- A delayed receipt must never roll back a newer saved squad.
+        if not f.row then f.row=row
+        elseif row.count>f.row.count then
+            local merged=table.clone(row)
+            merged.slots=table.clone(row.slots)
+            for k,v in f.row.slots do merged.slots[k]=v end
+            f.row=merged
+        else return end
+        if not f.busy then f.message="Extra preset unlocked." end
+        display(p)
     end
     local function presets(p,m,t,action,i)
         local f=profile(p)
@@ -1236,23 +1354,35 @@ function Server.new(queue,event)
         elseif action=="savePreset" and #t.heroes==3 then
             if os.clock()<f.nextSave then f.message="Wait a few seconds before saving again." return end
             local build=capture(t)
+            local expected=f.row.slots[key]
+            if not validBuild(build,p) or (expected~=nil and not validBuild(expected)) then
+                f.message="Preset unavailable. Nothing was replaced."
+                return
+            end
+            local id=p.UserId
             f.busy,f.message,f.nextSave=true,"Saving…",os.clock()+6
+            saving+=1
             task.defer(function()
-                local ok,row=pcall(function()
-                    local function write(old)
-                        old=old or {slots={},count=1}
-                        if i>old.count then return nil end
-                        old.slots[key]=build
-                        return old
-                    end
-                    if Studio then return write(f.row) end
-                    return store:UpdateAsync(tostring(p.UserId),write)
-                end)
+                local ok,row,confirmed=pcall(saveBuild,id,i,expected,build)
+                saving-=1
+                if not ok then row,confirmed=nil,false end
                 f.busy=false
-                if ok and row then
-                    if f.row.count<=row.count then f.row=row else f.row.slots[key]=build end
-                    f.message="Saved preset "..i..(Studio and " for this session." or ".")
-                else f.message="Save failed. Try again." end
+                if row then
+                    if row.count>=f.row.count then f.row=row
+                    else
+                        local merged=table.clone(f.row)
+                        merged.slots=table.clone(f.row.slots)
+                        merged.slots[key]=row.slots[key]
+                        f.row=merged
+                    end
+                end
+                if confirmed then
+                    f.message=Studio and ("Preset "..i.." kept until Play stops.") or ("Saved preset "..i..".")
+                elseif row then
+                    f.message="Preset changed on another server. Check it before replacing."
+                else
+                    f.message="Save not confirmed. Try again."
+                end
                 if profiles[p]==f then display(p) end
             end)
         end
