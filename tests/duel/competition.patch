@@ -1,0 +1,169 @@
+--- a/live/src/ServerScriptService/DuelServer.luau
++++ b/live/src/ServerScriptService/DuelServer.luau
+@@ -889,10 +889,12 @@
+     p:SetAttribute("DuelRankLockUntil",r.lockUntil or 0)
+     status(p,if r.duelOwner then "occupied" else "loaded")
+ end
++local sessions={}
+ local function loadPlayer(p)
+     local id=p.UserId
+     if not localRanked then status(p,"disabled") return end
+     if reserved[id] or saving[id] then status(p,"occupied") return end
++    sessions[id]=nil
+     status(p,"loading")
+     local ok,r=inStudio,nil
+     if storage then
+@@ -904,8 +906,16 @@
+     end
+     if not ok or not r then status(p,"unavailable") return end
+     if reserved[id] or saving[id] then return end
++    if p.Parent and Players:GetPlayerByUserId(id)~=p then return end
+     if not history[id] or history[id].played<=r.played then history[id]=r end
++    sessions[id]=p
+     show(p,history[id])
++    if r.duelOwner and p.Parent then
++        -- Retry recovery only while this exact connection is waiting for a lease.
++        task.delay(30,function()
++            if sessions[id]==p and p.Parent and history[id].duelOwner then loadPlayer(p) end
++        end)
++    end
+ end
+ Players.PlayerAdded:Connect(loadPlayer)
+ for _,p in Players:GetPlayers() do task.spawn(loadPlayer,p) end
+@@ -925,7 +935,9 @@
+                 m.dirty=true
+                 for id,r in profiles do
+                     history[id]=r
+-                    show(Players:GetPlayerByUserId(id),r)
++                    local connected=Players:GetPlayerByUserId(id)
++                    sessions[id]=connected
++                    show(connected,r)
+                 end
+                 if state=="void" then warn("Duel lease expired",m.rankKey) end
+                 break
+@@ -933,7 +945,10 @@
+             if i==5 then
+                 m.settlement="unconfirmed"
+                 m.dirty=true
+-                for _,op in ops do status(Players:GetPlayerByUserId(op.id),"unavailable") end
++                for _,op in ops do
++                    sessions[op.id]=nil
++                    status(Players:GetPlayerByUserId(op.id),"unavailable")
++                end
+                 warn("Duel requires recovery",m.rankKey)
+             else task.wait(i) end
+         end
+@@ -957,7 +972,8 @@
+ end)
+ function Rank.ready(p)
+     local r=history[p.UserId]
+-    return localRanked and r and not reserved[p.UserId] and not saving[p.UserId] and (r.lockUntil or 0)<=os.time()
++    return localRanked and sessions[p.UserId]==p and not reserved[p.UserId] and not saving[p.UserId]
++        and Rating.eligible(r,os.time())
+ end
+ function Rank.finish(m,winner)
+     if not localRanked or not m.ranked or m.scored then return end
+@@ -1285,6 +1301,7 @@
+ function Server.new(queue,event)
+     local server,players,matches={},{},{}
+     local waiting,solo={},{}
++    local voteSerial=0
+ 
+     local function display(p)
+         local m=editors[p]
+@@ -1474,6 +1491,21 @@
+             end
+             packet.forfeit=m.forfeit
+             packet.token=m.token
++            if m.ranked and (m.phase=="queue" or m.phase=="ended") then
++                local now=os.time()
++                local r=history[t.userId]
++                if r then packet.season=Rating.progress(r,now) end
++                if m.phase=="queue" then
++                    packet.searchWindow=Rating.window(packet.searchElapsed)
++                elseif m.settlement=="committed" then
++                    packet.localStandings=Rating.standings(Players:GetPlayers(),history,now)
++                end
++            end
++            if m.phase=="ended" and not m.practice and not m.series and not m.forfeit
++                and m.teams[3-i].p and (not m.ranked or m.settlement=="committed") then
++                if not m.voteKey then voteSerial+=1 m.voteKey=voteSerial end
++                packet.casualRematch={key=m.voteKey,voted=t.voted==true,incoming=m.teams[3-i].voted==true}
++            end
+             if m.series then
+                 packet.series=true
+                 packet.round,packet.token,packet.previous=m.round,m.token,m.previous
+@@ -1563,15 +1595,16 @@
+         end
+         draft(m)
+     end
+-    local function begin(m)
++    local function begin(m,window)
+         if not m.ranked then enterDraft(m) return end
+         local ids={}
+         for i,t in m.teams do ids[i]=t.userId end
+         m.rankKey=game:GetService("HttpService"):GenerateGUID(false)
+         m.dirty=true
+         task.spawn(function()
+-            local ok,profiles,expiry=pcall(ledger.claim,ledger,m.rankKey,ids)
+-            if ok and profiles and #m.teams==#ids and expiry>os.time() then
++            local ok,profiles,expiry=pcall(ledger.claim,ledger,m.rankKey,ids,window)
++            if ok and profiles and matches[m] and #m.teams==#ids and expiry>os.time()
++                and os.time()-m.queuedAt<120 and players[m.teams[1].p]==m and players[m.teams[2].p]==m then
+                 for id,r in profiles do history[id]=r end
+                 for _,t in m.teams do status(t.p,"occupied") end
+                 m.lease=expiry
+@@ -1593,7 +1626,12 @@
+         return m~=nil and m.phase=="queue" and (action=="walk" or action=="jump" or action=="hubMove")
+     end
+     function server:contains(p) return editors[p]~=nil or players[p]~=nil end
+-    function server:leave(p) honors:leave(p.UserId) editors[p],profiles[p]=nil,nil depart(p,false) end
++    function server:leave(p)
++        if sessions[p.UserId]==p then sessions[p.UserId]=nil end
++        honors:leave(p.UserId)
++        editors[p],profiles[p]=nil,nil
++        depart(p,false)
++    end
+     function server:input(p,action,a,b)
+ 
+         if action=="join" then
+@@ -1663,13 +1701,16 @@
+         local side=t.side
+         t.inputs=(t.inputs or 0)+1
+         if t.inputs>10 then return end
+-        if m.series and m.phase=="ended" and action=="setAgain" and a==m.token and not m.forfeit then
++        local casualVote=action=="casualRematch" and not m.practice and not m.series
++            and m.voteKey~=nil and a==m.voteKey and (not m.ranked or m.settlement=="committed")
++        local seriesVote=m.series and action=="setAgain" and a==m.token
++        if (seriesVote or casualVote) and m.phase=="ended" and m.time>0 and not m.forfeit then
+             local rival=m.teams[3-t.slot]
+             if not rival.p or t.voted then return end
+             t.voted=true
+             if rival.voted then
+                 -- New casual match object isolates pending settlement callbacks from the old set.
+-                local nextSet={series=true,size=1,ranked=false,fx={},teams={}}
++                local nextSet={series=seriesVote==true,size=1,ranked=false,fx={},teams={}}
+                 for i,entry in m.teams do
+                     local fresh=team(entry.p,entry.side)
+                     fresh.slot=i
+@@ -1797,7 +1838,10 @@
+         local now=os.time()
+         if now~=lastPair then
+             lastPair=now
+-            local a,b=Rating.pick(solo,history,now)
++            for player,ticket in solo do
++                if now-ticket.queuedAt>=120 then depart(player,true,"Ranked search expired.") end
++            end
++            local a,b,window=Rating.pick(solo,history,now)
+             if a then
+                 local m=solo[a]
+                 local otherStart=solo[b].queuedAt
+@@ -1808,7 +1852,7 @@
+                 entry.slot=2
+                 entry.searchAt=otherStart
+                 m.teams[2]=entry
+-                begin(m)
++                begin(m,window)
+                 send(m)
+             end
+         end

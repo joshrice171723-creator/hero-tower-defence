@@ -68,7 +68,8 @@ function Ledger:recover(id)
     return p
 end
 
-function Ledger:claim(key,ids)
+function Ledger:claim(key,ids,window)
+    if #ids~=2 or ids[1]==ids[2] then return end
     local j=self:transition(key,"open",ids)
     if j.state~="open" then return end
     local profiles={}
@@ -84,6 +85,12 @@ function Ledger:claim(key,ids)
             return
         end
         profiles[id]=p
+    end
+    -- Never start a match on a stale cache decision after yielding to storage.
+    local gap=math.abs(profiles[ids[1]].rating-profiles[ids[2]].rating)
+    if not (gap<=math.clamp(window or 300,50,300)) then
+        self:resolve(key,"cancel")
+        return
     end
     for i,id in ids do
         local p=profiles[id]

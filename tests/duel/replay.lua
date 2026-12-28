@@ -1,0 +1,20 @@
+input("join",1,true)
+server:input(other,"join",1,true)
+step(1)
+assert(packet.phase=="draft")
+ready(p,packet.side) ready(other,3-packet.side) step(31)
+for i=1,3 do E.contestants[2].alive=false step(1) end
+assert(packet.phase=="ended" and packet.season.games==1 and packet.season.remaining==4)
+local key=packet.casualRematch.key
+input("casualRematch",key+1)
+input("casualRematch",key)
+input("casualRematch",key)
+assert(packet.phase=="ended" and packet.casualRematch.voted)
+server:input(other,"casualRematch",key)
+assert(packet.phase=="draft" and packet.duelStatus.mode=="casual" and not packet.series)
+ready(p,packet.side) ready(other,3-packet.side) step(1)
+for i=1,3 do E.contestants[2].alive=false step(1) end
+assert(packet.phase=="ended" and packet.casualRematch.key~=key and not packet.season)
+input("casualRematch",key)
+assert(not packet.casualRematch.voted and commits==1 and applied==2)
+print("PASS actual ranked match, two votes, casual replay, stale vote, no second settlement")
