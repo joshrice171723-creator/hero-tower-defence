@@ -1,0 +1,74 @@
+{
+  "baseline": "6d8ccf7cf307a99c33303e48fdc59d40ae25afe07adab6f4ffdc5926b429d99f",
+  "source_branch": "release/hsa-candidate-6d8ccf7",
+  "prior_commit": "947666397ce3da4680fde3081f36e4cc705bc2ce",
+  "baselinePacks": {
+    "backend": "9b032ba1c1c1fc29f5046c30f24c91ec0e2fdd8422de7007c6162c885d737131",
+    "shared": "b44a454152eea969f36f1e65d1be0544c014c4dcb003555fca84706907382cb0",
+    "ui": "c310766250d8336afdc7ed5db5fd3465fb84ffc5ab39cddbcbaf044a9fa9caa9"
+  },
+  "testsOnlyRingTerrains": "46916328cb869cb7be24adcf65243d4f28a424a0bf9db7803a19d0c32dba2358",
+  "files": {
+    "ArenaCombat.luau": {
+      "before": "2eb360bd7a4d69a0e5e318782767d51754c033717c0c5e2388bf786799682e99",
+      "prior": "04e5a936d9e954fd18a2753f57d0d6b5bd62286689f1efce92284de2664b7f08",
+      "after": "04e5a936d9e954fd18a2753f57d0d6b5bd62286689f1efce92284de2664b7f08",
+      "afterSaveRollback": "2eb360bd7a4d69a0e5e318782767d51754c033717c0c5e2388bf786799682e99",
+      "class": "1d000000",
+      "index": 2411
+    },
+    "ArenaConfig.luau": {
+      "before": "47630ffd9fb1cdf36e4ff32ce6e1ac089487c333cea18b923d033a9e154bd03a",
+      "prior": "31f262baf2912e78fc54c528896011c7d34f4b668c807205605b5e8155f29364",
+      "after": "31f262baf2912e78fc54c528896011c7d34f4b668c807205605b5e8155f29364",
+      "afterSaveRollback": "04c89df11f92028fd71bd98f12ab1e207481634457c04e14eafc796e6da1151e",
+      "class": "1d000000",
+      "index": 1810
+    },
+    "ArenaMatches.luau": {
+      "before": "fd46608868abf7fcfae49589afc713c52cffc1ce298953eabc685372e469f0a7",
+      "prior": "c4d832286b11f8f18cc0a383de4ddda8de541ac1c9f0e0edcadb9f10ea5d0e02",
+      "after": "c4d832286b11f8f18cc0a383de4ddda8de541ac1c9f0e0edcadb9f10ea5d0e02",
+      "afterSaveRollback": "fd46608868abf7fcfae49589afc713c52cffc1ce298953eabc685372e469f0a7",
+      "class": "1d000000",
+      "index": 2407
+    },
+    "ArenaProgress.luau": {
+      "before": "be75b172163f99bcb1238c88f2c2b311006d260a9efd87704c3f0d780be50eda",
+      "prior": "5ada0fd2d9120697c704eaa4d92477016cf1a8f5c750954bf33a2ff971e3c4ad",
+      "after": "5ada0fd2d9120697c704eaa4d92477016cf1a8f5c750954bf33a2ff971e3c4ad",
+      "afterSaveRollback": "aca892f6d21950761113ecf4d6e311a35007c11eb4a9543ccac80fd599a551ca",
+      "class": "1d000000",
+      "index": 2408
+    },
+    "ArenaQueue.luau": {
+      "before": "e81ba71a53fa7d07b82753de5c873bbda6f29233cacfd914c7a862739f4c2d26",
+      "prior": "78977425d5feae34ce20946ba91b15598ab6146524a090531e841c2663effe73",
+      "after": "78977425d5feae34ce20946ba91b15598ab6146524a090531e841c2663effe73",
+      "afterSaveRollback": "e81ba71a53fa7d07b82753de5c873bbda6f29233cacfd914c7a862739f4c2d26",
+      "class": "1d000000",
+      "index": 2409
+    },
+    "PlazaParty.luau": {
+      "before": "7e69b0eb978b3b247db28c18eeec64729b98a5336fd71dabef852b77ae276386",
+      "prior": "8b411c064961ba60a07c18d88012e495e04a95296587166446fd311f6d7c6fb7",
+      "after": "26f2bd13d71140be195693db812b431d0bfb21788775af6dcef0bf52a293ecfb",
+      "afterSaveRollback": "7e69b0eb978b3b247db28c18eeec64729b98a5336fd71dabef852b77ae276386",
+      "class": "1d000000",
+      "index": 2426
+    },
+    "SeriesHost.luau": {
+      "before": "a3bd93a1c02406cdeeb7af0b09fed6a3e5024c8ddd71a94f08d7bdb22157ad89",
+      "prior": "aba84d8bd36dca467224d7ded0e4eea2f50364004f8c56960c3778d6db2ff400",
+      "after": "bdb68aa4febc44d61a552846865dc2c7e576b99d339758b0a03f4bbebcd3d566",
+      "afterSaveRollback": "a3bd93a1c02406cdeeb7af0b09fed6a3e5024c8ddd71a94f08d7bdb22157ad89",
+      "class": "28000000",
+      "index": 0
+    }
+  },
+  "patches": {
+    "server-rules.patch": "0d3428e4cd889e637f97749d72bea4dd304143219dad77d720889655a0fee66c",
+    "after-save-rollback.patch": "5bae47c0addf08e3ac4923b52cd800712d58b95efee31293aecb7028a8ed18d3",
+    "polish.patch": "f12bc6deef833f951112e75c071bde88b30c0456d7aa953e6a3478a9870369e6"
+  }
+}
