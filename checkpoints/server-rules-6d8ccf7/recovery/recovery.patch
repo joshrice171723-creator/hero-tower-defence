@@ -1,0 +1,194 @@
+--- a/ArenaProgress.luau
++++ b/ArenaProgress.luau
+@@ -579,6 +579,7 @@
+         return n
+     end
+     local function campaignDefeatAward(data,match,op,report)
++        if match.regionalNode and match.regionalNode<=C.regionalClears(data) then return end
+         if not defeatCredit(match,op,report) then return end
+         local current=data.commerce and data.commerce.campaignXp or 0
+         local solo=if data.commerce and data.commerce.endgame then data.commerce.endgame.xp or 0 else 0
+--- a/ArenaQueue.luau
++++ b/ArenaQueue.luau
+@@ -159,11 +159,16 @@
+                 env.release(p,job,message)
+             end
+         end
+-        -- Restore only the original, fully present pairs, never opponents.
+-        if job.destination and env.recover then
+-            for _,i in {1,3} do
+-                local a,b=job.seats[i],job.seats[i+1]
+-                if a.player and b.player then env.recover(a,b,job.settings) end
++        -- Seats 1+2 and 3+4 are fixed by the server. Only expose a
++        -- missing teammate to their own partner after releasing all holds.
++        for i=1,#job.seats,2 do
++            local a,b=job.seats[i],job.seats[i+1]
++            if a.player and b.player then
++                if job.destination and env.recover then env.recover(a,b,job.settings) end
++            elseif message and env.split then
++                local ids=job.origin or job.seats
++                if a.player then env.split(a.player,ids[i+1].id)
++                elseif b.player then env.split(b.player,ids[i].id) end
+             end
+         end
+     end
+@@ -211,7 +216,7 @@
+             if byUser[s.player.UserId] or not env.usable(s.player,s.hero,nil) then return false end
+             roster[i]={id=s.player.UserId,hero=s.hero}
+         end
+-        local job={pool=key,token=env.guid(),seats=seats,untilAt=env.utc()+ttl,busy=true}
++        local job={pool=key,token=env.guid(),seats=seats,origin=roster,untilAt=env.utc()+ttl,busy=true}
+         jobs[job]=true
+         for _,s in seats do hold(job,s.player) end
+         env.spawn(function()
+@@ -245,6 +250,9 @@
+         if not jobs[job] then return end
+         if not valid(row) or row.claim then finish(job,"Battle expired or cancelled.") return end
+         job.untilAt=row.untilAt
++        -- A passenger still in transit may reconnect. Watch cancellation
++        -- without resending, reserving again, or requiring a departed seat.
++        if job.sent then return end
+         if job.destination then
+             if row.private~=env.private or row.job~=env.job then finish(job,"Invalid Battle destination.") return end
+             if not eligible(job) then return end
+@@ -307,13 +315,15 @@
+     function api.step()
+         for job in jobs do
+             if job.untilAt<=env.utc() then abort(job,"Battle timed out.")
+-            elseif not job.busy and not job.sent and (job.next or 0)<=env.utc() then
+-                job.next=env.utc()+3
++            elseif not job.busy and (job.next or 0)<=env.utc()
++                and (not job.sent or not job.seats[1].player or not job.seats[2].player) then
++                local watching=job.sent
++                job.next=env.utc()+(if watching then 6 else 3)
+                 job.busy=true
+                 env.spawn(function()
+                     local ok=pcall(poll,job)
+                     job.busy=false
+-                    if not ok then abort(job,"Battle service unavailable.") end
++                    if not ok and not watching then abort(job,"Battle service unavailable.") end
+                 end)
+             end
+         end
+--- a/PlazaParty.luau
++++ b/PlazaParty.luau
+@@ -201,6 +201,7 @@
+             end
+         end
+         if not inRoom then
++            info.regroupUserId=a.regroupUserId
+             if v.invite then allow("accept");allow("decline") else allow("create") end
+         else
+             allow("leave")
+@@ -237,6 +238,7 @@
+                 or s.id~=s.player.UserId or not env.owned(s.player,s.hero) then return false end
+             list[i]=a
+         end
++        list[1].regroupUserId,list[2].regroupUserId=nil,nil
+         core.restore(list,1)
+         local lead=list[1]
+         local settings=table.clone(v)
+@@ -289,6 +291,19 @@
+             if b.invite and b.invite.from==a then b.invite=nil;renew(b);env.refresh(b.player) end
+         end
+     end
++    -- Called after release for a verified missing teammate. A late callback
++    -- must never dismantle a new room or cancel a fresh invitation.
++    function api.split(p,teammateId)
++        if not p or type(teammateId)~="number" or teammateId<=0 or teammateId%1~=0
++            or teammateId==p.UserId then return false end
++        local a=ensure(p)
++        if not eligible(a) or a.party or a.created or core.view(a).invite then return false end
++        if a.regroupUserId then return a.regroupUserId==teammateId end
++        leave(a,false)
++        a.regroupUserId=teammateId
++        env.refresh(p)
++        return true
++    end
+     local extra={invite={targetUserId=true},accept={nonce=true},decline={nonce=true},ready={hero=true,ready=true}}
+     function api.command(p,v)
+         local a=members[p]
+@@ -300,6 +315,7 @@
+         end
+         local g=a.party
+         if op=="create" then
++            a.regroupUserId=nil
+             a.created=true
+             renew(a)
+         elseif op=="invite" then
+@@ -328,6 +344,7 @@
+             if op=="accept" then
+                 if not a.party or leader.party~=a.party then return false end
+                 a.party.settings=leader.settings
++                a.regroupUserId=nil
+                 a.created=true
+             else renew(a);env.refresh(leader.player) end
+         elseif op=="leave" or op=="disband" then
+@@ -357,9 +374,18 @@
+         refresh(a)
+         return true
+     end
+-    function api.drop(p)
+-        local a=members[p]
+-        if a then leave(a,false);members[p]=nil;changed=true end
++    function api.drop(p,transferring)
++        local a=members[p]
++        if not a then return end
++        local g=a.party
++        local split=g and (g.returned or transferring) and #g.list==2
++        if split then
++            local peer=if g.list[1]==a then g.list[2] else g.list[1]
++            peer.regroupUserId=p.UserId
++        end
++        leave(a,split==true)
++        members[p]=nil
++        changed=true
+     end
+     -- Defer one refresh until all seats return from the same match or
+     -- reservation. Earlier snapshots can still see a busy teammate.
+--- a/SeriesHost.luau
++++ b/SeriesHost.luau
+@@ -166,7 +166,7 @@
+         local p=Players:GetPlayerByUserId(user)
+         local u=p and sessions[p]
+         local h=u and u.account
+-        if not repo:usable(h) then return pending end
++        if not repo:usable(h) or h.id~=user then return pending end
+         if repo:paidReceipt(h,id,row.key) then return granted end
+         local c=h.data.commerce
+         if c and c.receipts[id] and c.receipts[id]~=row.key then return pending end
+@@ -179,7 +179,10 @@
+         local deadline=os.clock()+10
+         repeat
+             if repo:paidReceipt(h,id,row.key) then
+-                if sessions[p]==u then snapshot(p) end
++                -- A view failure cannot invalidate a confirmed payment.
++                if sessions[p]==u and u.account==h and not pcall(snapshot,p) then
++                    warn("Shop snapshot failed after receipt commit")
++                end
+                 return granted
+             end
+             if not repo:usable(h) then break end
+@@ -463,6 +466,11 @@
+                 and not u.match and not u.offer and not u.ticket and not u.shop and not u.rewardPending and owns(p,hero)
+         end,
+         canRetry=function(seats) return reserved and party and party.canRetry(seats) end,
++        split=function(p,teammateId)
++            if party and available(p) and party.split(p,teammateId) then
++                notify(p,"Battle ended before both teammates arrived. Open Party to regroup.")
++            end
++        end,
+         recover=function(first,second,settings)
+             if party and reserved then party.recover(first,second,settings) end
+         end,
+@@ -685,8 +693,9 @@
+     if not u then return end
+     closeShop(p, u)
+     u.departing = true
++    local transferring=u.transfer~=nil
+     if transfer then transfer.drop(p) end
+-    if party then party.drop(p) end
++    if party then party.drop(p,transferring) end
+     matches.leave(p, closing)
+     repo:close(u.account)
+     sessions[p] = nil
