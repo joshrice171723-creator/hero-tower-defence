@@ -1,0 +1,489 @@
+--- a/ArenaConfig.luau
++++ b/ArenaConfig.luau
+@@ -368,8 +368,10 @@
+     local hp=if weapon=="bow" or weapon=="gun" or i%4==0 then 2 else 1
+     local center=if i%2==0 then 10+i%6 else -12-i%7
+     local xs={-45+i%12,center,31+(i*5)%13}
++    local approach=if hero=="E00A" then " Jump and fire at close range."
++        elseif hero=="UC09" or hero=="EC14" then " Break the middle crystal first." else ""
+     add("focus","targets",theme.." Precision",target,60,dummy,if hp==2 then 13 else 9,
+-        "Break three crystals with "..display..". Each takes "..hp.." hit"..(if hp==2 then "s." else "."),
++        "Break three crystals with "..display..". Each takes "..hp.." hit"..(if hp==2 then "s." else ".")..approach,
+         {targetHP=hp,targetXs=xs})
+     if jumps==3 then
+         add("ascent","triplejump",theme.." Ascent",route,30,dummy,3,
+@@ -379,7 +381,7 @@
+             "Reach the three markers in order. Keep a recovery for the last crossing.",{waypoints=points})
+     end
+     add("chain","combo",theme.." Chain",site,45,rival,if goal==4 then 9 else 7,
+-        "Land "..goal.." hits within "..string.format("%.2f",window/60).." seconds. Try the "..weapon.." first.",
++        "Land "..goal.." hits within "..string.format("%.2f",window/60).." seconds. "..(if hero=="EC29" or hero=="Edem" or hero=="EC14" then "Run past the rival, turn and attack toward center." else "Try the "..weapon.." first."),
+         {goal=goal,window=window})
+     local weakened=90+5*(i%9)
+     add("launch","ringout",theme.." Launch",({2,3,4,6,7})[(i-1)%5+1],60,dummy,12,
+--- a/ArenaMatches.luau
++++ b/ArenaMatches.luau
+@@ -32,10 +32,12 @@
+         return Cup.week(env.utc())
+     end
+ 
+-    local function valid(ticket)
++    local function valid(ticket, offer)
+         if not playable(ticket.mode) or (ticket.kind == "cup" and not tournamentAvailable) then return false end
+         local u = sessions[ticket.p]
+-        if not u or u.ticket ~= ticket or not env.repo:usable(u.account) then return false end
++        if not u or u.ticket ~= ticket or u.account ~= ticket.account or u.departing or u.match
++            or u.transfer or u.checkingTransfer or u.rewardPending or not env.repo:usable(u.account) then return false end
++        if offer and (u.offer ~= offer or u.state ~= "found") then return false end
+         local data = u.account.data
+         if ticket.kind == "cup" then
+             return ticket.week == week() and Cup.ready(data.cup, ticket.week, ticket.mode)
+@@ -46,9 +48,11 @@
+     local function cancel(ticket, reason)
+         local p = ticket.p
+         local u = sessions[p]
++        local pool = queue.byPlayer[p]
++        if pool and pool[p] == ticket then queue:remove(p) end
+         if not u or u.ticket ~= ticket then return end
+-        queue:remove(p)
+         u.ticket, u.offer = nil, nil
++        if u.departing or u.match or u.transfer then return end
+         stage(p, "lobby")
+         send(p, "cancelled", {kind = ticket.kind, mode = ticket.mode, reason = reason})
+     end
+@@ -84,7 +88,7 @@
+         if offers[offer.id] ~= offer then return end
+         offers[offer.id] = nil
+         for _, t in offer.tickets do
+-            if t.p == player or not valid(t) or (timeout and not offer.accepted[t.p]) then
++            if t.p == player or not valid(t, offer) or (timeout and not offer.accepted[t.p]) then
+                 cancel(t, reason)
+             else
+                 enqueue(t)
+@@ -373,7 +377,12 @@
+         if (mode==5 and not tournamentAvailable) or (mode~=5 and not playable(mode)) then
+             return notify(p,"This mode is coming soon. Smash is available now.")
+         end
+-        local ticket = {p = p, at = env.now(), kind = "pvp", mode = mode}
++        if u.offer or u.departing or u.transfer or u.checkingTransfer or u.rewardPending then return end
++        for peer,other in sessions do
++            if peer~=p and peer.UserId==p.UserId and not other.departing
++                and (other.ticket or other.offer or other.match or other.transfer) then return end
++        end
++        local ticket = {p = p, account = u.account, at = env.now(), kind = "pvp", mode = mode}
+         local build
+         if mode == 5 then
+             local cup = data.cup
+@@ -416,10 +425,18 @@
+     end
+ 
+     function service.battle(v,seats,configure)
+-        if type(seats)~="table" or not seats[1] then return false end
++        if type(seats)~="table" or type(seats[1])~="table" then return false end
++        local count=0
++        for i,seat in seats do
++            if type(i)~="number" or i%1~=0 or i<1 or i>4 or type(seat)~="table" then return false end
++            count+=1
++        end
++        for i=1,count do if not seats[i] then return false end end
+         local leader=seats[1].player
+         local user=sessions[leader]
+-        if not user or not env.repo:usable(user.account) then return false end
++        if not user or not env.repo:usable(user.account) or user.state~="lobby" or user.departing
++            or user.transfer or user.checkingTransfer or user.ticket or user.match or user.offer or user.shop
++            or user.rewardPending then return false end
+         local rules=C.battleRule(RingStage,v,P.owned(user.account.data))
+         if not rules or not env.combat:supportsRule(rules) then return false end
+         if configure then return configure(leader,v) end
+@@ -429,10 +446,10 @@
+         for i,seat in seats do
+             local p=seat.player
+             local u=sessions[p]
+-            if seen[p] or not u or not env.repo:usable(u.account) or u.state~="lobby" or u.ticket
++            if not u or seen[p.UserId] or u.checkingTransfer or not env.repo:usable(u.account) or u.state~="lobby" or u.ticket
+                 or u.match or u.offer or u.shop or u.rewardPending or u.departing or u.transfer
+                 or type(seat.hero)~="string" or not P.owned(u.account.data)[seat.hero] then return false end
+-            seen[p]=true
++            seen[p.UserId]=true
+             local team={seat.hero}
+             for _,code in C.starters do if #team<3 and not table.find(team,code) then table.insert(team,code) end end
+             if not P.allowedTeam(u.account.data,team) then return false end
+@@ -482,6 +499,7 @@
+     function service.regional(p,node,team)
+         local u=sessions[p]
+         if not u or u.state~="lobby" or u.ticket or u.match or u.shop or u.rewardPending
++            or u.offer or u.transfer or u.checkingTransfer or u.departing
+             or not env.repo:usable(u.account) then return end
+         local def=RingStage.regionalNode(node)
+         if not def or not C.regionalReady(u.account.data,node) then return notify(p,"Clear the previous regional arena first.") end
+@@ -616,6 +634,7 @@
+ 
+     function service.response(p, op, id)
+         local u = sessions[p]
++        if not u or (op~="accept" and op~="decline") then return end
+         local offer = u.offer
+         if not offer or id ~= offer.id or offers[id] ~= offer then return end
+         if env.now() >= offer.deadline then
+@@ -630,7 +649,7 @@
+         offer.accepted[p] = true
+         local ready = true
+         for _, t in offer.tickets do
+-            if not valid(t) then
++            if not valid(t, offer) then
+                 dissolve(offer, t.p, "Invitation no longer valid.")
+                 return
+             end
+@@ -666,6 +685,7 @@
+ 
+     function service.leave(p, void)
+         local u = sessions[p]
++        if not u then return end
+         if u.offer then dissolve(u.offer, p, "Search cancelled.")
+         elseif u.ticket then cancel(u.ticket, "Search cancelled.")
+         elseif u.match then
+@@ -694,11 +714,18 @@
+             if now >= offer.deadline then dissolve(offer, nil, "Invitation expired.", true)
+             elseif offer.tickets[1].week and offer.tickets[1].week ~= week() then
+                 dissolve(offer, nil, "The tournament week has ended.")
+-            end
+-        end
+-        for p in queue.byPlayer do
+-            local t = sessions[p].ticket
+-            if not valid(t) then cancel(t, "That search has ended.") end
++            else
++                for _,ticket in offer.tickets do
++                    if not valid(ticket, offer) then
++                        dissolve(offer, ticket.p, "Invitation no longer valid.")
++                        break
++                    end
++                end
++            end
++        end
++        for p,pool in queue.byPlayer do
++            local t = pool[p]
++            if not valid(t) or sessions[p].state ~= "queue" then cancel(t, "That search has ended.") end
+         end
+         for _, group in queue:take(now) do invite(group, now) end
+         for p in queue.byPlayer do queued(sessions[p].ticket) end
+--- a/ArenaProgress.luau
++++ b/ArenaProgress.luau
+@@ -552,11 +552,11 @@
+         local node=tostring((match.tier-1)*5+match.stage)
+         if row.campaignAwards[node] then return end
+         -- No paid power: the boost changes XP only, never the match's combat rules.
+-        if commerce.xpBoost==0 and row.boostOwed>0 then
++        if remaining>40 and commerce.xpBoost==0 and row.boostOwed>0 then
+             row.boostOwed-=1
+             commerce.xpBoost+=1
+         end
+-        local boosted=commerce.xpBoost>0
++        local boosted=remaining>40 and commerce.xpBoost>0
+         local amount=math.min(remaining,if boosted then 60 else 40)
+         if amount<=0 then return end
+         row.campaignAwards[node]=true
+@@ -966,8 +966,8 @@
+                 local remaining=math.max(0,2000-math.min(2000,data.xp[2]+c.campaignXp+(c.endgame and c.endgame.xp or 0)))
+                 local daily=if op.utc then dailyWindow(data,op.utc) else nil
+                 if remaining>0 and officialCredit(match,op) then
+-                    if daily and c.xpBoost==0 and daily.boostOwed>0 then daily.boostOwed-=1;c.xpBoost+=1 end
+-                    local boosted=c.xpBoost>0
++                    if remaining>40 and daily and c.xpBoost==0 and daily.boostOwed>0 then daily.boostOwed-=1;c.xpBoost+=1 end
++                    local boosted=remaining>40 and c.xpBoost>0
+                     local amount=math.min(remaining,if boosted then 60 else 40)
+                     c.campaignXp+=amount
+                     if boosted then c.xpBoost-=1 end
+--- a/ArenaQueue.luau
++++ b/ArenaQueue.luau
+@@ -136,7 +136,7 @@
+ -- The client receives neither the reserved access code nor an editable roster.
+ function Queue.reserved(env)
+     local api={}
+-    local jobs,byPlayer={},{}
++    local jobs,byPlayer,byUser={},{},{}
+     local ttl=120
+     local function valid(row)
+         return row and row.untilAt>env.utc()
+@@ -155,14 +155,19 @@
+         for _,seat in job.seats do
+             local p=seat.player
+             if p and byPlayer[p]==job then
+-                byPlayer[p]=nil
++                byPlayer[p],byUser[p.UserId]=nil,nil
+                 env.release(p,job,message)
+             end
+         end
+-    end
+-    local function abort(job,message)
+-        if not jobs[job] then return end
+-        finish(job,message or "Battle cancelled. No result was recorded.")
++        -- Restore only the original, fully present pairs, never opponents.
++        if job.destination and env.recover then
++            for _,i in {1,3} do
++                local a,b=job.seats[i],job.seats[i+1]
++                if a.player and b.player then env.recover(a,b,job.settings) end
++            end
++        end
++    end
++    local function withdraw(job)
+         env.spawn(function()
+             pcall(mutate,job.pool,function(pool)
+                 for id,row in pool do
+@@ -171,8 +176,13 @@
+             end)
+         end)
+     end
++    local function abort(job,message)
++        if not jobs[job] then return end
++        finish(job,message or "Battle cancelled. No result was recorded.")
++        withdraw(job)
++    end
+     local function hold(job,p)
+-        byPlayer[p]=job
++        byPlayer[p],byUser[p.UserId]=job,job
+         env.hold(p,job)
+     end
+     local function locate(pool,job)
+@@ -194,10 +204,11 @@
+     -- Source server. Only immutable, server-validated room selectors and
+     -- the two actual ready users can reach this method.
+     function api.enqueue(settings,seats,key)
+-        if env.private~="" or #seats~=2 or seats[1].player==seats[2].player or settings.format~="2v2" then return false end
++        if #seats~=2 or seats[1].player.UserId==seats[2].player.UserId or settings.format~="2v2" then return false end
++        if env.private~="" and not (env.canRetry and env.canRetry(seats)) then return false end
+         local roster={}
+         for i,s in seats do
+-            if byPlayer[s.player] or not env.usable(s.player,s.hero,nil) then return false end
++            if byUser[s.player.UserId] or not env.usable(s.player,s.hero,nil) then return false end
+             roster[i]={id=s.player.UserId,hero=s.hero}
+         end
+         local job={pool=key,token=env.guid(),seats=seats,untilAt=env.utc()+ttl,busy=true}
+@@ -221,6 +232,8 @@
+                     pool[job.token]={roster=roster,settings=settings,untilAt=job.untilAt}
+                 end
+             end)
++            -- Cancellation may have run while the first write was in flight.
++            if not jobs[job] then withdraw(job) return end
+             if not ok or not locate(rows,job) then abort(job,"Battle queue unavailable.") return end
+             job.busy=false
+         end)
+@@ -265,8 +278,31 @@
+         if not jobs[job] or not valid(row) or not eligible(job) then abort(job) return end
+         if row.access and not job.sent then
+             job.sent=true
+-            env.travel(row.access,{job.seats[1].player,job.seats[2].player},{pool=job.pool,id=job.id})
+-        end
++            job.target=row.private
++            job.retried={}
++            env.travel(row.access,{job.seats[1].player,job.seats[2].player},{pool=job.pool,id=job.id,attempt=1})
++        end
++    end
++    -- One retry for a failed passenger. Never resend the other teammate.
++    function api.failed(p,token,retryable)
++        local job=byPlayer[p]
++        if not job or not job.sent or type(token)~="table" or token.pool~=job.pool
++            or token.id~=job.id or token.attempt~=(job.retried[p] and 2 or 1) then return false end
++        if not retryable or job.retried[p] or job.untilAt<=env.utc()+5 then abort(job,"Transfer failed. Ready again to retry.") return true end
++        job.retried[p]=true
++        env.spawn(function()
++            local ok=pcall(function()
++                local rows=env.read(job.pool)
++                local row=rows and rows[job.id]
++                if byPlayer[p]~=job then return end
++                local seat=if job.seats[1].player==p then job.seats[1] else job.seats[2]
++                if not valid(row) or row.claim or not row.access or row.private~=job.target or seat.player~=p
++                    or not env.usable(p,seat.hero,job) then abort(job) return end
++                env.travel(row.access,{p},{pool=job.pool,id=job.id,attempt=2})
++            end)
++            if not ok then abort(job,"Transfer failed. Ready again to retry.") end
++        end)
++        return true
+     end
+     function api.step()
+         for job in jobs do
+@@ -285,11 +321,17 @@
+     -- Destination. Join data is only a lookup hint. Current UserId, saved
+     -- ownership, game.PrivateServerId and game.JobId bind the seat.
+     function api.arrive(p,hint)
+-        if env.private=="" or byPlayer[p] then return false end
++        if env.private=="" or byUser[p.UserId] then return false end
+         for job in jobs do
+             if job.destination and valid(job) then
+                 for _,s in job.seats do
+                     if s.id==p.UserId and not s.player and env.usable(p,s.hero,nil) then
++                        -- A disconnect can overlap cancellation in the origin job.
++                        local ok,rows=pcall(env.read,job.pool)
++                        local row=ok and rows and rows[job.id]
++                        if not jobs[job] or not valid(row) or row.claim or row.job~=env.job
++                            or row.private~=env.private or byUser[p.UserId] or s.player
++                            or not env.usable(p,s.hero,nil) then return false end
+                         s.player=p
+                         hold(job,p)
+                         return true
+@@ -307,12 +349,12 @@
+             end
+         end)
+         local row=ok and rows and rows[hint.id]
+-        if not valid(row) or row.job~=env.job or row.private~=env.private or row.claim or byPlayer[p] then return false end
++        if not valid(row) or row.job~=env.job or row.private~=env.private or row.claim or byUser[p.UserId] then return false end
+         local job
+         for other in jobs do
+             if other.destination and other.id==hint.id and other.pool==hint.pool then job=other break end
+         end
+-        job=job or {id=hint.id,pool=hint.pool,untilAt=row.untilAt,destination=true,seats=row.roster}
++        job=job or {id=hint.id,pool=hint.pool,untilAt=row.untilAt,destination=true,seats=row.roster,settings=row.settings}
+         for _,s in job.seats do
+             if s.id==p.UserId and not s.player and env.usable(p,s.hero,nil) then
+                 s.player=p
+@@ -332,7 +374,7 @@
+         local job=byPlayer[p]
+         if not job then return end
+         if not job.destination and not job.sent then abort(job) return end
+-        byPlayer[p]=nil
++        byPlayer[p],byUser[p.UserId]=nil,nil
+         for _,s in job.seats do if s.player==p then s.player=nil end end
+         if job.sent and not job.seats[1].player and not job.seats[2].player then jobs[job]=nil end
+     end
+--- a/ArenaRepository.luau
++++ b/ArenaRepository.luau
+@@ -80,6 +80,7 @@
+ 
+ local function flush(self, h)
+     if h.writing or not h.data or self.accounts[h.id] ~= h then return end
++    if h.expires and h.expires <= self.io.now() then return discard(self, h) end
+     h.writing = true
+     self.pending += 1
+     self.io.spawn(function()
+@@ -92,12 +93,13 @@
+             if self.io.db then
+                 local ok, row = retry(self, function()
+                     return self.io.db:UpdateAsync(h.key, function(old)
+-                        -- A stale session cannot overwrite a new lease, even after retry.
+-                        if not readable(self, old) or old.owner ~= h.owner then return nil end
++                        -- A queued or retried write may outlive the lease even before another owner arrives.
++                        local now = self.io.now()
++                        if not readable(self, old) or old.owner ~= h.owner or old.expires <= now then return nil end
+                         local nextRow = table.clone(old)
+                         nextRow.data = snapshot
+                         nextRow.owner = if closing then "" else h.owner
+-                        nextRow.expires = if closing then 0 else self.io.now() + LEASE
++                        nextRow.expires = if closing then 0 else now + LEASE
+                         return nextRow
+                     end)
+                 end)
+--- a/PlazaParty.luau
++++ b/PlazaParty.luau
+@@ -219,10 +219,41 @@
+                 if a.ready then allow("cancel") end
+                 local required=if g.settings.format=="2v2" then 4 else 2
+                 if lead and info.all and #g.list==required then allow("start") end
+-                if lead and info.all and required==4 and #g.list==2 and env.enqueue then allow("queue") end
++                if lead and info.all and required==4 and #g.list==2 and env.enqueue
++                    and (not env.returnOnly or g.returned) then allow("queue") end
+             end
+         end
+         return info
++    end
++    -- Only the transfer adapter supplies these seats, in the same order as
++    -- the original private room. Never merge opponents or inherit readiness.
++    function api.recover(first,second,v)
++        if not first or not second or not first.player or not second.player
++            or first.player.UserId==second.player.UserId or type(v)~="table" or v.format~="2v2" then return false end
++        local list={}
++        for i,s in {first,second} do
++            local a=ensure(s.player)
++            if not eligible(a) or a.party or a.created or core.view(a).invite
++                or s.id~=s.player.UserId or not env.owned(s.player,s.hero) then return false end
++            list[i]=a
++        end
++        core.restore(list,1)
++        local lead=list[1]
++        local settings=table.clone(v)
++        settings.hero=first.hero
++        lead.settings=table.freeze(settings)
++        lead.party.settings=lead.settings
++        lead.party.returned=true
++        lead.created,list[2].created=true,true
++        lead.hero,list[2].hero=first.hero,second.hero
++        refresh(lead)
++        return true
++    end
++    function api.canRetry(seats)
++        local a=seats[1] and members[seats[1].player]
++        local g=a and a.party
++        return g and g.returned and #g.list==2 and g.list[1]==a and seats[2]
++            and g.list[2].player==seats[2].player
+     end
+     function api.member(p)
+         local a=members[p]
+@@ -334,6 +365,7 @@
+     -- reservation. Earlier snapshots can still see a busy teammate.
+     function api.returned(p)
+         local a=members[p]
++        if a then renew(a) end
+         if a and a.party then a.party.refreshPending=true end
+     end
+     function api.step()
+--- a/SeriesHost.luau
++++ b/SeriesHost.luau
+@@ -94,6 +94,12 @@
+         state.battle=combat:battleCapabilities()
+         state.party=party and party.view(p)
+         if u.transfer and state.party then
++            -- A destination awaiting the fourth player has no local group yet.
++            -- Keep the existing Manage tab reachable without exposing opponents.
++            if #state.party.roster==0 then
++                state.party.roster={{userId=p.UserId,name=p.DisplayName,ready=false}}
++                state.party.leader=false
++            end
+             state.party.actions={"cancel"}
+             state.party.queued=true
+             state.party.expires=u.transfer.untilAt
+@@ -456,6 +462,10 @@
+             return u and not u.departing and u.transfer==job and not closing and u.state=="lobby"
+                 and not u.match and not u.offer and not u.ticket and not u.shop and not u.rewardPending and owns(p,hero)
+         end,
++        canRetry=function(seats) return reserved and party and party.canRetry(seats) end,
++        recover=function(first,second,settings)
++            if party and reserved then party.recover(first,second,settings) end
++        end,
+         hold=function(p,job)
+             sessions[p].transfer=job
+             snapshot(p)
+@@ -471,12 +481,16 @@
+         start=function(v,seats) return matches.battle(v,seats) end,
+         failed=function(p) if available(p) then notify(p,"Battle unavailable.");snapshot(p) end end,
+     })
+-    teleport.TeleportInitFailed:Connect(function(p,_,_,place,options)
++    teleport.TeleportInitFailed:Connect(function(p,result,_,place,options)
+         local u=sessions[p]
+         if not u or not u.transfer or not u.transfer.sent or place~=game.PlaceId then return end
+         local ok,data=pcall(function() return options:GetTeleportData() end)
+         local token=ok and type(data)=="table" and data.hsaBattle
+-        if type(token)=="table" and token.id==u.transfer.id and token.pool==u.transfer.pool then transfer.cancel(p) end
++        if result==Enum.TeleportResult.Flooded then
++            task.delay(15,transfer.failed,p,token,true)
++        else
++            transfer.failed(p,token,result==Enum.TeleportResult.Failure)
++        end
+     end)
+ end
+ if live and menuFirst and (public or reserved) and S:GetAttribute("SmashReservedBattleReady")==true then
+@@ -487,7 +501,8 @@
+     end
+ end
+ local function enqueue(v,seats)
+-    if not transfer or not public or #seats~=2 then return false end
++    if not transfer or #seats~=2 then return false end
++    if not public and not (reserved and party and party.canRetry(seats)) then return false end
+     local p=seats[1].player
+     if not available(p) then return false end
+     local rules=C.battleRule(require(game:GetService("ReplicatedStorage").RingCommon.RingStage),v,P.owned(sessions[p].account.data))
+@@ -502,7 +517,7 @@
+     if module and module:IsA("ModuleScript") and type(require(module).menu)=="function" then
+         party=require(module).menu({available=available,owned=owns,friends=friends,formats=roomCapabilities.formats,
+             refresh=function(p) if available(p) then snapshot(p) end end,
+-            enqueue=if transfer and public then enqueue else nil,
++            enqueue=if transfer then enqueue else nil,returnOnly=reserved,
+             start=function(v,seats) return matches.battle(v,seats) end})
+     end
+ end
