@@ -1,0 +1,140 @@
+{
+  "QA": "9e29532abd18af97d5e08bfa4bee5c94b9971b8518a37bdcf3b03d9f2540b9df",
+  "bytes": 105649415,
+  "changedChunks": [
+    398,
+    487,
+    609
+  ],
+  "commit": "c805d577fd33dce64c1ed18bb195535f54cb7e17",
+  "filename": "Hero-Smash-Arena-75-Combat-PRIVATE.rbxl",
+  "modules": {
+    "ArenaConfig.luau": {
+      "after": "f833c15d67faae90c6ec08a27735d075623eddb099ad0a83e50041e6f48615ac",
+      "before": "9c0042e0a06871c40d573410025c5096e3e2dd9afc2f030f1b4fdf433fa2fa52",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 1810
+    },
+    "ArenaMatches.luau": {
+      "after": "f50606edd979394e2760ba0eb8087ea227f2348f259336fb723b63779f925aa7",
+      "before": "75c5910e1e213b2d1378e255dfc235124a01e9f07524f3eb446748e326938027",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 2407
+    },
+    "ArenaProgress.luau": {
+      "after": "85eda157f4b4d54bffcf29741198db75d13f010c4b306539e3ab1042a6bab005",
+      "before": "9fc4edaf43654917dd74969e1178b309822e3f376f18313e7e6f8f25a1da8de7",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 2408
+    },
+    "ArenaQueue.luau": {
+      "after": "48e2d9bafbe2c757577c4c07259da3fdd90a704ed5a0d497b0ccecf1b8d4c566",
+      "before": "0a072f8ad980c5b6b99ab3f7843f1cc5397a4fee577d653396bca9d5249a1390",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 2409
+    },
+    "ArenaRepository.luau": {
+      "after": "213076c8730339a35d03843ebd197e31e812a8d58a3d32c6000325d00fcd1356",
+      "before": "60ce8017c52fc51d5c845821518b1821465e6e98e196deb76b5c325300f78ab2",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 2410
+    },
+    "ArenaShell.luau": {
+      "after": "7e23751111059a65fd370b332d9c869216c2c6a24a8ce33472428a72d65a46e0",
+      "before": "ae901527f49db02c078c6f2dc2cc26fa481641e60556cc958881d03614f407d1",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 34
+    },
+    "LobbyPlayer.luau": {
+      "after": "128d4b15ecb7f99d86da48008b2ac7844bf240826239d3c041f76966bbc47bc1",
+      "before": "ec2a57a940d696333d5b65ff2e98edb4259376969b66843826082939a9d8a0ac",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 1192
+    },
+    "PlazaParty.luau": {
+      "after": "93e14f3e57e2ecea0a65ac9969dd816bb06e4688806505830e6426cf5b395d7a",
+      "before": "5e0e01b068e720172f51bd5eac529799134f23b141cf9789fe3a2b06ef5aa4a0",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 2426
+    },
+    "ReelSound.luau": {
+      "after": "c47e92b1f27eb2a444d9b1f6daaba2fe89baa23f7c93e2968f5aff05116c2339",
+      "before": "2963d5b20839e7bcbf0c86134315cb156f6cdd7c52d4c42fe1e38cbd544ac65d",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 1257
+    },
+    "RingCast.luau": {
+      "after": "be7446a1a2360f59d86753a6237d998ff91ad51054abc38d083e30c9fe1ccc7c",
+      "before": "b4081a73ddfa0c89c51a3e4266e56e4b1d195454b23e6a6924d0de47af66cdf4",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 707
+    },
+    "RingClient.luau": {
+      "after": "af6efe2563185cba92e1673f2d0cbe499044ac232cabd031870e4da915e94a5a",
+      "before": "0008df15db5191f782fd41dd022f1bb195b5daae32d7902e45c54152495a4cc2",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 710
+    },
+    "RingEngine.luau": {
+      "after": "e97c6f9d4ce8cc1c3bbcae68264ad6ba2ff61e9623219b55a7f202f10b7e5675",
+      "before": "e74bb19fa80f5762ff5d319de899836f2aebdb764adca9cf5817376a3b77c0cf",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 1801
+    },
+    "RingFX.luau": {
+      "after": "8f8a8c41c134e0c0c0d856a77ce3fc1d853eeb387483460b179227882bb5e3da",
+      "before": "2fc0afe05eef890fd977f0916dbd538c77cb921302ccf541c81b255ada6f80a8",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 711
+    },
+    "RingView.luau": {
+      "after": "44875dc7928982281d6873d9c73c6338a15ec17de347717dd17deb834394223d",
+      "before": "5009f99db444e2b868877ea9d9361e9ce33aa7fca68ec849d89a90b5f36abe1f",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 1111
+    },
+    "RosterEffects.luau": {
+      "after": "fe986dea4339780e3f698102c7e4e50b8f9f25b832e5d6a792845ff1980e8810",
+      "before": "6cc04582f7b62c79365cee0f5ccc513a3ccb2cd1c7d493123e6eb3dad2253039",
+      "chunk": 487,
+      "group": "1d000000",
+      "slot": 1119
+    },
+    "SeriesClient.luau": {
+      "after": "d37b703dbd1de3a2fd9350d2a120f6f84749a0372ad8290afa5df46818a23187",
+      "before": "cdbd6bdaaff63cbd1d669602114eb044b929f2cc6bfc4793df29fe7ec76e424e",
+      "chunk": 398,
+      "group": "18000000",
+      "slot": 0
+    },
+    "SeriesHost.luau": {
+      "after": "a3c463caca9e9297b3af8a9df14198d4c386ad26cdf968f830058036cb95571b",
+      "before": "facb49cac225a2194a63f07364ac7e47f53cd6c26196825dd2da41a2909b89e3",
+      "chunk": 609,
+      "group": "28000000",
+      "slot": 0
+    }
+  },
+  "native": false,
+  "nonScriptChunksUnchanged": 1071,
+  "otherScriptSlots": 2458,
+  "parent": "/workspace/smash51/delivery/Smash75-Motion-78bffd8/Hero-Smash-Arena-75-Motion-PRIVATE.rbxl",
+  "parentSHA256": "db486516f105614232eb33bad3f7804d00073abe7572dee141000057baf42d71",
+  "patch": "ab71736f7309e68a1b1132ce181b3e4236c8150f80ac1cb270901c357465e653",
+  "published": false,
+  "sha256": "5a69814793b1c8cbe82e80743a9b3b9298bd5ba1667399b20227664319dff43f"
+}
