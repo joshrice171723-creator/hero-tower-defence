@@ -1,0 +1,78 @@
+--- a/ui/src/ArenaShell.luau
++++ b/ui/src/ArenaShell.luau
+@@ -12,4 +12,5 @@
+     local U=require(S.SeriesUI)
+     local Art=require(S.ArenaArt)
++    local Depth=require(S:WaitForChild("VisualUI"))
+     local Sound=require(S.ReelSound).SFX
+     local Input=game:GetService("UserInputService")
+@@ -56,4 +57,5 @@
+         U.round(f,r or 8)
+         U.make("UIStroke",f,"Rim",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=color or gold,Thickness=1.1,Transparency=.24})
++        Depth.band(f)
+         return f
+     end
+@@ -109,4 +111,5 @@
+     })
+     stroke(inset,"InnerGold",edge,.85,if locked then .55 else .31)
++    Depth.frame(host,locked)
+     if not detail then return end
+     local sz=10
+@@ -2174,4 +2177,5 @@
+             text(panel,"NextHero",if pr then "ALL HEROES OWNED" else "Unlock progress unavailable",tx,10,w-tx-9,h-20,if compact then 14 else 19,gold,nil,true)
+         end
++        Depth.progress(panel)
+         return panel
+     end
+@@ -2341,4 +2345,5 @@
+                 end
+             end
++            Depth.pin(b,ready,here)
+             if ready then
+                 b.MouseEnter:Connect(inspect)
+@@ -2426,4 +2431,5 @@
+                     button(self,content,id,cta,w-bw-10,if stack then h-57 else (h-48)/2,bw,48,play,true)
+                 end
++                Depth.selection(frame,content,d.regionId)
+             end
+             show(initial)
+--- a/shared/src/RingView.luau
++++ b/shared/src/RingView.luau
+@@ -238,4 +238,5 @@
+     local d=assert(Stage.regional(id))
+     local accent=Color3.fromHex(d.tone)
++    local depth=require(script:WaitForChild("Arena"))
+     local root=Instance.new("Frame")
+     root.Name="RegionalArena"
+@@ -397,4 +398,5 @@
+             tex.Parent=v.body
+             v.texture=tex
++            depth.material(tex,forge,crystal)
+         end
+         v.texture.Image=materialId
+@@ -528,4 +530,5 @@
+     local function py(y)return (.5-y/(halfY*2))*941 end
+     local view={}
++    view.panArt=depth.light(wash,fog,horizon,accent,forge,crystal,id)
+     function view:draw(t,state,f)
+         halfX,halfY=f.viewHalfX or 80,f.viewHalfY or 45
+@@ -1590,4 +1593,5 @@
+     if view then
+         view.skyX,view.skyY=x,y
++        if view.canvas and view.canvas.panArt then view.canvas.panArt(x/hx,y/hy,Gui.ReducedMotionEnabled) end
+         view.plate.CFrame=F(-x*.1,-y*.1,-60.05)
+     end
+--- a/shared/src/RingClient.luau
++++ b/shared/src/RingClient.luau
+@@ -22,4 +22,5 @@
+ local View=require(Client:WaitForChild("RingView"))
+ local FX=require(Client:WaitForChild("RingFX"))
++local Combat=require(Client:WaitForChild("Combat"))
+ local model=Instance.new("Model")
+ model.Name="Ringout heroes"
+@@ -824,4 +825,5 @@
+         end
+         drawActor(a,p,dt,t,renderState.time)
++        Combat.draw(a,p,reduced,phase=="fight")
+         local owner = if not p.hidden and p.action~="out" then p.chatOwner else nil
+         if a.model:GetAttribute("ChatOwner") ~= owner then
