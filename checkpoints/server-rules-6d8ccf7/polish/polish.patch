@@ -1,0 +1,159 @@
+--- a/PlazaParty.luau
++++ b/PlazaParty.luau
+@@ -151,7 +151,8 @@
+         serial+=1
+         a.epoch=serial
+     end
+-    local core=Party.new(members,renew,function() end,4)
++    local capacity=if env.formats and not table.find(env.formats,"2v2") then 2 else 4
++    local core=Party.new(members,renew,function() end,capacity)
+     local function ensure(p)
+         local a=members[p]
+         if not a then
+@@ -181,8 +182,10 @@
+         local v=core.view(a)
+         local lead=not g or g.list[1]==a
+         local inRoom=g~=nil or a.created==true
+-        local info={enabled=true,epoch=a.epoch,leader=lead,ready=a.ready==true,all=g~=nil,capacity=4,
+-            roster={},candidates={},actions={},invite=v.invite,from=v.from,settings=g and g.settings}
++        local settings=if g then g.settings else a.settings
++        local cap=if settings and settings.format=="1v1" then 2 else capacity
++        local info={enabled=true,epoch=a.epoch,leader=lead,ready=a.ready==true,all=g~=nil,capacity=cap,
++            roster={},candidates={},actions={},invite=v.invite,from=v.from,settings=settings}
+         local function allow(action) table.insert(info.actions,action) end
+         if inRoom then
+             for seat,b in room(a) do
+@@ -193,14 +196,16 @@
+         end
+         if not eligible(a) then return info end
+         if g then
+-            for _,b in g.list do if not eligible(b) then return info end end
++            for _,b in g.list do
++                if not eligible(b) then allow("leave");return info end
++            end
+         end
+         if not inRoom then
+             if v.invite then allow("accept");allow("decline") else allow("create") end
+         else
+             allow("leave")
+             if lead then allow("disband") end
+-            if lead and #info.roster<4 then
++            if lead and #info.roster<cap then
+                 allow("invite")
+                 for peer,b in members do
+                     if peer~=p and eligible(b) and not b.party and not b.created and not core.view(b).invite then
+@@ -226,10 +231,15 @@
+     function api.configure(p,settings)
+         local a=members[p]
+         local g=a and a.party
+-        if not g or not eligible(a) or g.list[1]~=a or settings.format=="1v3" then return false end
+-        for _,b in g.list do if not eligible(b) then return false end end
+-        if settings.format=="1v1" and #g.list>2 then return false end
+-        g.settings=table.freeze(table.clone(settings))
++        if not a or not a.created or not eligible(a) or (g and g.list[1]~=a)
++            or (settings.format~="1v1" and settings.format~="2v2")
++            or (env.formats and not table.find(env.formats,settings.format)) then return false end
++        for _,b in room(a) do if not eligible(b) then return false end end
++        if settings.format=="1v1" and g and #g.list>2 then return false end
++        -- The leader retains validated selectors while the immutable party
++        -- list is rebuilt. A leadership change never inherits consent.
++        a.settings=table.freeze(table.clone(settings))
++        if g then g.settings=a.settings end
+         resetReady(a)
+         refresh(a)
+         return true
+@@ -237,9 +247,11 @@
+     local function leave(a,disband)
+         local prior=room(a)
+         core.leave(a,disband)
+-        a.created=nil
++        a.created,a.settings=nil,nil
++        local leader=prior[1]
++        if leader~=a and leader.party and not disband then leader.party.settings=leader.settings end
+         for _,b in prior do
+-            if disband or b==a then b.created,b.hero=nil,nil end
++            if disband or b==a then b.created,b.hero,b.settings=nil,nil,nil end
+             if b~=a then env.refresh(b.player) end
+         end
+         for _,b in members do
+@@ -284,18 +296,22 @@
+             core.command(a,op,v.nonce)
+             if op=="accept" then
+                 if not a.party or leader.party~=a.party then return false end
++                a.party.settings=leader.settings
+                 a.created=true
+             else renew(a);env.refresh(leader.player) end
+         elseif op=="leave" or op=="disband" then
+             leave(a,op=="disband")
+         elseif op=="cancel" or op=="ready" and v.ready==false then
++            if not a.ready then return false end
+             core.command(a,"cancel")
+             renew(a)
++            if g.list[1]~=a then renew(g.list[1]) end
+         elseif op=="ready" then
+-            if v.ready~=true or not env.owned(p,v.hero) then return false end
++            if a.ready or v.ready~=true or not env.owned(p,v.hero) then return false end
+             a.hero=v.hero
+             core.command(a,"ready")
+             renew(a)
++            if g.list[1]~=a then renew(g.list[1]) end
+         elseif op=="start" or op=="queue" then
+             local seats={}
+             for _,b in g.list do
+@@ -314,11 +330,22 @@
+         local a=members[p]
+         if a then leave(a,false);members[p]=nil;changed=true end
+     end
++    -- Defer one refresh until all seats return from the same match or
++    -- reservation. Earlier snapshots can still see a busy teammate.
++    function api.returned(p)
++        local a=members[p]
++        if a and a.party then a.party.refreshPending=true end
++    end
+     function api.step()
+         local refreshLeaders=changed
+         changed=false
+         for _,a in members do
+-            if refreshLeaders and a.created and (not a.party or a.party.list[1]==a) then env.refresh(a.player) end
++            if a.party and a.party.refreshPending then
++                a.party.refreshPending=nil
++                refresh(a)
++            elseif refreshLeaders and a.created and (not a.party or a.party.list[1]==a) then
++                env.refresh(a.player)
++            end
+             if a.invite and not core.view(a).invite then a.invite=nil;renew(a);env.refresh(a.player) end
+         end
+     end
+--- a/SeriesHost.luau
++++ b/SeriesHost.luau
+@@ -268,6 +268,7 @@
+     local u = sessions[p]
+     if not u or u.departing or not repo:usable(u.account) then return end
+     stage(p, "lobby")
++    if party then party.returned(p) end
+     u.rosterRow = nil
+     if menuFirst then
+         u.x, u.y, u.angle = nil, nil, nil
+@@ -463,6 +464,7 @@
+             local u=sessions[p]
+             if u and u.transfer==job then
+                 u.transfer=nil
++                if party then party.returned(p) end
+                 if message and available(p) then notify(p,message);snapshot(p) end
+             end
+         end,
+@@ -493,10 +495,12 @@
+     return transfer.enqueue(v,seats,rules.id)
+ end
+ 
+-if menuFirst then
++-- With no approved human format the menu offers native invitations only.
++local roomCapabilities=menuFirst and combat:battleCapabilities()
++if roomCapabilities and (table.find(roomCapabilities.formats,"1v1") or table.find(roomCapabilities.formats,"2v2")) then
+     local module=root:FindFirstChild("PlazaParty",true) or game:GetService("ServerScriptService"):FindFirstChild("PlazaParty",true)
+     if module and module:IsA("ModuleScript") and type(require(module).menu)=="function" then
+-        party=require(module).menu({available=available,owned=owns,friends=friends,
++        party=require(module).menu({available=available,owned=owns,friends=friends,formats=roomCapabilities.formats,
+             refresh=function(p) if available(p) then snapshot(p) end end,
+             enqueue=if transfer and public then enqueue else nil,
+             start=function(v,seats) return matches.battle(v,seats) end})
