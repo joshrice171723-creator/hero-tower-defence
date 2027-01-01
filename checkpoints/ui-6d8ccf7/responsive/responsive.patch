@@ -1,0 +1,848 @@
+--- a/ArenaShell.luau
++++ b/ArenaShell.luau
+@@ -1132,9 +1132,9 @@
+                 return value
+             end
+             local left,right,up,down=key("left","Left"),key("right","Right"),key("up","Up"),key("down","Down")
+-            return {attack=key("attack").." / left click",heavy=key("heavy").." / right click",jump=key("jump"),guard=key("guard","E"),recover=key("special"),side=left.."/"..right,up=up,down=down,move=left.." · "..right.." · "..up.." · "..down,slots={key("Q"),key("E"),key("R"),key("T","T"),key("extra1")}}
+-        end
+-        return {attack="J / left click",heavy="K / right click",jump="Space",guard="E / Shift",recover="Q",side="A/D or left/right",up="W / up arrow",down="S / down arrow",move="WASD / arrows",slots={"1","2","3","4 / T","Y"}}
++            return {attack="left click / "..key("attack"),heavy="right click / "..key("heavy"),jump=key("jump"),guard=key("guard","E"),recover=key("special"),side=left.."/"..right,up=up,down=down,move=left.." · "..right.." · "..up.." · "..down,slots={key("Q"),key("E"),key("R"),key("T","T"),key("extra1")}}
++        end
++        return {attack="left click / J",heavy="right click / K",jump="Space",guard="E / Shift",recover="Q",side="A/D or left/right",up="W / up arrow",down="S / down arrow",move="WASD / arrows",slots={"1","2","3","4 / T","Y"}}
+     end
+     local function f(n) return string.format("%.1f",n or 0) end
+     local function weaponRef(k,m,mult)
+@@ -2131,6 +2131,8 @@
+         local function overview()
+             local w,h=math.floor(modal.AbsoluteSize.X),math.floor(modal.AbsoluteSize.Y)
+             if w<200 or h<220 then return end
++            local previous=guiService.SelectedObject
++            local returnTab=previous and previous.Name:match("^MoveDevice%d$")
+             if book.root then book.root:Destroy() end
+             book.markers=nil
+             local root=U.make("TextButton",modal,"MoveBook",{Size=UDim2.fromScale(1,1),
+@@ -2266,7 +2268,9 @@
+             local space=if tall then 10 elseif h>=680 then 6 else 5
+             local fillHeight=math.floor((listH-(#families-1)*space-4)/#families)
+             local railHeight=if wide then 74 else math.clamp(fillHeight,68,85)
+-            local rowH=math.max(fillHeight,if columns then railHeight elseif showNote then math.clamp(math.floor((listH+space)/5)-space,99,112) else 72)
++            -- Reserve both edge insets before choosing complete quick-guide rows.
++            local visible=math.clamp(math.floor((listH+space-4)/(91+space)),1,#families)
++            local rowH=math.max(fillHeight,if columns then railHeight else math.clamp(math.floor((listH+space-4)/visible)-space,91,112))
+             local y=2
+             local c=controlMap(book.device,kit)
+             local function cap(parent,label,xx,yy,bw,bh,accent)
+@@ -2292,12 +2296,12 @@
+                     if family.label=="NEUTRAL" then detail="Tap repeatedly to link the neutral combo." end
+                     local card=border(rect(list,"Featured_"..family.label,1,y,rw,rowH,navy),family.bright,7)
+                     BookArt.panel(card,family.bright)
+-                    local glyphSize=math.min(if columns then rowH-10 else rowH-29,if columns then math.clamp(math.floor(rw*(if tall then .122 else .089)),60,120) else math.floor(rw*.205))
++                    local glyphSize=math.min(if columns then rowH-10 else rowH-26,if columns then math.clamp(math.floor(rw*(if tall then .122 else .089)),60,120) else math.floor(rw*.237))
+                     local tileW=if columns then math.clamp(math.floor(rw*(if tall then .277 else .248)),171,272) else rw-10
+                     local tile=rect(card,"MoveIdentity",4,2,tileW,rowH-4,navy,1)
+                     local labelX=glyphSize+10
+                     local stripH=if columns then rowH-6 else 21
+-                    local stripW=if columns then tileW-labelX else math.min(tileW-labelX,math.max(134,(tileW-labelX)*.74))
++                    local stripW=if columns then tileW-labelX else math.max(66,tileW-labelX-math.clamp(math.floor(rw*.29),78,124))
+                     local strip=rect(tile,"Enamel",labelX,1,stripW,stripH,navy)
+                     U.round(strip,4)
+                     BookArt.ribbon(strip,stripW,stripH,family.bright,family.mid,family.dark,i==1)
+@@ -2312,7 +2316,7 @@
+                     end
+                     local neutral=i==1
+                     local familyColor=if neutral then navy else white
+-                    local labelW=stripW-(if columns then 19 else 22)
++                    local labelW=stripW-(if columns then 19 else 14)
+                     local titleH=if columns then math.floor(stripH*.34) else stripH
+                     local titleTop=if columns then math.floor(stripH*.17) else 1
+                     local familyTitle=text(tile,"Family",family.label,labelX+5,titleTop,labelW,titleH,if columns then 22 else 16,familyColor,mid,true)
+@@ -2357,15 +2361,17 @@
+                         local left=labelX+5
+                         local free=rw-left-7
+                         local nameTop=stripH+3
+-                        local noteH=if showNote then 23 else 0
+-                        local keyH=math.clamp(rowH-68,31,38)
++                        local noteH=if showNote then 21 else 0
++                        local keyH=math.clamp(rowH-66,29,39)
+                         local capY=rowH-noteH-keyH-4
+                         local nameH=capY-nameTop
+-                        text(card,"Name",name,left,nameTop,free*.61-3,nameH,19,white,nil,true)
+-                        text(card,"Damage",damage:gsub(" base damage",""),left+free*.61,nameTop,free*.39,nameH,15,family.bright,Enum.TextXAlignment.Right,true)
++                        text(card,"Name",name,left,nameTop,free,nameH,19,white,mid,true)
++                        text(card,"Damage",damage:gsub(" base damage",""),left+stripW+3,2,free-stripW-3,stripH,16,family.bright,Enum.TextXAlignment.Right,true)
+                         local keys=controlTokens(family,input)
+-                        local bw=(free-(#keys-1)*7)/#keys
+-                        for j,key in keys do cap(card,key,left+(j-1)*(bw+7),capY,bw,keyH,family.bright) end
++                        local usable=free-(#keys-1)*7
++                        local first=if #keys==1 then usable elseif keys[2]:find("click",1,true) then math.floor(usable*.43) else math.floor(usable*.5)
++                        cap(card,keys[1],left,capY,first,keyH,family.bright)
++                        if keys[2] then cap(card,keys[2],left+first+7,capY,usable-first,keyH,family.bright) end
+                         if showNote then text(card,"Note",detail,8,rowH-noteH-1,rw-16,noteH,14,rgb(219,234,255)) end
+                     end
+                     y+=rowH+space
+@@ -2394,7 +2400,9 @@
+                 text(root,"LiveGuideNotice","Match continues while reading.",x,footY-17,body,15,12,red,mid,true)
+             end
+             Luster.watch(root,false)
+-            if Input.PreferredInput==Enum.PreferredInput.Gamepad then guiService.SelectedObject=close end
++            if Input.PreferredInput==Enum.PreferredInput.Gamepad then
++                guiService.SelectedObject=(returnTab and root:FindFirstChild(returnTab)) or close
++            end
+         end
+         drawBook=function()
+             if book.closed then return end
+@@ -2563,7 +2571,7 @@
+                     local timing=if group=="GROUND" or group=="AIR" then "Pace" else "Cooldown"
+                     text(card,"Cooldown",if cd=="—" then "" else timing.."\n"..cd,rw-64,2,60,37,13,gold,center,true)
+                     local inset=border(rect(card,"InputInset",9,42,rw-18,31,navy,.12),accent,4)
+-                    local key=text(inset,"Input",input,3,0,rw-24,31,14,paper,center,true)
++                    local key=text(inset,"Input",input,3,0,rw-24,31,16,paper,center,true)
+                     local mouse=if input:find("left click",1,true) then "left" elseif input:find("right click",1,true) then "right" else nil
+                     inset.BackgroundColor3=Color3.new(1,1,1)
+                     BookArt.key(inset,key,rw-18,31,if #input<33 then mouse else nil)
+@@ -3524,13 +3532,13 @@
+                 if type(tokens)=="number" then table.insert(rows,{"icon-hero-token",tokens}) end
+                 if type(coins)=="number" then table.insert(rows,{"icon-gold-coin",coins}) end
+                 for i,row in rows do
+-                    local wide=cw>=146
++                    local wide=cw>=146 and (cw>=210 or (#tostring(tokens or 0)<=5 and #tostring(coins or 0)<=5))
+                     local rw=if wide then cw/#rows else cw
+                     local xx=if wide then (i-1)*rw else 0
+                     local yy=if wide then 7 else 4+(i-1)*19
+-                    local sz=if wide then 31 else 18
++                    local sz=if wide then 31 elseif cw<=80 and #tostring(row[2])>=7 then 14 else 18
+                     icon(wallet,row[1],sz,xx+6,yy)
+-                    text(wallet,"Amount"..i,row[2],xx+sz+10,yy,rw-sz-14,sz,if wide then 22 else 15,Finish.bright,nil,true)
++                    text(wallet,"Amount"..i,row[2],xx+sz+10,yy,rw-sz-14,sz,if wide then 22 else 15,Finish.bright,nil,true).TextWrapped=false
+                 end
+             end
+         end
+@@ -3565,7 +3573,12 @@
+             if callback then
+                 Finish.gild(b:FindFirstChild("Title"))
+                 Luster.bar(b,.48,.098,UDim2.new(.77,0,0,2),Finish.bright,.11,0,6)
+-                if i==1 then Finish.glint(b,modeW*.67,bh*.092,math.min(27,modeW*.068)) end
++                if i==1 then
++                    Finish.glint(b,modeW*.67,bh*.092,math.min(27,modeW*.068))
++                    local glow=Finish.facet(b,left-6,bh*.10,span+10,bh*.78,rgb(255,142,19),.81)
++                    Finish.shine(glow,0)
++                    Finish.shine(Finish.facet(b,left,bh*.90,span,2,Finish.bright,.04))
++                end
+             end
+             if not callback then
+                 local size=math.max(20,bh*.4)
+@@ -3597,6 +3610,10 @@
+             local by=navY+math.floor((i-1)/navCols)*53
+             local action=button(self,host,entry[1],"",bx,by,navCell,48,function() self:go(entry[3]) end)
+             Finish.secondary(action,i==1)
++            local accent=({Finish.bright,rgb(81,215,255),rgb(222,131,255),rgb(73,248,186)})[i]
++            local wash=Finish.facet(action,3,2,navCell-6,19,accent,.72)
++            Finish.shine(wash,0)
++            Finish.shine(Finish.facet(action,3,45,navCell-6,2,accent,.03))
+             local wide=navCell>=132
+             local sz=if wide then 30 else 21
+             icon(action,entry[4],sz,if wide then 7 else (navCell-sz)/2,if wide then 9 else 3)
+@@ -3753,7 +3770,10 @@
+                 else U.grad(photo,tone,panel,115) end
+                 local image=Finish.closeup(photo,innerW,photoH,code)
+                 U.round(image,7)
+-                if active then Luster.star(photo,.82,.044,13,Finish.bright,4) end
++                if active then
++                    Luster.star(photo,.82,.044,13,Finish.bright,4)
++                    BookArt.corners(photo,innerW,photoH,math.clamp(math.min(innerW,photoH)*.13,5,17))
++                end
+             else
+                 Finish.eclipse(photo,rgb(97,139,202))
+                 silhouette(surface(photo,"Outline",0,4,innerW,photoH-6),code)
+@@ -4050,7 +4070,9 @@
+             local x,y,portraitCenter=view.anchor(region,if battle then battle.node else 3)
+             local zoom=1
+             if bound==region.atlas then
+-                zoom=2.45
++                -- Open up the atlas around the landmark on tall screens. Keep
++                -- the tighter crop in the inspector where the scene is small.
++                zoom=if not battle and h>w then 2.12 else 2.45
+                 x,y=region.worldX,region.worldY
+                 if battle then x,y=battle.crop[1],battle.crop[2] end
+             elseif not battle then
+@@ -4063,6 +4085,24 @@
+             local ih=math.max(h,iw*9/16)
+             image.Size=UDim2.fromOffset(iw,ih)
+             image.Position=UDim2.fromOffset(math.clamp(w/2-iw*x,w-iw,0),math.clamp(h/2-ih*y,h-ih,0))
++            if not battle and bound==region.atlas then
++                -- The atlas already contains the terrain. Frame its focal area
++                -- with the authored biome tone, below roads and node controls.
++                local tone=region.tone
++                local accent=if tone and tone:match("^%x%x%x%x%x%x$") then
++                    rgb(tonumber(tone:sub(1,2),16),tonumber(tone:sub(3,4),16),tonumber(tone:sub(5,6),16)) else gold
++                local veil=rect(host,"AtlasAtmosphere",0,0,w,h,Finish.white)
++                veil.Active=false
++                local g=Finish.paint(veil,{{0,navy},{.19,accent},{.70,accent},{1,Finish.ink}},90)
++                g.Transparency=NumberSequence.new({
++                    NumberSequenceKeypoint.new(0,.32),NumberSequenceKeypoint.new(.18,.92),
++                    NumberSequenceKeypoint.new(.40,1),NumberSequenceKeypoint.new(.70,.98),
++                    NumberSequenceKeypoint.new(1,.29)})
++                for _,yEdge in {0,h-3} do
++                    local edge=rect(host,"AtlasRim",0,yEdge,w,3,Finish.white,.15)
++                    Finish.paint(edge,{{0,accent},{.32,gold},{.5,Finish.white},{.68,gold},{1,accent}},0)
++                end
++            end
+             -- Keep the illustrated stage preview clean; collision geometry
+             -- belongs in practice, not as floating debug strips on the menu.
+             if battle and key~=bound then
+@@ -4188,7 +4228,7 @@
+                 BorderSizePixel=0,Selectable=ready,Interactable=ready}),p.x-size/2,p.y-size/2,size,size)
+             b.ZIndex=if here then 4 else 3
+             local target=b
+-            if world and p.hx and size<48 then
++            if world and p.hx and size<=48 then
+                 local tx,ty=math.floor(p.hx-23.5),math.floor(p.hy-23.5)
+                 U.rect(target,tx,ty,48,48)
+                 target.ClipsDescendants=false
+@@ -4197,8 +4237,8 @@
+                 b.Active=false
+             end
+             local color=if here then light elseif done or boss then gold else muted
+-            local edge=if world then view.setting(b,size,here,done,ready) else color
+-            local margin=if world then size*.105 else 1
++            local edge=view.setting(b,size,here,done,ready)
++            local margin=size*(if world then .105 else .08)
+             local halo=U.round(rect(b,"Ring",margin,margin,size-2*margin,size-2*margin,navy,.04),size)
+             Finish.line(halo,here or done or boss,if here then 4 else 2,if here then 0 else .14)
+             if here then
+@@ -4209,7 +4249,7 @@
+             end
+             local badge=if done then "r3-campaign-node-cleared-256" elseif not ready then "r3-campaign-node-locked-256"
+                 elseif boss then "r3-campaign-node-boss-256" else "r2-campaign-node-ready-recut-256"
+-            local enamel=Art.image(if world then halo else b,badge,true)
++            local enamel=Art.image(halo,badge,true)
+             if world and not ready then enamel.ImageColor3=rgb(144,169,230) end
+             do
+                 local inset=math.floor(size*(if world then .184 elseif ready then .14 else .16))
+@@ -4240,10 +4280,10 @@
+                 local crown=size*.54
+                 Art.image(rect(b,"BossCrown",(size-crown)/2,-crown*.51,crown,crown*.70,navy,1),"r2-boss-crown",true)
+             end
+-            local token=math.clamp(size*.36,if world then 17 else 23,37)
+-            local num=U.round(rect(b,"Number",if world then -1 else -3,0,token,token,navy),token)
++            local token=math.clamp(size*.34,if world then 15 else 22,37)
++            local num=U.round(rect(b,"Number",if world then -3 else -2,if world then -2 else 0,token,token,navy),token)
+             Finish.pane(num,here or done or boss,64,if here then rgb(117,59,25) else rgb(21,37,82))
+-            text(num,"Ordinal",index,0,0,token,token,math.floor(token*.64),color,center,true)
++            text(num,"Ordinal",index,0,0,token,token,math.ceil(token*.68),if ready then color else paper,center,true)
+             if done then
+                 local stamp=U.round(rect(b,"Seal",size-token+2,size-token,token,token,navy),token)
+                 U.line(stamp,color,1.5,.08)
+@@ -4255,7 +4295,11 @@
+                 local tall=if world then p.textHeight or 25 elseif #label*8>wide-10 then 38 else 29
+                 local cap=border(rect(b,"Caption",(size-wide)/2+(p.labelShift or 0),p.captionY or size+7,wide,tall,navy,.04),color,6)
+                 Finish.pane(cap,here or done,67,if here then rgb(116,68,20) else rgb(21,42,83))
+-                if world then
++                if not world then
++                    Finish.shine(Finish.facet(cap,6,1,wide-12,1.5,edge,.14))
++                    Finish.facet(cap,1,tall*.5-3,6,6,edge,.03,45)
++                    Finish.facet(cap,wide-7,tall*.5-3,6,6,edge,.03,45)
++                else
+                     Finish.line(cap,here or done,if here then 1.9 else 1,.17,54)
+                     Finish.shine(Finish.facet(cap,3,0,wide-6,1.6,edge,.06))
+                     Finish.facet(cap,-1,tall*.5-2,4,4,edge,.04,45)
+@@ -4502,6 +4546,15 @@
+         local current=sheet()
+         local function add(host,start,stop,header)
+             local hh=stop-start+header
++            local last=current.parts[#current.parts]
++            if body.Name=="SettingsControls" and last and not last.pair and start==0 and last.a==0
++                and last.host.Position.Y.Offset==host.Position.Y.Offset
++                and last.host.Position.X.Offset~=host.Position.X.Offset and last.y+hh<=cap then
++                last.pair=true
++                table.insert(current.parts,{host=host,y=last.y,h=hh,a=start,b=stop,header=header,pair=true})
++                current.height=math.max(current.height,last.y+hh)
++                return
++            end
+             if current.height>0 and hh+current.height+8>cap then current=sheet() end
+             local y=if current.height==0 then 0 else current.height+8
+             table.insert(current.parts,{host=host,y=y,h=hh,a=start,b=stop,header=header})
+@@ -4539,7 +4592,7 @@
+         for _,part in shown.parts do
+             local host=part.host
+             host.Visible=true
+-            local x=math.floor((body.Size.X.Offset-host.Size.X.Offset)/2)
++            local x=if part.pair then host.Position.X.Offset else math.floor((body.Size.X.Offset-host.Size.X.Offset)/2)
+             U.rect(host,x,3+part.y+math.max(0,(cap-shown.height)*.5),host.Size.X.Offset,part.h)
+             if part.a==0 then continue end
+             for _,child in host:GetChildren() do
+@@ -4626,7 +4679,7 @@
+         local cleared=C.regionalClears(s)
+         local short=self.h<490
+         local zoomed=self.params.zoom==true
+-        local zoomW=if short or w<470 then 82 else 106
++        local zoomW=if short then 82 elseif w<470 then math.clamp(w-273,82,106) else 106
+         local counts=math.floor(cleared/5).." / "..#Stage.regions.." regions · "..cleared.." / 75 arenas"
+         local summary="LEVEL "..s.level.." / "..maxLevel
+         local pr=s.progress
+@@ -4647,12 +4700,14 @@
+             zoomX,zoomY=self.pad+w-zoomW,y+14
+             y+=84
+         end
+-        button(self,self.root,"MapZoom",if zoomed then "ZOOM OUT" else "ZOOM IN",zoomX,zoomY,zoomW,48,function()
++        local zoomButton=button(self,self.root,"MapZoom",if zoomed then "ZOOM OUT" else "ZOOM IN",zoomX,zoomY,zoomW,48,function()
+             self.params.zoom=not zoomed
+             self.scrolling=nil
+             self.scrollMemory=nil
+             self:draw()
+         end)
++        local zoomTitle=zoomButton:FindFirstChild("Title")
++        if zoomTitle then zoomTitle.TextWrapped=false end
+         local width,height,inspect=view.layout(w,y,true,battle,function(d) self:openRegional(d.regionId) end,if short then zoomW+6 else 0)
+         local mw=if zoomed then math.max(1120,width*1.52,height*16/9) else width
+         local mh=if zoomed then mw*9/16 else height
+@@ -4672,7 +4727,7 @@
+         -- On the overview only, separate the touch targets from their artwork.
+         -- The original map coordinates stay fixed. Pairwise displacement applies
+         -- to transparent hit zones, keeping the center of every medallion inside.
+-        if not zoomed and mw>=48 and mh>=48 and (mw<740 or mh<350) then
++        if not zoomed and mw>=48 and mh>=48 then
+             for _,p in pins do p.hx,p.hy=p.x,p.y end
+             for _=1,48 do
+                 local settled=true
+@@ -4704,7 +4759,7 @@
+                 if settled then break end
+             end
+         end
+-        local normal=math.clamp(math.min(mw*.074,mh*.15),26,85)
++        local normal=math.clamp(math.min(mw*(if mw<650 then .092 else .074),mh*.15),30,85)
+         for i,p in pins do
+             local nearest=math.huge
+             for j,q in pins do
+@@ -4713,6 +4768,15 @@
+             local size=if i==current then math.max(44,normal*1.23) else normal
+             p.size=math.floor(math.min(size,if i==current then nearest*1.07 else nearest*.84,
+                 2*math.min(p.y,mh-p.y,p.x,mw-p.x)-5))
++            -- Keep the square targets clear even on diagonal routes.
++            if not zoomed then
++                for _,q in pins do
++                    if q~=p then
++                        local reach=math.max(math.abs(q.x-p.x),math.abs(q.y-p.y))
++                        p.size=math.min(p.size,math.max(48,math.floor(reach-2)))
++                    end
++                end
++            end
+         end
+         -- Test above/below and lateral positions against the whole pin-set.
+         -- On compact overview, a crowded name lives in the inspector and zoom.
+@@ -4720,7 +4784,7 @@
+         for step=0,#pins-1 do
+             local i=(current-1+step)%#pins+1
+             local p=pins[i]
+-            local label=math.clamp(#Stage.regions[i].name*7.35+12,77,154)
++            local label=math.clamp(#Stage.regions[i].name*(if mw<510 then 6.65 else 7.35)+12,77,154)
+             local tall=if mw<650 or mh<350 then 22 else 24
+             local function try(dx,dy)
+                 local cx=math.clamp(p.x+dx,label/2+4,mw-label/2-4)
+@@ -4750,8 +4814,8 @@
+                     if try(dx,side) or try(-dx,side) then break end
+                 end
+             end
+-            if not p.label and mw>=700 then
+-                for _,lift in {12,24,34} do
++            if not p.label and (mw>=700 or mh>=345) then
++                for _,lift in (if mw>=700 then {12,24,34} else {8,16}) do
+                     for _,off in {0,-label*.44,label*.44} do
+                         if try(off,-close-lift) or try(off,close+lift) then break end
+                     end
+@@ -4982,8 +5046,10 @@
+         local room=self.h-top-actionH-gap-6
+         local stacked=self.portrait or (w<480 and room>=230) or self.h>self.w*.91
+         local compact=room<285 or w<670
+-        local over=(not stacked and room<228) or (stacked and room<195)
+-        local cap=if over then 46 elseif compact then 56 else 84
++        -- Keep the entire 16:9 deck visible above the mechanism cue, even
++        -- at 640x300. Overlay only when a separate caption cannot fit.
++        local over=(not stacked and room<153) or (stacked and room<195)
++        local cap=if over or room<228 then 46 elseif compact then 56 else 84
+         local pw=if stacked then math.min(w,math.max(100,math.floor((room-(if over then 0 else cap)-83)*16/9)+10))
+             else math.min(math.floor(w*.65),math.floor((room-10-(if over then 0 else cap))*16/9)+10)
+         local artH=(pw-10)*9/16
+@@ -5039,6 +5105,11 @@
+         local leadH=if coach then math.floor(cap*.57) else cap
+         local badge=if pw<310 then 0 else math.clamp(math.floor(leadH*.62),32,60)
+         local tx=if badge>0 then badge+25 else 7
++        -- Mount the clasp trim outside the changing image so it never
++        -- covers a ledge, and never stacks on repeated stage selections.
++        if pw>=300 and not over then
++            BookArt.corners(preview,pw,artH+10,math.clamp(pw*.028,9,21))
++        end
+         local number
+         if badge>0 then
+             local plate=border(rect(info,"StageNumber",12,(leadH-badge)/2,badge,badge,panel),gold,6)
+@@ -5188,6 +5259,30 @@
+         end
+         local action=button(self,self.root,"SelectStage",if selectW<140 then "SELECT" else "SELECT STAGE",selectX,footer,selectW,actionH,confirm,true)
+         Finish.primary(action)
++        -- Exit the last row directly to a live control. The final page
++        -- may have a short row, so use real IDs instead of empty slots.
++        local prev=self.root:FindFirstChild("Previous")
++        local nextPage=self.root:FindFirstChild("Next")
++        for id=first,last do
++            local tile=tiles[id].tile
++            local col=(id-first)%cols
++            if col>0 then tile.NextSelectionLeft=tiles[id-1].tile end
++            if col+1<cols and id<last then tile.NextSelectionRight=tiles[id+1].tile end
++            if id-cols>=first then tile.NextSelectionUp=tiles[id-cols].tile end
++            if id+cols<=last then
++                tile.NextSelectionDown=tiles[id+cols].tile
++            elseif math.floor((id-first)/cols)<math.floor((last-first)/cols) then
++                tile.NextSelectionDown=tiles[last].tile
++            else
++                tile.NextSelectionDown=if stacked then action elseif col==0 and page>1 then prev elseif page<total then nextPage else action
++            end
++            tile.SelectionGained:Connect(function()
++                if alive() then action.NextSelectionUp=tile end
++            end)
++        end
++        action.NextSelectionUp=tiles[selected].tile
++        prev.NextSelectionUp=tiles[first+math.floor((last-first)/cols)*cols].tile
++        nextPage.NextSelectionUp=tiles[last].tile
+         local label=action:FindFirstChild("Title")
+         if label then label.Font=Enum.Font.GothamBlack end
+         local keys=Input.InputBegan:Connect(function(key,used)
+@@ -5273,6 +5368,10 @@
+         if stack then
+             h=math.min(h,math.floor(viewport*(if practice then .46 else .56)))
+             if enemy and viewport<560 then rivalH=60 end
++            if enemy and w<500 and viewport>=620 then
++                rivalH=74
++                h=math.min(h,viewport-gap-rivalH-58-2*82-gap)
++            end
+             while rows>1 and viewport-h-gap-rivalH-58<rows*74 do rows-=1 end
+         end
+         local gridY=if stack then h+gap else 0
+@@ -5336,8 +5435,35 @@
+             local window=rect(f,"PortraitWindow",(bw-d)/2,(bh-d)/2,d,d,navy,1)
+             if unlocked then
+                 if bw>bh*1.92 or bh>bw+8 then Finish.tapestry(f,bw,bh,tint or rgb(56,86,148)) end
+-                U.rect(window,0,0,bw,bh)
+-                Finish.closeup(window,bw,bh,code)
++                -- Keep the team banner clear of the eyes, and let roster art
++                -- fill the space above its nameplate on tall mobile cards.
++                local team=name=="TeamPortrait"
++                local inset=if team then math.min(bh*.12,17) else 0
++                U.rect(window,0,inset,bw,bh-inset)
++                local portrait=Finish.closeup(window,bw,bh-inset,code)
++                if name=="Face" and bh>bw then portrait.Position=UDim2.fromOffset(0,0) end
++                if d>=50 then
++                    local active=code==selected and name~="RivalPortrait"
++                    local tone=if active then Finish.amber else tint or Finish.ice
++                    -- Recess the outer edges without tinting skin or weapons.
++                    local edge=Finish.facet(window,0,0,bw,bh-inset,Finish.white,0)
++                    Finish.paint(edge,{{0,tone},{.14,navy},{.86,navy},{1,tone}},0).Transparency=NumberSequence.new({
++                        NumberSequenceKeypoint.new(0,.28),NumberSequenceKeypoint.new(.045,.67),
++                        NumberSequenceKeypoint.new(.18,1),NumberSequenceKeypoint.new(.82,1),
++                        NumberSequenceKeypoint.new(.955,.67),NumberSequenceKeypoint.new(1,.28)})
++                    local base=Finish.facet(window,0,(bh-inset)*.63,bw,(bh-inset)*.37,navy,0)
++                    Finish.paint(base,{{0,Finish.white},{1,Finish.white}},90).Transparency=NumberSequence.new(1,.16)
++                    if active then
++                        local len=d*.27
++                        local y0=(bh-inset)*.67
++                        for _,side in {-1,1} do
++                            local mid=if side<0 then len*.34 else bw-len*.34
++                            Finish.shine(Finish.facet(window,mid-len*.5,y0,len,3,Finish.amber,.13,side*42))
++                            Finish.shine(Finish.facet(window,mid-len*.5,y0-3,len,1,Finish.white,.04,side*42))
++                        end
++                        Finish.glint(window,len*.37,y0-3,len*.34,1)
++                    end
++                end
+             else
+                 Finish.eclipse(window,rgb(106,136,193))
+                 silhouette(window,code)
+@@ -5518,7 +5644,12 @@
+         for _,code in locked do table.insert(order,code) end
+         local perPage=rows*cols
+         local total=math.ceil(#order/perPage)
++        -- Re-anchor the first visible hero when rotation changes the page size.
+         local page=math.clamp(p.page or 1,1,total)
++        if p.rosterCount and p.rosterCount~=perPage then
++            page=math.clamp(math.floor(((p.page or 1)-1)*p.rosterCount/perPage)+1,1,total)
++        end
++        p.page,p.rosterCount=page,perPage
+         local emblem=if right>=512 then 34 else 0
+         if emblem>0 then icon(grid,"icon-swords",emblem,3,rivalH+7) end
+         local labelW=right-151
+@@ -5795,7 +5926,7 @@
+         local wide=w>=760 or (self.h<450 and w>=594)
+         local gap=if w>=1050 then 12 elseif w>=520 then 10 else 8
+         local tabletPacks=featured and self.portrait and w>=700 and self.h>=875
+-        local cols=if tabletPacks then 2 elseif w>=700 or (wide and self.h<450) then 4 elseif w>=298 then 2 else 1
++        local cols=if tabletPacks then 2 elseif self.portrait and not featured and w>=650 and w<940 then 3 elseif w>=700 or (wide and self.h<450) then 4 elseif w>=298 then 2 else 1
+         local inner=w-6
+         local top=if wide then 61 else 114
+         local bannerH=if inner<425 then 67 else 54
+@@ -5803,7 +5934,7 @@
+         -- Budget complete rows before paginating. A short landscape screen gets
+         -- one full row instead of a second row behind the navigation bar.
+         local listSpace=self.h-top-55-6-(if heroTab then bannerH+gap else 0)
+-        local rows=if listSpace>=2*235+gap then 2 else 1
++        local rows=if heroTab and cols==2 and listSpace>=2*216+gap then 2 elseif self.portrait and cols==3 and listSpace>=3*266+2*gap then 3 elseif listSpace>=2*235+gap then 2 else 1
+         local count=cols*rows
+         local dock=(heroTab or extras) and wide and self.h<365
+         if extras then
+@@ -5862,11 +5993,19 @@
+                 if lit then navy elseif enabled then paper else muted)
+             return b
+         end
+-        local function change(key,page,code)
++        local function change(key,page,code,focus)
+             if shop then p.category=key else p.filter=key end
+             p.page,p.code=page or 1,code
++            p.shelfCount=nil
+             self.scrolling=nil
+             self:draw()
++            if focus and Input.PreferredInput==Enum.PreferredInput.Gamepad then
++                local target=self.root:FindFirstChild(focus)
++                if not target or not target.Selectable then
++                    target=self.root:FindFirstChild(if focus=="Previous" then "Next" else "Previous")
++                end
++                if target and target.Selectable then game:GetService("GuiService").SelectedObject=target end
++            end
+         end
+         local head=rect(self.root,"RosterSummary",x,3,w,if wide then 55 else 107,navy,1)
+         local backW=if w<300 then 52 else 74
+@@ -5906,6 +6045,10 @@
+             end
+         end
+ 
++        if p.shelfCount and p.shelfCount~=count then
++            p.page=math.floor(((p.page or 1)-1)*p.shelfCount/count)+1
++        end
++        p.shelfCount=count
+         if p.code and not featured and not extras then
+             for i,item in shown do
+                 if item.code==p.code then p.page=math.ceil(i/count) break end
+@@ -5915,8 +6058,8 @@
+         p.page=page
+         if pages>1 then
+             local bw=math.min(98,math.floor(w*.33))
+-            action(self.root,"Previous","‹ PREV",x,self.h-51,bw,page>1 and function() change(tab,page-1) end or nil)
+-            action(self.root,"Next","NEXT ›",x+w-bw,self.h-51,bw,page<pages and function() change(tab,page+1) end or nil)
++            action(self.root,"Previous","‹ PREV",x,self.h-51,bw,page>1 and function() change(tab,page-1,nil,"Previous") end or nil)
++            action(self.root,"Next","NEXT ›",x+w-bw,self.h-51,bw,page<pages and function() change(tab,page+1,nil,"Next") end or nil)
+             caption(self.root,"Page",page.." / "..pages,x+bw,self.h-51,if dock then 55 else w-bw*2,48,15,sun)
+         end
+         local sc=self:scroll("Cards",x,top,w,view,view)
+@@ -6048,7 +6191,7 @@
+                     if spec then
+                         Medals.pack(card,cw,titleH+5,detailY-5,row.key,edge)
+                     end
+-                    local size=math.min(cw*.85,detailY-titleH-4)*(if spec then .753 else .88)
++                    local size=math.min(cw*.85,detailY-titleH-4)*(if spec then .89 else .88)
+                     art(card,if spec then spec[2] else extraArt[row.key] or "r2-gift-512",
+                         (cw-size)/2,(titleH+detailY-size)/2,size,size,true)
+                 end
+@@ -6602,39 +6745,45 @@
+         if wash then wash.BackgroundTransparency=if won then .095 elseif lost then .46 else .38 end
+         local center=Enum.TextXAlignment.Center
+         local bright=rgb(255,220,135)
+-        local short=h<465 or (self.portrait and h<640)
++        local pocket=h<340
++        local short=h<530 or (self.portrait and (h<640 or (#cards>=4 or p.chest) and h<755))
++        local tallTablet=w>=590 and h>=w*1.12 and h>=800
+         local wide=w>=590 or (not self.portrait and w>=465)
+         local contentW=math.min(w-2*self.pad,if won then 1280 else 1060)
+         local left=(w-contentW)/2
+         local gap=if short then 5 else 12
+-        local headH=if short then 52 else math.clamp(math.floor(h*.18),88,148)
++        local headH=if pocket then 41 elseif short then 52 else math.clamp(math.floor(h*.18),88,148)
+         local hasRoute=p.kind=="campaign" or mastery or (scenario and won) or unlockPending
+         local stacked=not wide and hasRoute
+         local buttonH=if short or not wide then 48 else 60
+         local fixedChest=p.chest and not wide and h>=475
+         local yy=h-buttonH-(if stacked then 54 else 0)-6
+         local viewport=yy-6-(if fixedChest then 54 else 0)
+-        local tipH=if not tip then 0 elseif contentW<390 then 56 elseif short then 33 else 52
+-        local rowH=if short then 55 else 99
+-        local split=#cards>=4 and (w<600 or not wide)
++        local tipH=if not tip then 0 elseif contentW<390 then 56 elseif pocket then 29 elseif short then 33 else 52
++        local rowH=if pocket then 49 elseif short then 55 else 99
++        local split=#cards>=4 and not wide
+         local metricH=if #cards==0 then 0 elseif split then rowH*2 else rowH
+-        local progressH=if not progress then 0 elseif short then 31 else 49
+-        local rewardLine=if short then 33 else 72
++        local progressH=if not progress then 0 elseif pocket then 26 elseif short then 31 else 49
++        local rewardLine=if pocket then 29 elseif short then 33 else 72
+         local rewardH=rewardLine+progressH+(if p.chest and not fixedChest then 55 else 0)
+         local showHero=lead~=nil or #unlocks>0
+-        local trio=wide and won and lead and #unlocks>0 and w>=800 and not short
+-        local inline=lost and w>=850 and #cards>0 and #cards<=3 and not p.chest and not short
++        local trio=wide and not tallTablet and won and lead and #unlocks>0 and w>=800 and not short
++        local inline=lost and not tallTablet and w>=850 and #cards>0 and #cards<=3 and not p.chest and not short
+         local statsH=if inline then math.max(148,rewardH+16) else rewardH+(if trio then 0 else metricH)
+         local extra=tipH+(if trio then metricH+gap else 0)
+         local free=viewport-headH-extra-2*gap
+-        local artH=if not showHero then 0 elseif wide then math.clamp(free,if short then 108 else 178,if won then 480 else 286)
+-            else math.clamp(free-statsH-gap,if short then 115 else 166,if won then 306 else 205)
+-        local mainH=if wide then math.max(statsH,artH) elseif showHero then artH+gap+statsH else statsH
++        -- In portrait, give the fighters the full row and put the report below.
++        local sideBySide=wide and not tallTablet
++        local room=free-(if sideBySide then 0 else statsH+gap)
++        local artLimit=if tallTablet then 512 elseif sideBySide then (if won then 480 else 340)
++            else math.min(contentW+42,if won then 374 else 325)
++        local artH=if showHero then math.clamp(room,if short then 76 else 110,artLimit) else 0
++        local mainH=if sideBySide then math.max(statsH,artH) elseif showHero then artH+gap+statsH else statsH
+         local bodyH=headH+mainH+extra+2*gap
+         local sc=self:scroll("ResultBody",left,0,contentW,viewport,math.max(bodyH,viewport))
+         sc.Selectable=bodyH>viewport
+         local top=math.max(0,math.floor((viewport-bodyH)*.48))
+-        if lost and wide and viewport-bodyH>gap*2 then yy=top+bodyH+gap end
++        if (lost or tallTablet) and wide and viewport-bodyH>gap*2 then yy=top+bodyH+gap end
+         local y=top+headH+gap
+         local function plate(name,x,py,bw,bh)
+             local host=rect(sc,name,x,py,bw,bh,navy,.09)
+@@ -6687,18 +6836,19 @@
+         local unlockRail
+         local function gallery(codes,x,py,bw,bh,earned)
+             local count=#codes
++            -- Keep the unlock title attached even when a narrow gallery is height-rich.
+             local labelH=if earned then (if short then 19 else 31) else 0
+             local lineH=if short then 22 else 37
+             local caption=if count==1 then "HERO UNLOCKED" else count.." HEROES UNLOCKED"
+-            if earned then
+-                local heading=text(sc,"HeroUnlocked",caption,x,py,bw,labelH,if short then 14 else 21,bright,center,true)
+-                heading.TextStrokeTransparency=.12
+-                Finish.gild(heading)
+-            end
+             local cols=math.min(count,math.clamp(math.floor(bw/120),1,3))
+             local cell=math.floor(bw/cols)
+             local size=math.min(cell-8,bh-labelH-lineH-6,440)
+             local portraitY=(bh-labelH-lineH-size-4)/2
++            if earned then
++                local heading=text(sc,"HeroUnlocked",caption,x,py+math.max(0,portraitY-4),bw,labelH,if short then 14 else 21,bright,center,true)
++                heading.TextStrokeTransparency=.12
++                Finish.gild(heading)
++            end
+             if count==1 and size>=85 and (won or lost) then
+                 local cx=x+bw*.5
+                 local cy=py+labelH+portraitY+size*.5
+@@ -6783,6 +6933,15 @@
+             local mid=contentW-2*(statsW+gap+6)
+             gallery({lead},statsW+gap+6,y,mid,artH,false)
+             gallery(unlocks,contentW-statsW-6,y,statsW,artH,true)
++        elseif showHero and tallTablet then
++            statsY=y+artH+gap
++            local pair=won and lead and #unlocks>0
++            local width=if pair then math.floor((contentW-gap-12)/2) else contentW-12
++            if pair then
++                -- Align the portrait baselines and reserve a shared title gutter.
++                gallery({lead},6,y+31,width,artH-31,false)
++            end
++            gallery(if #unlocks>0 then unlocks else {lead},contentW-width-6,y,width,artH,#unlocks>0)
+         elseif showHero then
+             local artW=if wide then math.min(artH+(if won then 65 else 12),math.floor(contentW*(if won then .43 else .30))) else contentW-12
+             local artX=6
+@@ -6819,7 +6978,7 @@
+             local report=if trio then plate("BattleReport",(contentW-bw)/2,y+mainH+gap,bw,metricH) else stats
+             local baseY=if trio then 0 elseif inline then (statsH-metricH)/2 else rewardLine+progressH
+             if inline then rect(stats,"RewardDivider",rewardW,14,1,statsH-28,gold,.30) end
+-            local columns=if split then 2 else #cards
++            local columns=if split then math.ceil(#cards/2) else #cards
+             for i,row in cards do
+                 local line=math.floor((i-1)/columns)
+                 local cell=(bw-16)/math.min(columns,#cards-line*columns)
+@@ -6834,7 +6993,7 @@
+                     icon(stat,row[3],size,(cell-4-size)/2,5)
+                 end
+                 text(stat,"Value",row[2],1,size+4,cell-6,if short then 26 else 34,if short then 22 else 31,paper,center,true)
+-                text(stat,"MetricName",row[1],0,if short then 29 else 68,cell-4,21,if short then 13 else 15,Finish.ice,center,true)
++                text(stat,"MetricName",row[1],0,if short then 29 else 68,cell-4,if pocket then 19 else 21,if short then 13 else 15,Finish.ice,center,true)
+             end
+         end
+         local chestButton
+@@ -7018,7 +7177,7 @@
+         local w=self.w-2*self.pad
+         local rail=w>=652 and self.h-y>=272
+         local gap=10
+-        local railW=if rail then math.clamp(math.floor(w*.18),162,226) else w
++        local railW=if rail then math.clamp(math.floor(w*(if self.portrait then .26 else .18)),162,226) else w
+         local tabH=if rail then math.clamp(math.floor((self.h-y-36)/7),48,70) else 48
+         local wrapTabs=not rail and w<260
+         local navH=if rail then 5*tabH+24 elseif wrapTabs then 100 else tabH
+@@ -7075,12 +7234,13 @@
+         if rail and self.h-y-navH>164 then
+             local hero=teamFor(self.ctx.state,"smash")[1]
+             if hero and own(self.ctx.state,hero) then
+-                local h=math.min(railW+24,self.h-y-navH-18)
++                local h=math.min(railW+46,self.h-y-navH-18)
+                 local mount=rect(self.root,"LeadPortrait",self.pad+3,y+navH+7,railW-6,h,navy,.04)
+                 Ornament.frame(mount,gold,false,true)
+                 Finish.pane(mount,true)
+                 local face=rect(mount,"Face",7,7,railW-20,h-14,navy,1)
+-                Art.image(face,Art.key(hero))
++                Finish.closeup(face,railW-20,h-14,hero)
++                BookArt.corners(mount,railW-6,h,17)
+                 local strip=rect(mount,"Caption",7,h-43,railW-20,36,navy,.09)
+                 Finish.pane(strip,true,47,rgb(53,74,137))
+                 text(strip,"LeadName",C.names[hero],5,0,railW-30,36,17,paper,center,true)
+@@ -7116,6 +7276,12 @@
+         local targets={}
+         local cancel,capturing,prompt
+         local function connectFocus()
++            -- Resolve positions after deck pagination and keyboard remapping.
++            for _,item in targets do
++                local b=item.button
++                item.x=b.Parent.Position.X.Offset+b.Position.X.Offset+b.Size.X.Offset/2
++                item.y=b.Parent.Position.Y.Offset+b.Position.Y.Offset
++            end
+             local first
+             for _,a in targets do
+                 local b=a.button
+@@ -7136,7 +7302,7 @@
+                     elseif dy>0 and vertical<d then down,d=other.button,vertical end
+                 end
+                 b.NextSelectionUp=up or activeTab
+-                b.NextSelectionDown=down or b
++                b.NextSelectionDown=down or self.root:FindFirstChild("DeckNext") or b
+                 b.NextSelectionLeft=left or activeTab
+                 b.NextSelectionRight=right or b
+             end
+@@ -7649,6 +7815,12 @@
+             local inventory=if large then math.max(140,w*.24) else 0
+             local tw=w-tx-inventory-btn-30
+             local x=if large then tx+tw+8 else 9
++            if e.chests>0 then
++                local socket=U.round(rect(chest,"StockSeal",x,chestH/2-sz/2,sz,sz,navy),sz)
++                Finish.pane(socket,true,65,rgb(137,75,15))
++                Finish.line(socket,true,1.5,.08)
++                Finish.glint(socket,sz*.74,sz*.1,math.min(14,sz*.19))
++            end
+             icon(chest,"icon-chest",sz,x,(chestH-sz)/2)
+             local title=if large then "DAILY BONUS CHEST" else "CHESTS   ·   "..e.chests
+             text(chest,"ChestTitle",title,tx,10,tw,26,19,light,nil,true).Font=Enum.Font.GothamBlack
+@@ -7659,7 +7831,11 @@
+             rect(chest,"Track",tx,cy-3,mw,6,rgb(45,69,100))
+             for i=1,3 do
+                 local edge=if i<=count then light else rgb(89,119,161)
+-                rect(chest,"ClaimStep"..i,tx+(i-1)*mw/3,cy-3,mw/3,6,edge)
++                local step=rect(chest,"ClaimStep"..i,tx+(i-1)*mw/3,cy-3,mw/3,6,edge)
++                if i<=count then
++                    step.BackgroundColor3=Finish.white
++                    Finish.paint(step,Finish.sun)
++                end
+                 facet(chest,tx+i*mw/3-5,cy,11,edge)
+             end
+             text(chest,"QuestCount",count.."/3",tx+mw+4,cy-12,43,24,15,light,mid,true)
+@@ -9186,7 +9362,8 @@
+             local r=math.floor((i-1)/columns)
+             local n=math.min(columns,count-r*columns)
+             local tx=right+(spread-n*tileW-(n-1)*10)/2+(i-1)%columns*(tileW+10)
+-            local tile=rect(card,"ReceiptItem"..i,tx,rowY+r*(tileH+10),tileW,tileH,navy,.04)
++            local tile=rect(card,"ReceiptItem"..i,tx+tileW/2,rowY+r*(tileH+10)+tileH/2,tileW,tileH,navy,.04)
++            tile.AnchorPoint=Vector2.new(.5,.5)
+             Ornament.frame(tile,gold,false,true)
+             local sz=math.min(tileW*.68,if tileH<115 then tileH*.33 elseif tileH<165 then tileH*.43 else tileH*.50)
+             Finish.pane(tile,true,69,if item.spent then Finish.night elseif item.icon=="icon-gold-coin" then rgb(121,62,19) else rgb(67,53,148))
+@@ -9196,7 +9373,13 @@
+             local titleY=if tiny then 1 else sz+8
+             local lead=if tiny then math.floor(tileW*.28) else 10
+             if tiny then amountH=math.floor(tileH*.48) end
+-            if not tiny then Medals.reward(tile,tileW,tileH,sz) end
++            if not tiny then
++                Medals.reward(tile,tileW,tileH,sz)
++                if not item.spent then
++                    BookArt.corners(tile,tileW,tileH,math.min(17,tileH*.12))
++                    Finish.glint(tile,tileW/2+sz*.38,9,math.min(15,sz*.23))
++                end
++            end
+             icon(tile,item.icon,sz,if tiny then 6 else (tileW-sz)/2,if tiny then 4 else 8)
+             text(tile,"RewardAmount",if item.spent then item.amount.." USED" elseif item.amount then "+"..item.amount else "UNLOCKED",lead,titleY,tileW-lead-6,amountH,
+                 if item.spent then 19 elseif item.amount then 40 else 16,Ornament.palette.light,center,true)
+@@ -9254,8 +9437,10 @@
+         local function live()
+             return skip.Parent and card.Parent and sc.Parent and self.lobby and not self.dead and self.page=="rewardReceipt"
+         end
++        local arrival={}
+         local function settle()
+             if not live() then return end
++            for _,scale in arrival do scale:Destroy() end
+             for _,part in loot do part.Visible=true end
+             mount.Visible=true
+             -- Supersede in-flight tweens on early skip.
+@@ -9279,7 +9464,9 @@
+         mount.Visible=false
+         card:SetAttribute("Reveal","turn")
+         local function play()
+-            U.playUI("launch-whoosh.wav",.59,1,"result")
++            local started=os.clock()
++            -- Leave headroom for the chime. Skip a stale impact after a stalled frame.
++            if not Sound.isMuted() then U.playUI("launch-whoosh.wav",.48,1,"result") end
+             closed.ScaleType=Enum.ScaleType.Stretch
+             closed.Size=UDim2.fromScale(1,.76)
+             closed.Position=UDim2.fromScale(0,.12)
+@@ -9299,7 +9486,9 @@
+                 Luster.light(layer,.49,.46,1.28,.29,Finish.bright,2)
+             end)
+             after(.41,function()
+-                U.playUI("hit-heavy-punchy-alt.wav",.44,2,"result")
++                if os.clock()-started<.51 and not Sound.isMuted() then
++                    U.playUI("hit-heavy-punchy-alt.wav",.36,2,"result")
++                end
+                 mount.Visible=true
+                 local pop=U.make("UIScale",mount,"OpeningScale",{Scale=.72})
+                 ease(pop,.22,{Scale=1},Enum.EasingStyle.Back)
+@@ -9318,8 +9507,15 @@
+                 if line then ease(line,.18,{BackgroundTransparency=1}) end
+             end)
+             after(.555,function()
+-                U.playUI("level-up.wav",.69,2,"result")
+-                for _,part in loot do part.Visible=true end
++                if not Sound.isMuted() then U.playUI("level-up.wav",.69,2,"result") end
++                for _,part in loot do
++                    part.Visible=true
++                    if part.Name:sub(1,11)=="ReceiptItem" then
++                        local scale=U.make("UIScale",part,"RewardArrival",{Scale=.84})
++                        table.insert(arrival,scale)
++                        ease(scale,.17,{Scale=1},Enum.EasingStyle.Back)
++                    end
++                end
+                 card:SetAttribute("Reveal","reward")
+             end)
+             after(.76,settle)
+--- a/SeriesClient.luau
++++ b/SeriesClient.luau
+@@ -560,16 +560,20 @@
+                         NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(.38,.53),
+                         NumberSequenceKeypoint.new(.68,.68),NumberSequenceKeypoint.new(1,.06)
+                     })
+-                    local cx=if portrait then (if first then .303 else .697) else (if first then .42 else .58)
+-                    local d=math.min(sw*(if portrait then .549 else .734),sh*(if portrait then .637 else .519))
+-                    local cy=if portrait then .447 else .381
++                    -- A solo duel has no reserve column. Keep both leads on the crest axis.
++                    local soloPortrait=portrait and #data.codes[1]==1 and #data.codes[2]==1
++                    local cx=if soloPortrait then .5 elseif portrait then (if first then .303 else .697) else (if first then .42 else .58)
++                    local soloLandscape=not portrait and #data.codes[i]==1
++                    local d=math.min(sw*(if soloPortrait then .68 elseif portrait then .549 else .734),
++                        sh*(if portrait then .637 elseif soloLandscape then .619 else .519))
++                    local cy=if portrait then .447 elseif soloLandscape then .438 else .381
+                     Duel.field(side,cx*sw,cy*sh,d,edge,first)
+                     local team=panel(side,"TeamBanner",cx-.255,.026,.51,.076,tint,edge)
+                     names[i]=title(team,"TeamName",teamName(i),.035,.07,.93,.86,32,white)
+                     portraitAt(side,"LeadPortrait",code,cx*sw,cy*sh,d,edge)
+-                    local plateW=if portrait then .568 else .695
+-                    local nameY=if portrait then .778 else .650
+-                    local plate=panel(side,"Nameplate",cx-plateW/2,nameY,plateW,if portrait then .18 else .12,tint,gold)
++                    local plateW=if soloPortrait then .762 elseif portrait then .568 elseif soloLandscape then .576 else .695
++                    local nameY=if portrait then .778 elseif soloLandscape then .772 else .650
++                    local plate=panel(side,"Nameplate",cx-plateW/2,nameY,plateW,if portrait then .18 elseif soloLandscape then .162 else .12,tint,gold)
+                     title(plate,"Rank","LEAD",.05,.02,.90,.30,16,gold)
+                     title(plate,"HeroName",if known(code) then string.upper(C.names[code]) else "UNREVEALED",
+                         .035,.31,.93,.64,37,white)
+@@ -599,8 +603,8 @@
+                         NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,.02),NumberSequenceKeypoint.new(1,1)
+                     })
+                 end
+-                local crest=U.at(U.box(sides,"Brand",nil,1),if portrait then .019 else .393,
+-                    if portrait then .417 else .017,if portrait then .266 else .214,if portrait then .088 else .189)
++                local crest=U.at(U.box(sides,"Brand",nil,1),if portrait then .012 else .393,
++                    if portrait then .417 else .017,if portrait then .305 else .214,if portrait then .088 else .189)
+                 Art.image(crest,logoKey,true)
+                 local badge=if portrait then math.min(width*.261,height*.116) else math.min(width*.209,height*.348)
+                 local mark=U.rect(U.box(sides,"Versus",nil,1),width*.5-badge/2,height*(if portrait then .453 else .398)-badge/2,badge,badge)
