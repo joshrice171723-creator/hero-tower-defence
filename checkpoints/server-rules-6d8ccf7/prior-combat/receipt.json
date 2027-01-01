@@ -1,0 +1,41 @@
+{
+  "baseline": "8b054827bc7870da2717a803c0021405e265dde65b0e0178c6ddb3d11810b013",
+  "final_sha256": "26c59f086d3a46f37f27677971a0257517555b538dc483c3165d9dd401953d32",
+  "file": "Hero Smash Arena - 75 Arenas Combat PRIVATE.rbxl",
+  "bytes": 100892440,
+  "chunks": 1074,
+  "changed_chunk": 487,
+  "slots": 2475,
+  "changed": {
+    "RingEngine": {
+      "slot": 1801,
+      "class_id": 29,
+      "old_sha256": "7f7246d74763b32b2c170c0574885d57437d711776a559c48c0104e4d571a44b",
+      "new_sha256": "5d1f9476ecadd876b1d1dcbc0bb0949d4926945790e5c4d80e187ce55de99348",
+      "delta": 4960
+    },
+    "RingSessions": {
+      "slot": 2432,
+      "class_id": 29,
+      "old_sha256": "55faecc3d6a6eb9649d4547d31335befe6b93aa3228258ac2c258521375caaa8",
+      "new_sha256": "9dccc071f38e3835871b9ed8d552a22f3046d31dd36c9a35b48eacb0e3197e74",
+      "delta": 526
+    },
+    "RingView": {
+      "slot": 1111,
+      "class_id": 29,
+      "old_sha256": "1c42d5ba4023b35ac8854ceec57b54ffab8b2e372909f2a2705626be00d333cf",
+      "new_sha256": "c5c5657c39fd7d96bff8283490d186ede2493c5255b49831ee5d550fd799879b",
+      "delta": 7544
+    },
+    "RingSkills": {
+      "slot": 1108,
+      "class_id": 29,
+      "old_sha256": "69a300f13de630c9dd139e7f6b6251386737e82d6c32ee139ab6f3669f8550fa",
+      "new_sha256": "e4f543f9370d77e4e0dd2f1bcaeacf718b7ec195072cf10ab0176b68354ebab0",
+      "delta": 258
+    }
+  },
+  "diff_forward_reverse": "PASS",
+  "all_chunks_decoded": true
+}
