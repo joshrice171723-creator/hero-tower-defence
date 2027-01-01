@@ -1,0 +1,29 @@
+COMPILES RingEngine
+COMPILES RingMechanics
+COMPILES RingStage
+COMPILES RingView
+ASSERTIONS/MAX ACTIVE SEGMENTS [ 164936, 24 ]
+COMPILES RingEngine
+COMPILES RingSessions
+COMPILES ArenaCombat
+COMPILES RingView
+COMPILES RingClient
+safe initial drop positions on 91 of 92 arenas (others conservatively skipped)
+ascent drop windows / followed full descent	7	6
+assertions [ 1831 ]
+COMPILES RingEngine
+COMPILES RingSessions
+COMPILES RingStage
+COMPILES RingView
+pilot	18	5	96	1899	3	0
+pilot	19	7	80	2420	3	1
+pilot	20	9	88	1668	3	0
+pilot	21	7	84	2420	3	1
+pilot	22	8	92	2420	3	1
+pilot	23	6	92	2214	3	0
+pilot	24	7	84	1949	3	0
+pilot	25	7	88	2420	3	1
+pilot	26	8	92	2420	3	2
+pilot	27	7	80	2420	3	3
+trellis shot	true	0	-25	-14	attack	0	nil
+assertions [ 44229 ]

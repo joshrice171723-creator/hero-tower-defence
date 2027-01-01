@@ -1,0 +1,8 @@
+MAP 23 12 612 12 Rivergate Steps
+MAP 24 14 714 14 Floodgate Terrace
+MAP 25 13 663 13 Ferry Crossing
+MAP 26 14 714 14 Cascade Gust
+MAP 27 14 714 14 Sluice Bastion
+GRIPS maps heroes validLips turnedGrabs handAnchors groundedWarnings 5 51 67 3417 3417 67
+BOT exits climb springs jumps 65 0 2
+BOT mirrored approaches exits easy medium hard 1530 1530 510 510 510
