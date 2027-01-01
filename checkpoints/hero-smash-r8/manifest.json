@@ -1,0 +1,799 @@
+{
+  "place_sha256": "a14bff9c5ea0b553962abc23893dd7cacb250660394996a786fd150426f30a42",
+  "total_source_slots": 2475,
+  "exported": 88,
+  "source": [
+    {
+      "name": "SeriesClient",
+      "class": "LocalScript",
+      "slot": 0,
+      "class_id": 24,
+      "file": "source/SeriesClient-24-0.luau",
+      "bytes": 37948,
+      "sha256": "f78cdf4ceb719f255ed6b12a78a9ac46f30a23023dd05862a79f11d431ad5225"
+    },
+    {
+      "name": "ArenaArt",
+      "class": "ModuleScript",
+      "slot": 0,
+      "class_id": 29,
+      "file": "source/ArenaArt-29-0.luau",
+      "bytes": 1751034,
+      "sha256": "bf43833dc174047d4a56a558a84c5d007e249bc69f2ba19029f1317494ce8650"
+    },
+    {
+      "name": "ArenaExit",
+      "class": "ModuleScript",
+      "slot": 1,
+      "class_id": 29,
+      "file": "source/ArenaExit-29-1.luau",
+      "bytes": 3056,
+      "sha256": "279cc96d468ec57499c4f0363aba82f9fe9d04c66d71d613003f15ad7303d33f"
+    },
+    {
+      "name": "ArenaLoadout",
+      "class": "ModuleScript",
+      "slot": 33,
+      "class_id": 29,
+      "file": "source/ArenaLoadout-29-33.luau",
+      "bytes": 32426,
+      "sha256": "07d9b72c78986ba0f31cae4d0482ea2a8c449afee129ec152a53bfa96abe4376"
+    },
+    {
+      "name": "ArenaShell",
+      "class": "ModuleScript",
+      "slot": 34,
+      "class_id": 29,
+      "file": "source/ArenaShell-29-34.luau",
+      "bytes": 368617,
+      "sha256": "55ad801182179d429a3c83f10e7a05929b0ec2d80d899e19117a1203abd45a32"
+    },
+    {
+      "name": "ArenaAvatar",
+      "class": "ModuleScript",
+      "slot": 35,
+      "class_id": 29,
+      "file": "source/ArenaAvatar-29-35.luau",
+      "bytes": 23273,
+      "sha256": "c0b2a08dfc06112cfea4e49dd7f49b4e7d10f719d9994ed9a226f875a18ebd5a"
+    },
+    {
+      "name": "ArenaShop",
+      "class": "ModuleScript",
+      "slot": 36,
+      "class_id": 29,
+      "file": "source/ArenaShop-29-36.luau",
+      "bytes": 39186,
+      "sha256": "f27961bed294f53dc7cad8a52d35b268ea88557979d0376c06fceebb0dbfd521"
+    },
+    {
+      "name": "ArenaAwards",
+      "class": "ModuleScript",
+      "slot": 38,
+      "class_id": 29,
+      "file": "source/ArenaAwards-29-38.luau",
+      "bytes": 13764,
+      "sha256": "8134cde48dbdb829730b771e3fdcc5709e77521c16d5c517c7ff4d11a1cc3929"
+    },
+    {
+      "name": "ArenaCampaign",
+      "class": "ModuleScript",
+      "slot": 39,
+      "class_id": 29,
+      "file": "source/ArenaCampaign-29-39.luau",
+      "bytes": 8497,
+      "sha256": "fe9f224491e3dc2249c0e44d90fc4818552010b8a07f7f58b589b3acb845b811"
+    },
+    {
+      "name": "ArenaCircuit",
+      "class": "ModuleScript",
+      "slot": 40,
+      "class_id": 29,
+      "file": "source/ArenaCircuit-29-40.luau",
+      "bytes": 8072,
+      "sha256": "ad67ec5a4f04548c579c70ae9476a3c3cb958cedd0622cef65c149b626a7102b"
+    },
+    {
+      "name": "ArenaInterface",
+      "class": "ModuleScript",
+      "slot": 41,
+      "class_id": 29,
+      "file": "source/ArenaInterface-29-41.luau",
+      "bytes": 5039,
+      "sha256": "d9cab30c1916ba1e674bc1c4722cfcfc43c6b088be379cb42ed32139d4e88bea"
+    },
+    {
+      "name": "ArenaPanels",
+      "class": "ModuleScript",
+      "slot": 42,
+      "class_id": 29,
+      "file": "source/ArenaPanels-29-42.luau",
+      "bytes": 14750,
+      "sha256": "a88d09bb02db4d95b716f2ada97bd38cdc73130f5c52a8e6968e0cc9b5133b59"
+    },
+    {
+      "name": "ArenaVersus",
+      "class": "ModuleScript",
+      "slot": 43,
+      "class_id": 29,
+      "file": "source/ArenaVersus-29-43.luau",
+      "bytes": 24666,
+      "sha256": "594fa206c2aff9668e14ca6367b14061b38760a3201fad76396a3d085e48243c"
+    },
+    {
+      "name": "ArenaTower",
+      "class": "ModuleScript",
+      "slot": 44,
+      "class_id": 29,
+      "file": "source/ArenaTower-29-44.luau",
+      "bytes": 17460,
+      "sha256": "334e9c5b202a820c8583249e41dc11fad624deb8a75c4763e647fd7da309c59b"
+    },
+    {
+      "name": "ArenaChoreography",
+      "class": "ModuleScript",
+      "slot": 71,
+      "class_id": 29,
+      "file": "source/ArenaChoreography-29-71.luau",
+      "bytes": 14253,
+      "sha256": "a81c11c2332df4d3a72bb9298c981a1d7317c25d5c7eae1ab2d6e56e9f0bcf5f"
+    },
+    {
+      "name": "ArenaCraft",
+      "class": "ModuleScript",
+      "slot": 72,
+      "class_id": 29,
+      "file": "source/ArenaCraft-29-72.luau",
+      "bytes": 9746,
+      "sha256": "1917eaa4731282e1da13d9c53657ad1899a328205efd1c9383e3c1f7f501260b"
+    },
+    {
+      "name": "ArenaMeshBank",
+      "class": "ModuleScript",
+      "slot": 73,
+      "class_id": 29,
+      "file": "source/ArenaMeshBank-29-73.luau",
+      "bytes": 9525,
+      "sha256": "b7e16d2c87b8b51f41dea634a99cb109d2d3586890db4e952f52ad0ff7642b55"
+    },
+    {
+      "name": "ArenaAtlas",
+      "class": "ModuleScript",
+      "slot": 74,
+      "class_id": 29,
+      "file": "source/ArenaAtlas-29-74.luau",
+      "bytes": 10185,
+      "sha256": "e0532f70a0eb6bf0d88aef29769bcd185017a305cf3a99e5426abf2a795b0134"
+    },
+    {
+      "name": "ArenaPresentation",
+      "class": "ModuleScript",
+      "slot": 173,
+      "class_id": 29,
+      "file": "source/ArenaPresentation-29-173.luau",
+      "bytes": 11181,
+      "sha256": "50abe2f27355ac1583d6ec53a9be6889b2c8384d425099cfbba293d781593d3e"
+    },
+    {
+      "name": "ArenaResponse",
+      "class": "ModuleScript",
+      "slot": 174,
+      "class_id": 29,
+      "file": "source/ArenaResponse-29-174.luau",
+      "bytes": 5687,
+      "sha256": "c24f58684e91e4ead7c9a6c166820ff5b6247b34284a70b9d493181c8cc89fd0"
+    },
+    {
+      "name": "ArenaVista",
+      "class": "ModuleScript",
+      "slot": 175,
+      "class_id": 29,
+      "file": "source/ArenaVista-29-175.luau",
+      "bytes": 17853,
+      "sha256": "e92383f4dffb87e7c1d7404eaaa8d86d099c44bfa1066997001e84df47ac2896"
+    },
+    {
+      "name": "ArenaFightStyle",
+      "class": "ModuleScript",
+      "slot": 376,
+      "class_id": 29,
+      "file": "source/ArenaFightStyle-29-376.luau",
+      "bytes": 20571,
+      "sha256": "ea5077982770af608d10519dd238b7c562f16e50d0ce95994cd84574a35d3c02"
+    },
+    {
+      "name": "ArenaDashTap",
+      "class": "ModuleScript",
+      "slot": 377,
+      "class_id": 29,
+      "file": "source/ArenaDashTap-29-377.luau",
+      "bytes": 1434,
+      "sha256": "1b85fd4c4ab885ae4098f68054dc58d1dab3126e05368970aa849067bd85da28"
+    },
+    {
+      "name": "RingCast",
+      "class": "ModuleScript",
+      "slot": 707,
+      "class_id": 29,
+      "file": "source/RingCast-29-707.luau",
+      "bytes": 54958,
+      "sha256": "3b528b7160ee608df878cdb38b4e1bc13fb38672eb594e86e9c7f60871167c39"
+    },
+    {
+      "name": "RingClient",
+      "class": "ModuleScript",
+      "slot": 710,
+      "class_id": 29,
+      "file": "source/RingClient-29-710.luau",
+      "bytes": 36558,
+      "sha256": "f05fcda54ea64b3e4b0ce5c0f4a5ff572a173209cb97aed9add59c78fcab80bf"
+    },
+    {
+      "name": "RingFX",
+      "class": "ModuleScript",
+      "slot": 711,
+      "class_id": 29,
+      "file": "source/RingFX-29-711.luau",
+      "bytes": 53200,
+      "sha256": "fb2ff2d94ee9e9e843a051da053ec93f172969ab7a3b7e1dc655b93acc9fdcac"
+    },
+    {
+      "name": "RingFiring",
+      "class": "ModuleScript",
+      "slot": 712,
+      "class_id": 29,
+      "file": "source/RingFiring-29-712.luau",
+      "bytes": 3572,
+      "sha256": "4dbc92a1cca5f431a70fc8f318a54a8989104c4ca1dbf022db830fb609244ad0"
+    },
+    {
+      "name": "RingHUD",
+      "class": "ModuleScript",
+      "slot": 713,
+      "class_id": 29,
+      "file": "source/RingHUD-29-713.luau",
+      "bytes": 37328,
+      "sha256": "3db7718d0606a5373d31d1ed35c099d8dc78745d911e1b1cacac4012202824cf"
+    },
+    {
+      "name": "RingInput",
+      "class": "ModuleScript",
+      "slot": 714,
+      "class_id": 29,
+      "file": "source/RingInput-29-714.luau",
+      "bytes": 13702,
+      "sha256": "fa86dd1c1c936386532ad7d891071cc484fba00d5e8841414ba09e2f3ca18143"
+    },
+    {
+      "name": "RingMeshBank",
+      "class": "ModuleScript",
+      "slot": 715,
+      "class_id": 29,
+      "file": "source/RingMeshBank-29-715.luau",
+      "bytes": 8268,
+      "sha256": "e13ce4053da7baac04213a8fca22dacefc4bda887a65bee36b293e716a50c025"
+    },
+    {
+      "name": "RingAtlas",
+      "class": "ModuleScript",
+      "slot": 716,
+      "class_id": 29,
+      "file": "source/RingAtlas-29-716.luau",
+      "bytes": 9095,
+      "sha256": "ab70b869d5c32b2e2e9c23c1b92822c8d8605770aa52e2d923630ac45c637a5c"
+    },
+    {
+      "name": "RingPad",
+      "class": "ModuleScript",
+      "slot": 1107,
+      "class_id": 29,
+      "file": "source/RingPad-29-1107.luau",
+      "bytes": 5767,
+      "sha256": "9c58a0806fd76946281c3ab6db19a789dbe385ae083a1dfc59e288637e201a84"
+    },
+    {
+      "name": "RingSkills",
+      "class": "ModuleScript",
+      "slot": 1108,
+      "class_id": 29,
+      "file": "source/RingSkills-29-1108.luau",
+      "bytes": 97496,
+      "sha256": "69a300f13de630c9dd139e7f6b6251386737e82d6c32ee139ab6f3669f8550fa"
+    },
+    {
+      "name": "RingCanvas",
+      "class": "ModuleScript",
+      "slot": 1109,
+      "class_id": 29,
+      "file": "source/RingCanvas-29-1109.luau",
+      "bytes": 8418,
+      "sha256": "f89313bf0a963574bb83ccadafa78e850c5df13afa52e67cdf517b576375e7c6"
+    },
+    {
+      "name": "RingScenes",
+      "class": "ModuleScript",
+      "slot": 1110,
+      "class_id": 29,
+      "file": "source/RingScenes-29-1110.luau",
+      "bytes": 21989,
+      "sha256": "0b7952b1bb156fe2edf5771a51821c3a8020b13fe6f8efafb6c95e4a52ab69aa"
+    },
+    {
+      "name": "RingView",
+      "class": "ModuleScript",
+      "slot": 1111,
+      "class_id": 29,
+      "file": "source/RingView-29-1111.luau",
+      "bytes": 41882,
+      "sha256": "f1e8fc12469e3491a5283f0872fee277a1bec8726d5db50dbdc3f666d5193077"
+    },
+    {
+      "name": "ReelActor0",
+      "class": "ModuleScript",
+      "slot": 1198,
+      "class_id": 29,
+      "file": "source/ReelActor0-29-1198.luau",
+      "bytes": 88110,
+      "sha256": "d86b3d38f66627feefabd09fb5fa199aceb85c5e2d207bf9f8c0669bccaf4676"
+    },
+    {
+      "name": "ReelArt",
+      "class": "ModuleScript",
+      "slot": 1199,
+      "class_id": 29,
+      "file": "source/ReelArt-29-1199.luau",
+      "bytes": 17692,
+      "sha256": "c41f6d36a5b66e84b0ea8da64004df18203c5905528b9e5a52118f66849166fb"
+    },
+    {
+      "name": "ReelCues",
+      "class": "ModuleScript",
+      "slot": 1250,
+      "class_id": 29,
+      "file": "source/ReelCues-29-1250.luau",
+      "bytes": 2255,
+      "sha256": "ea448b1ce9afebb9fa1b6fbd99743af26c9a9b7b5bb7da619107484a9bd3b015"
+    },
+    {
+      "name": "ReelInk0",
+      "class": "ModuleScript",
+      "slot": 1251,
+      "class_id": 29,
+      "file": "source/ReelInk0-29-1251.luau",
+      "bytes": 145010,
+      "sha256": "c70dd78d1b91309f71456ae9077b46e20f75fa386b32b0bf72bab262d50e88a7"
+    },
+    {
+      "name": "ReelInk1",
+      "class": "ModuleScript",
+      "slot": 1252,
+      "class_id": 29,
+      "file": "source/ReelInk1-29-1252.luau",
+      "bytes": 145010,
+      "sha256": "5686e81948d8a1f20e6b6afd99ef65ffa898a8b45f36adcb6d38f89c24aa2862"
+    },
+    {
+      "name": "ReelInk2",
+      "class": "ModuleScript",
+      "slot": 1253,
+      "class_id": 29,
+      "file": "source/ReelInk2-29-1253.luau",
+      "bytes": 145010,
+      "sha256": "1805dcdad0a6341e26fb51b3cfff03a057af4c4b5a434f9ba2ef822484c26056"
+    },
+    {
+      "name": "ReelInk3",
+      "class": "ModuleScript",
+      "slot": 1254,
+      "class_id": 29,
+      "file": "source/ReelInk3-29-1254.luau",
+      "bytes": 145010,
+      "sha256": "65559bcd5e6b39c4fdbb464eecc571f5a56abab4c6d701d458f61bd79b0b69c0"
+    },
+    {
+      "name": "ReelInk4",
+      "class": "ModuleScript",
+      "slot": 1255,
+      "class_id": 29,
+      "file": "source/ReelInk4-29-1255.luau",
+      "bytes": 50270,
+      "sha256": "5b72c437ae6c5507d63cad18d4f4ddcf6811332a167114a831783754f639e88e"
+    },
+    {
+      "name": "ReelRegions",
+      "class": "ModuleScript",
+      "slot": 1256,
+      "class_id": 29,
+      "file": "source/ReelRegions-29-1256.luau",
+      "bytes": 360,
+      "sha256": "4b4dc6f4a9ba4da76c1c16ee744b4c3bce0570a2c055f1c6b1b410fa9b99dda0"
+    },
+    {
+      "name": "ReelSound",
+      "class": "ModuleScript",
+      "slot": 1257,
+      "class_id": 29,
+      "file": "source/ReelSound-29-1257.luau",
+      "bytes": 16352,
+      "sha256": "2963d5b20839e7bcbf0c86134315cb156f6cdd7c52d4c42fe1e38cbd544ac65d"
+    },
+    {
+      "name": "SeriesFilm",
+      "class": "ModuleScript",
+      "slot": 1258,
+      "class_id": 29,
+      "file": "source/SeriesFilm-29-1258.luau",
+      "bytes": 2774,
+      "sha256": "be1f5cdb07ff8958bc77b26c2fff9614fbcd6495142346de824b09c818562f25"
+    },
+    {
+      "name": "SeriesUI",
+      "class": "ModuleScript",
+      "slot": 1259,
+      "class_id": 29,
+      "file": "source/SeriesUI-29-1259.luau",
+      "bytes": 5010,
+      "sha256": "051903c366557391491e3ebca2902e962088384e425b859bd8b46eee67dde4a0"
+    },
+    {
+      "name": "ArenaHorizon",
+      "class": "ModuleScript",
+      "slot": 1750,
+      "class_id": 29,
+      "file": "source/ArenaHorizon-29-1750.luau",
+      "bytes": 8171,
+      "sha256": "e81eedbdf959e95d02307c86ddd494efa04ed6afdcbec7dcf678c9886831e517"
+    },
+    {
+      "name": "ArenaMantle",
+      "class": "ModuleScript",
+      "slot": 1751,
+      "class_id": 29,
+      "file": "source/ArenaMantle-29-1751.luau",
+      "bytes": 5517,
+      "sha256": "422caf3b162fefb27a31a22786ef0ef49fddf6518d8cce63a13cc0f2a2d2846c"
+    },
+    {
+      "name": "ArenaPlans",
+      "class": "ModuleScript",
+      "slot": 1797,
+      "class_id": 29,
+      "file": "source/ArenaPlans-29-1797.luau",
+      "bytes": 2839,
+      "sha256": "43ba237f23fc55964deb9b82de0f24fd63802265193a9b0604753045d21a3df7"
+    },
+    {
+      "name": "Catalog",
+      "class": "ModuleScript",
+      "slot": 1798,
+      "class_id": 29,
+      "file": "source/Catalog-29-1798.luau",
+      "bytes": 138544,
+      "sha256": "0c04b3b5011cd56cb520cf866703f74a7bcb08850404321a32c39b0978944275"
+    },
+    {
+      "name": "HeroTiers",
+      "class": "ModuleScript",
+      "slot": 1800,
+      "class_id": 29,
+      "file": "source/HeroTiers-29-1800.luau",
+      "bytes": 1658,
+      "sha256": "463a053f36c40323132a111abca7610e2c697f811dc21314d3e53caa4bf4ad11"
+    },
+    {
+      "name": "RingEngine",
+      "class": "ModuleScript",
+      "slot": 1801,
+      "class_id": 29,
+      "file": "source/RingEngine-29-1801.luau",
+      "bytes": 230614,
+      "sha256": "c2c5f9d7b3a7148ce10cdd3ae455c47445a13ee04736e96d312138ef984702a8"
+    },
+    {
+      "name": "RingKits",
+      "class": "ModuleScript",
+      "slot": 1802,
+      "class_id": 29,
+      "file": "source/RingKits-29-1802.luau",
+      "bytes": 266111,
+      "sha256": "9ddaba6a1656217afa7eafe9c99ed106b412380b9cae5222c39afab90b54d9a1"
+    },
+    {
+      "name": "RingRoster",
+      "class": "ModuleScript",
+      "slot": 1803,
+      "class_id": 29,
+      "file": "source/RingRoster-29-1803.luau",
+      "bytes": 6416,
+      "sha256": "d4ff57d5093db44cba66f58dd4c1d7b5e7b71c879fe3f8d81a0097165ebba2df"
+    },
+    {
+      "name": "RingTextures",
+      "class": "ModuleScript",
+      "slot": 1804,
+      "class_id": 29,
+      "file": "source/RingTextures-29-1804.luau",
+      "bytes": 1508,
+      "sha256": "59a9143610666b85972daa80c707de8e250e2d4eb9de7857b4ee47355fea7e8f"
+    },
+    {
+      "name": "RingMechanics",
+      "class": "ModuleScript",
+      "slot": 1805,
+      "class_id": 29,
+      "file": "source/RingMechanics-29-1805.luau",
+      "bytes": 22531,
+      "sha256": "4b6f862b19d883f01686a557319bb5741975023845cd75cb604eb6b577f29dbd"
+    },
+    {
+      "name": "RingMotion",
+      "class": "ModuleScript",
+      "slot": 1806,
+      "class_id": 29,
+      "file": "source/RingMotion-29-1806.luau",
+      "bytes": 11643,
+      "sha256": "672b8d842aa9f5dac8fd86cd308ee83f2e3b8e690bb3632425afca6550b2543c"
+    },
+    {
+      "name": "RingTerrains",
+      "class": "ModuleScript",
+      "slot": 1807,
+      "class_id": 29,
+      "file": "source/RingTerrains-29-1807.luau",
+      "bytes": 21405,
+      "sha256": "46916328cb869cb7be24adcf65243d4f28a424a0bf9db7803a19d0c32dba2358"
+    },
+    {
+      "name": "RingStage",
+      "class": "ModuleScript",
+      "slot": 1808,
+      "class_id": 29,
+      "file": "source/RingStage-29-1808.luau",
+      "bytes": 98510,
+      "sha256": "8d53ff3a40db056523f4ee9266eb19a21c42caf6fab6abdbfdbb1a7d1df4a7d5"
+    },
+    {
+      "name": "ArenaConfig",
+      "class": "ModuleScript",
+      "slot": 1810,
+      "class_id": 29,
+      "file": "source/ArenaConfig-29-1810.luau",
+      "bytes": 27673,
+      "sha256": "47630ffd9fb1cdf36e4ff32ce6e1ac089487c333cea18b923d033a9e154bd03a"
+    },
+    {
+      "name": "ArenaMoves",
+      "class": "ModuleScript",
+      "slot": 1811,
+      "class_id": 29,
+      "file": "source/ArenaMoves-29-1811.luau",
+      "bytes": 62142,
+      "sha256": "dcb2724d05eb71822d5a0ba7ad676fc8d74427361c90f441976e4cb5a8dfabb5"
+    },
+    {
+      "name": "ArenaSkills",
+      "class": "ModuleScript",
+      "slot": 1812,
+      "class_id": 29,
+      "file": "source/ArenaSkills-29-1812.luau",
+      "bytes": 28250,
+      "sha256": "02e392cf833c077efc2c1e4a4d29839e70d59064151655ed3d20fbd3334a9fe3"
+    },
+    {
+      "name": "ArenaPlans",
+      "class": "ModuleScript",
+      "slot": 1820,
+      "class_id": 29,
+      "file": "source/ArenaPlans-29-1820.luau",
+      "bytes": 3992,
+      "sha256": "dd8da5134df764895dbf38cf20fd17d66220916410e4e7c8d80f65da0c8f6ff5"
+    },
+    {
+      "name": "Catalog",
+      "class": "ModuleScript",
+      "slot": 1822,
+      "class_id": 29,
+      "file": "source/Catalog-29-1822.luau",
+      "bytes": 139319,
+      "sha256": "a4cbba16bf5c7dba6c53003e884a36cf724068ddc3041f83f743ba630cbeb4e4"
+    },
+    {
+      "name": "HeroTiers",
+      "class": "ModuleScript",
+      "slot": 1830,
+      "class_id": 29,
+      "file": "source/HeroTiers-29-1830.luau",
+      "bytes": 2383,
+      "sha256": "84bb81f2acb193818e9dca00aa19d1b60af91a1fe4588c63084ccf93c7ff0d76"
+    },
+    {
+      "name": "CombatGuide",
+      "class": "ModuleScript",
+      "slot": 1835,
+      "class_id": 29,
+      "file": "source/CombatGuide-29-1835.luau",
+      "bytes": 7845,
+      "sha256": "56d1b98f7db23cad81c36f4bae2dcd0c218380f763a70ce9f4b103d03e4cfee6"
+    },
+    {
+      "name": "ArenaPlans",
+      "class": "ModuleScript",
+      "slot": 1841,
+      "class_id": 29,
+      "file": "source/ArenaPlans-29-1841.luau",
+      "bytes": 2839,
+      "sha256": "43ba237f23fc55964deb9b82de0f24fd63802265193a9b0604753045d21a3df7"
+    },
+    {
+      "name": "Catalog",
+      "class": "ModuleScript",
+      "slot": 1842,
+      "class_id": 29,
+      "file": "source/Catalog-29-1842.luau",
+      "bytes": 139349,
+      "sha256": "1025beb8b780dcd3641017966d791c336fe00f548c23becec1cf0d7cfb361ec0"
+    },
+    {
+      "name": "HeroTiers",
+      "class": "ModuleScript",
+      "slot": 1846,
+      "class_id": 29,
+      "file": "source/HeroTiers-29-1846.luau",
+      "bytes": 1980,
+      "sha256": "d63a7ff06ccf345103d2a253b33a63d9ed28d8cc0ef94366875b539302018b9b"
+    },
+    {
+      "name": "Catalog",
+      "class": "ModuleScript",
+      "slot": 1852,
+      "class_id": 29,
+      "file": "source/Catalog-29-1852.luau",
+      "bytes": 138544,
+      "sha256": "0c04b3b5011cd56cb520cf866703f74a7bcb08850404321a32c39b0978944275"
+    },
+    {
+      "name": "HeroTiers",
+      "class": "ModuleScript",
+      "slot": 1857,
+      "class_id": 29,
+      "file": "source/HeroTiers-29-1857.luau",
+      "bytes": 1459,
+      "sha256": "cc7bd04206c02dcbd638b89668df03192fb4862542b5de92be17eb2d917b316f"
+    },
+    {
+      "name": "ArenaLibrary",
+      "class": "ModuleScript",
+      "slot": 2228,
+      "class_id": 29,
+      "file": "source/ArenaLibrary-29-2228.luau",
+      "bytes": 64,
+      "sha256": "1c3f816f0a801f5f853ac7898338c486a64c783a7d8bfcde1c7ba29b21fea754"
+    },
+    {
+      "name": "ArenaTextureCodec",
+      "class": "ModuleScript",
+      "slot": 2390,
+      "class_id": 29,
+      "file": "source/ArenaTextureCodec-29-2390.luau",
+      "bytes": 4126,
+      "sha256": "8ec86f919d6a9f56c000a803e5aaed2085fdeab52acbff52a14a1c6bb0b268aa"
+    },
+    {
+      "name": "ArenaTextureDelta",
+      "class": "ModuleScript",
+      "slot": 2391,
+      "class_id": 29,
+      "file": "source/ArenaTextureDelta-29-2391.luau",
+      "bytes": 2311,
+      "sha256": "154c34ffe5b651d3ff761091396ab03f8881102c38481060967b50f307a4244b"
+    },
+    {
+      "name": "ArenaCup",
+      "class": "ModuleScript",
+      "slot": 2406,
+      "class_id": 29,
+      "file": "source/ArenaCup-29-2406.luau",
+      "bytes": 7313,
+      "sha256": "986928fa10591bd49b963bacffabc83fa979f19e63cf35ac1a8355be3b6d38f6"
+    },
+    {
+      "name": "ArenaMatches",
+      "class": "ModuleScript",
+      "slot": 2407,
+      "class_id": 29,
+      "file": "source/ArenaMatches-29-2407.luau",
+      "bytes": 35495,
+      "sha256": "fd46608868abf7fcfae49589afc713c52cffc1ce298953eabc685372e469f0a7"
+    },
+    {
+      "name": "ArenaProgress",
+      "class": "ModuleScript",
+      "slot": 2408,
+      "class_id": 29,
+      "file": "source/ArenaProgress-29-2408.luau",
+      "bytes": 54219,
+      "sha256": "be75b172163f99bcb1238c88f2c2b311006d260a9efd87704c3f0d780be50eda"
+    },
+    {
+      "name": "ArenaQueue",
+      "class": "ModuleScript",
+      "slot": 2409,
+      "class_id": 29,
+      "file": "source/ArenaQueue-29-2409.luau",
+      "bytes": 4304,
+      "sha256": "e81ba71a53fa7d07b82753de5c873bbda6f29233cacfd914c7a862739f4c2d26"
+    },
+    {
+      "name": "ArenaRepository",
+      "class": "ModuleScript",
+      "slot": 2410,
+      "class_id": 29,
+      "file": "source/ArenaRepository-29-2410.luau",
+      "bytes": 9613,
+      "sha256": "d64a6cbf3d92b8c4e7c31bcb8ef725e68f65c13d1109f18c88c3d5789977d24c"
+    },
+    {
+      "name": "ArenaCombat",
+      "class": "ModuleScript",
+      "slot": 2411,
+      "class_id": 29,
+      "file": "source/ArenaCombat-29-2411.luau",
+      "bytes": 23259,
+      "sha256": "f678857777320d45bebdcc9d16ddad74b11c5c4fb6fc7a5e447e8a8131ebca77"
+    },
+    {
+      "name": "ArenaTower",
+      "class": "ModuleScript",
+      "slot": 2412,
+      "class_id": 29,
+      "file": "source/ArenaTower-29-2412.luau",
+      "bytes": 5023,
+      "sha256": "06d85f966d6a5e45008a4cd91dc266e63ab16433fec37e3fd639e844edc9289c"
+    },
+    {
+      "name": "RingSessions",
+      "class": "ModuleScript",
+      "slot": 2432,
+      "class_id": 29,
+      "file": "source/RingSessions-29-2432.luau",
+      "bytes": 52150,
+      "sha256": "d9d71404b3ca0f3d864dd66f1eb624105f2a71734155a85144cd7d2abf3e78ab"
+    },
+    {
+      "name": "SeriesBook",
+      "class": "ModuleScript",
+      "slot": 2435,
+      "class_id": 29,
+      "file": "source/SeriesBook-29-2435.luau",
+      "bytes": 8091,
+      "sha256": "7357d28eaa6ec6651f5568b463b7405fea494a33798cc673dcac339c7ac5641d"
+    },
+    {
+      "name": "MusicPrefs",
+      "class": "ModuleScript",
+      "slot": 2437,
+      "class_id": 29,
+      "file": "source/MusicPrefs-29-2437.luau",
+      "bytes": 3213,
+      "sha256": "642a44e3310fed696c63474ef743557c40f3ef0b9d91701b549940024a32634e"
+    },
+    {
+      "name": "SeriesPool",
+      "class": "ModuleScript",
+      "slot": 2440,
+      "class_id": 29,
+      "file": "source/SeriesPool-29-2440.luau",
+      "bytes": 3476,
+      "sha256": "50c7bf44c736d6bbf5cb48c7f8c5c17513dde5b6f2268ca0121039e5aab1e248"
+    },
+    {
+      "name": "SeriesHost",
+      "class": "Script",
+      "slot": 0,
+      "class_id": 40,
+      "file": "source/SeriesHost-40-0.luau",
+      "bytes": 38749,
+      "sha256": "a3bd93a1c02406cdeeb7af0b09fed6a3e5024c8ddd71a94f08d7bdb22157ad89"
+    }
+  ]
+}

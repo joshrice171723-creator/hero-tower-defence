@@ -1,0 +1,38 @@
+{
+  "base_sha256": "cefeb684d8542dbd60c395e6c6db9a2cc8ea0fb8b41d7bcbe3d4fe80bc967a86",
+  "candidate_sha256": "a14bff9c5ea0b553962abc23893dd7cacb250660394996a786fd150426f30a42",
+  "bytes": 100852152,
+  "headroom_bytes": 4005448,
+  "changed_sources": [
+    {
+      "name": "ArenaShell",
+      "class": 29,
+      "slot": 34,
+      "after": "55ad801182179d429a3c83f10e7a05929b0ec2d80d899e19117a1203abd45a32"
+    },
+    {
+      "name": "SeriesClient",
+      "class": 24,
+      "slot": 0,
+      "after": "f78cdf4ceb719f255ed6b12a78a9ac46f30a23023dd05862a79f11d431ad5225"
+    }
+  ],
+  "changed_chunks": [
+    398,
+    487
+  ],
+  "chunks": 1074,
+  "native_verification": "PENDING",
+  "published": false,
+  "source_tests": {
+    "move_guide": 66464,
+    "compile_all_changed": true,
+    "loader": 56
+  },
+  "notes": [
+    "Read-only six-family quick guide derived from actual moveRows; full book preserved and reachable.",
+    "51 hero guides checked at desktop and phone sizes, three starter heroes at remaining six sizes, all three input types.",
+    "Visible loader tip and activity light ZIndex fix.",
+    "VS alpha-mask fallback and native VS emblem fallback; no new data or public assets."
+  ]
+}
