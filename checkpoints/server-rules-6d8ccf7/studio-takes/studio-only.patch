@@ -1,0 +1,97 @@
+--- a/SeriesHost.luau
++++ b/SeriesHost.luau
+@@ -324,7 +324,63 @@
+         })
+     end)
+ end
++-- Test copy only. A fresh unpublished Play Solo session per take.
++local muse
++local function museAllowed()
++    return not live and Run:IsStudio() and game.PlaceId==0 and #Players:GetPlayers()==1
++end
++local function museLog(event,detail)
++    local d=muse.def
++    print("HSA_TAKE|"..Http:JSONEncode({event=event,ms=DateTime.now().UnixTimestampMillis,
++        take=muse.id,key=d.key,creative=muse.creative,scenario=d.id,stage=d.mapId,detail=detail}))
++end
++local function museTick()
++    if not muse or muse.done then return end
++    if not museAllowed() then muse.done=true;museLog("REJECT","Solo session ended") return end
++    local r=combat.live[muse.match]
++    if not r then return end
++    local pair=r.pair
++    local room=pair.room
++    if room and room.phase=="fight" then
++        if not muse.go then muse.go=true;museLog("GO",room.elapsed) end
++        if muse.def.trial=="argent_quake" then
++            -- Normal mastery input. The legacy capture bot only handles three other objective kinds.
++            local a,b=room.state.players[1],room.state.players[2]
++            local dx=b.x-a.x
++            local u={x=if math.abs(dx)>6 then math.sign(dx) else 0}
++            if room.elapsed>=45 and math.abs(dx)<=7 and (a.cd.Q or 0)==0 then
++                u.Q=true;u.x=if dx<0 then -1 else 1
++            end
++            r.session.receive(muse.player,"input",room.key,u)
++        end
++    end
++    for _,field in {"firstAttackSeconds","firstHitSeconds","firstKOSeconds","firstTargetSeconds"} do
++        local value=pair.scenarioTiming and pair.scenarioTiming[field]
++        if value and not muse[field] then muse[field]=true;museLog(field,value) end
++    end
++    if pair.scenarioSucceeded and not muse.won then
++        muse.won=true
++        museLog("OBJECTIVE",{ticks=math.round(pair.matchSeconds*60),signature=pair.masteryProof and pair.masteryProof.signature})
++    end
++end
++local function museResult(p,event,match,report)
++    if not muse or muse.done or p~=muse.player or match.scenarioKey~=muse.def.key or match.adCreative~=muse.creative then return end
++    if event=="started" then
++        muse.match=match.id
++        museLog("START",match.ringStage)
++    elseif event=="settled" or event=="load_failure" then
++        muse.done=true
++        local ok=museAllowed() and muse.won and muse.go and report and report.objectiveSuccess and report.xp==0
++            and match.id==muse.match and match.ringStage==muse.def.mapId
++            and (not muse.def.trial or report.masteryKey==muse.def.trial and report.masteryMedal)
++            and (muse.def.key~="HERO_UNLOCK" or report.firstVictory and #report.newHeroes>0)
++        museLog(if ok then "SETTLED" else "REJECT",report and {seconds=report.matchSeconds,
++            unlock=report.newHeroes[1],medal=report.masteryMedal,ringouts=report.ringouts,xp=report.xp})
++    end
++end
++
+ local function scenarioEvent(p,event,match,report)
++    museResult(p,event,match,report)
+     local u=sessions[p]
+     if match.battle and event=="settled" and #match.players>1 then
+         adMetric(p,"HSA_PartyComplete",1,match.rules.format,nil,match.ringStage)
+@@ -627,13 +683,16 @@
+         end
+         raw=nil
+     end
++    local take=if museAllowed() and not muse then workspace:GetAttribute("MuseLaunch") else nil
++    if type(take)=="string" then raw=take end
+     local def,creative=C.parseLaunchData(raw)
++    if take and def then muse={id=guid(),player=p,def=def,creative=creative} end
+     if def and (not live or S:GetAttribute("SmashAdScenariosReady")==true) then
+         p:SetAttribute("SmashJoinScenario",def.id)
+         p:SetAttribute("SmashJoinCreative",creative)
+         u.adEntry={key=def.key,creative=creative}
+         adMetric(p,"HSA_LaunchArrival",1,def.key,creative,nil)
+-        local routed=matches.scenario(p,def.key,creative)
++        local routed=matches.scenario(p,def.key,creative,muse~=nil and muse.player==p and not def.trial)
+         p:SetAttribute("SmashJoinRoute",if routed then "scenario" else "normal")
+         adMetric(p,if routed then "HSA_LaunchResolved" else "HSA_LaunchFallback",1,def.key,creative,u.adEntry.mapId)
+     elseif raw~=nil then p:SetAttribute("SmashJoinRoute","normal") end
+@@ -1016,6 +1075,7 @@
+ local queueAt, saveAt, seasonAt, lastWeek = 0, 0, 0, Cup.week(os.time())
+ local function tickServer(dt)
+     local t = now()
++    if muse then museTick() end
+     combat:step(dt)
+     tower:step(dt)
+     campaignTower:step(dt)
+@@ -1060,3 +1120,4 @@
+     end
+     if repo:busy() then warn("Arena server closed with unconfirmed writes.") end
+ end)
++
