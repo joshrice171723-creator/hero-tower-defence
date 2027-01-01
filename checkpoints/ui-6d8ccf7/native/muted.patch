@@ -1,0 +1,22 @@
+--- a/ui/src/ReelSound.luau
++++ b/ui/src/ReelSound.luau
+@@ -327,8 +327,8 @@
+ function SFX.play(key,options)
+     local spec=cueSpec[key]
+     if not spec or spec.loop then return false,"invalid" end
++    if SFX.isMuted() then return false,"muted" end
+     SFX.preload()
+-    if SFX.isMuted() then return false,"muted" end
+     options=if type(options)=="table" then options else {}
+     local gain=volumeFor(spec,options)
+     if gain<=0 then return false,"muted" end
+@@ -368,8 +368,8 @@
+ function SFX.loop(key,owner,options)
+     local spec=cueSpec[key]
+     if not spec or not spec.loop or type(owner)~="string" or #owner==0 or #owner>80 then return false,"invalid" end
++    if SFX.isMuted() then SFX.stopLoop(owner) return false,"muted" end
+     SFX.preload()
+-    if SFX.isMuted() then SFX.stopLoop(owner) return false,"muted" end
+     options=if type(options)=="table" then options else {}
+     local gain=volumeFor(spec,options)
+     if gain<=0 then SFX.stopLoop(owner) return false,"muted" end
