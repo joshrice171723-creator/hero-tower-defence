@@ -1,0 +1,85 @@
+{
+  "base_sha256": "a14bff9c5ea0b553962abc23893dd7cacb250660394996a786fd150426f30a42",
+  "candidate_sha256": "8b054827bc7870da2717a803c0021405e265dde65b0e0178c6ddb3d11810b013",
+  "bytes": 100889496,
+  "headroom_bytes": 3968104,
+  "changed_sources": [
+    {
+      "name": "RingCast",
+      "class": 29,
+      "slot": 707,
+      "before": "3b528b7160ee608df878cdb38b4e1bc13fb38672eb594e86e9c7f60871167c39",
+      "after": "fa86cd106a9dbefd85d1cca2a278a768e3afb38cedff99801304c6d5f86ff580"
+    },
+    {
+      "name": "RingSessions",
+      "class": 29,
+      "slot": 2432,
+      "before": "d9d71404b3ca0f3d864dd66f1eb624105f2a71734155a85144cd7d2abf3e78ab",
+      "after": "55faecc3d6a6eb9649d4547d31335befe6b93aa3228258ac2c258521375caaa8"
+    },
+    {
+      "name": "RingMechanics",
+      "class": 29,
+      "slot": 1805,
+      "before": "4b6f862b19d883f01686a557319bb5741975023845cd75cb604eb6b577f29dbd",
+      "after": "c9d99c2f7390ce76b09cbdbeefdec54e9205fc491a767a0f2c89c9ea0503aae1"
+    },
+    {
+      "name": "DuelActor",
+      "class": 29,
+      "slot": 1795,
+      "before": "7870c147b21f0d7d019ef55d09ea363599b07868b91c1b7cfc71c46b7c689b73",
+      "after": "7eea84d40ef123a2ba4c84414d236592f3caa1dc5ac5cfa29741811a138ccbec"
+    },
+    {
+      "name": "RingEngine",
+      "class": 29,
+      "slot": 1801,
+      "before": "c2c5f9d7b3a7148ce10cdd3ae455c47445a13ee04736e96d312138ef984702a8",
+      "after": "7f7246d74763b32b2c170c0574885d57437d711776a559c48c0104e4d571a44b"
+    },
+    {
+      "name": "ArenaCombat",
+      "class": 29,
+      "slot": 2411,
+      "before": "f678857777320d45bebdcc9d16ddad74b11c5c4fb6fc7a5e447e8a8131ebca77",
+      "after": "0ee795070a4c329e229908fac6047643a17ad9115459bc97c60cbd2ca9337c05"
+    },
+    {
+      "name": "RingView",
+      "class": 29,
+      "slot": 1111,
+      "before": "f1e8fc12469e3491a5283f0872fee277a1bec8726d5db50dbdc3f666d5193077",
+      "after": "1c42d5ba4023b35ac8854ceec57b54ffab8b2e372909f2a2705626be00d333cf"
+    },
+    {
+      "name": "RingStage",
+      "class": 29,
+      "slot": 1808,
+      "before": "8d53ff3a40db056523f4ee9266eb19a21c42caf6fab6abdbfdbb1a7d1df4a7d5",
+      "after": "d5f2e8a97e5a4422986b89e783b17565872239e58b55168e210200ec64b9db3a"
+    },
+    {
+      "name": "RingClient",
+      "class": 29,
+      "slot": 710,
+      "before": "f05fcda54ea64b3e4b0ce5c0f4a5ff572a173209cb97aed9add59c78fcab80bf",
+      "after": "52b9486468832bd22f64d26739bd749cc9a2125c0772da7015b1fca68ac252a4"
+    },
+    {
+      "name": "Stage",
+      "class": 29,
+      "slot": 1788,
+      "before": "880f562c1e4234467be963dd4e8ff968f9174f96194de0fb599cc7e86fb0f4f7",
+      "after": "1953c3f027b9c1285e288fffa1f82922b10c51fe4ae5979149f490e30a5ba5d5"
+    }
+  ],
+  "changed_chunks": [
+    487
+  ],
+  "chunks": 1074,
+  "unchanged_source_slots": 2465,
+  "native_verification": "PENDING",
+  "published": false
+}

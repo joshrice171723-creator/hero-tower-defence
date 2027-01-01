@@ -1,0 +1,77 @@
+MAP 18 10 510 10 Royal Causeway
+MAP 19 12 612 12 Crown Gardens
+MAP 20 18 918 18 Bell Tower Crossing
+MAP 21 10 510 10 Gilded Ramparts
+MAP 22 12 612 12 Knight's Trial
+MAP 23 12 612 12 Rivergate Steps
+MAP 24 14 714 14 Floodgate Terrace
+MAP 25 13 663 13 Ferry Crossing
+MAP 26 14 714 14 Cascade Gust
+MAP 27 14 714 14 Sluice Bastion
+MAP 28 10 510 10 Fern Ridge
+MAP 29 16 816 16 Canopy Stair
+MAP 30 16 816 16 Rootway Bridge
+MAP 31 12 612 12 Pollen Gale
+MAP 32 16 816 16 Briar Crown
+MAP 33 12 612 12 Petal Steps
+MAP 34 12 612 12 Sakura Arches
+MAP 35 16 816 16 Blossom Drift
+MAP 36 12 612 12 Petal Downburst
+MAP 37 14 714 14 Lantern Crown
+MAP 38 10 510 10 Frozen Quay
+MAP 39 14 714 14 Ice Shelf Ladder
+MAP 40 14 714 14 Drift Floes
+MAP 41 12 612 12 Glasswind Basin
+MAP 42 10 510 10 Lake Shatter
+MAP 43 10 510 10 Snowline Fort
+MAP 44 16 816 16 Summit Stair
+MAP 45 16 816 16 Avalanche Traverse
+MAP 46 14 714 14 Whiteout Pass
+MAP 47 16 816 16 Peak Breaker
+MAP 48 10 510 10 Cloud Stair
+MAP 49 18 918 18 Eagle Eyrie
+MAP 50 18 918 18 Sky Ferries
+MAP 51 12 612 12 Crosswind Gate
+MAP 52 10 510 10 Suspended Sanctum
+MAP 53 10 510 10 Sunlit Terrace
+MAP 54 18 918 18 Dune Towers
+MAP 55 14 714 14 Sandstone Shift
+MAP 56 14 714 14 Sirocco Gate
+MAP 57 16 816 16 Sunspire Crown
+MAP 58 10 510 10 Relic Causeway
+MAP 59 14 714 14 Obelisk Steps
+MAP 60 18 918 18 Ancient Lift
+MAP 61 12 612 12 Dust Chamber
+MAP 62 12 612 12 Scarab Tribunal
+MAP 63 8 408 8 Lagoon Terrace
+MAP 64 18 918 18 Palm Canopy
+MAP 65 22 1122 22 Waterwheel Crossing
+MAP 66 14 714 14 Oasis Wind
+MAP 67 16 816 16 Fountain Vault
+MAP 68 8 408 8 Basalt Rim
+MAP 69 18 918 18 Cinder Ladders
+MAP 70 16 816 16 Magma Lift
+MAP 72 16 816 16 Crater Crown
+MAP 73 12 612 12 Foundry Gate
+MAP 74 16 816 16 Anvil Stair
+MAP 75 16 816 16 Chain Conveyor
+MAP 76 14 714 14 Furnace Spill
+MAP 77 16 816 16 Forgemaster's Crucible
+MAP 78 12 612 12 Ember Quay
+MAP 79 12 612 12 Cliff Steps
+MAP 80 12 612 12 Cinder Ferry
+MAP 81 12 612 12 Ashgust Shore
+MAP 82 12 612 12 Obsidian Dock
+MAP 83 9 459 9 Isle Landing
+MAP 84 18 918 18 Aether Stair
+MAP 85 16 816 16 Skywatch Shuttle
+MAP 86 16 816 16 Gale Circuit
+MAP 87 16 816 16 Vanishing Causeway
+MAP 88 16 816 16 Citadel Gate
+MAP 89 18 918 18 Arcane Spires
+MAP 90 12 612 12 Eclipse Steps
+MAP 91 12 612 12 Closing Ward
+MAP 92 18 918 18 Throne of Twilight
+GRIPS maps heroes validLips turnedGrabs handAnchors groundedWarnings 74 51 1024 52224 52224 1024
+BOT exits climb springs jumps 997 0 27
+BOT mirrored approaches exits easy medium hard 22644 22644 7548 7548 7548

@@ -1,0 +1,115 @@
+PASS both directions, all heroes. Warnings, neutral brakes, intentional exits, jumps, knockback 102 102 102 102 102
+PASS contour seam and inverted grips / rise / foot warnings 153
+PASS moving packet interpolation, clean detach on disappearance, bot warning jumps 15 6 6
+BOT 1 climb climb 9
+BOT 1 roll roll 9
+BOT 1 jump jump 9
+BOT 1 climb climb 9
+BOT 1 climb climb 9
+BOT 2 climb climb 6
+BOT 2 roll roll 6
+BOT 2 jump jump 6
+BOT 2 climb climb 6
+BOT 2 strike strike 20
+BOT 3 climb climb 4
+BOT 3 roll roll 4
+BOT 3 jump jump 4
+BOT 3 climb climb 4
+BOT 3 strike strike 9
+PASS threatened and clear routes, concealment, reaction delay
+PASS control packet routes, both sides 70 digital, mouse buttons, D-pad, thumbstick and touch
+MAP 1 10 510 10 Storm Raid
+MAP 2 16 816 16 Falling Sanctum
+MAP 3 8 408 8 Wyrmglass Forge
+MAP 4 2 102 2 Leviathan Choir
+MAP 5 10 510 10 Sunspire Grand Prix
+MAP 6 8 408 8 The Thirteenth Hour
+MAP 7 8 408 8 Foxfire Hollow
+MAP 8 6 306 6 Runaway Switchback
+MAP 9 2 102 2 Glassrun Glacier
+MAP 10 4 204 4 Cutstring Theatre
+MAP 11 10 510 10 Cinderlift Mine
+MAP 12 4 204 4 Brushstroke Pass
+MAP 13 2 102 2 Oathbreaker
+MAP 14 8 408 8 Starlight Midway
+MAP 15 8 408 8 Inversion District
+MAP 16 2 102 2 Titan Migration
+MAP 17 8 408 8 Scarab Vault
+MAP 18 10 510 10 Royal Causeway
+MAP 19 12 612 12 Crown Gardens
+MAP 20 10 510 10 Bell Tower Crossing
+MAP 21 12 612 12 Gilded Ramparts
+MAP 22 12 612 12 Knight's Trial
+MAP 23 10 510 10 Rivergate Steps
+MAP 24 14 714 14 Floodgate Terrace
+MAP 25 14 714 14 Ferry Crossing
+MAP 26 14 714 14 Cascade Gust
+MAP 27 16 816 16 Sluice Bastion
+MAP 28 10 510 10 Fern Ridge
+MAP 29 10 510 10 Canopy Stair
+MAP 30 10 510 10 Rootway Bridge
+MAP 31 12 612 12 Pollen Gale
+MAP 32 12 612 12 Briar Crown
+MAP 33 10 510 10 Petal Steps
+MAP 34 14 714 14 Sakura Arches
+MAP 35 14 714 14 Blossom Drift
+MAP 36 16 816 16 Petal Downburst
+MAP 37 14 714 14 Lantern Crown
+MAP 38 10 510 10 Frozen Quay
+MAP 39 12 612 12 Ice Shelf Ladder
+MAP 40 12 612 12 Drift Floes
+MAP 41 10 510 10 Glasswind Basin
+MAP 42 12 612 12 Lake Shatter
+MAP 43 10 510 10 Snowline Fort
+MAP 44 14 714 14 Summit Stair
+MAP 45 16 816 16 Avalanche Traverse
+MAP 46 14 714 14 Whiteout Pass
+MAP 47 14 714 14 Peak Breaker
+MAP 48 10 510 10 Cloud Stair
+MAP 49 16 816 16 Eagle Eyrie
+MAP 50 16 816 16 Sky Ferries
+MAP 51 14 714 14 Crosswind Gate
+MAP 52 16 816 16 Suspended Sanctum
+MAP 53 10 510 10 Sunlit Terrace
+MAP 54 10 510 10 Dune Towers
+MAP 55 10 510 10 Sandstone Shift
+MAP 56 10 510 10 Sirocco Gate
+MAP 57 10 510 10 Sunspire Crown
+MAP 58 10 510 10 Relic Causeway
+MAP 59 16 816 16 Obelisk Steps
+MAP 60 14 714 14 Ancient Lift
+MAP 61 16 816 16 Dust Chamber
+MAP 62 16 816 16 Scarab Tribunal
+MAP 63 10 510 10 Lagoon Terrace
+MAP 64 14 714 14 Palm Canopy
+MAP 65 14 714 14 Waterwheel Crossing
+MAP 66 16 816 16 Oasis Wind
+MAP 67 14 714 14 Fountain Vault
+MAP 68 10 510 10 Basalt Rim
+MAP 69 14 714 14 Cinder Ladders
+MAP 70 16 816 16 Magma Lift
+MAP 71 20 1020 20 Lava Ascent
+MAP 72 16 816 16 Crater Crown
+MAP 73 10 510 10 Foundry Gate
+MAP 74 10 510 10 Anvil Stair
+MAP 75 10 510 10 Chain Conveyor
+MAP 76 12 612 12 Furnace Spill
+MAP 77 10 510 10 Forgemaster's Crucible
+MAP 78 10 510 10 Ember Quay
+MAP 79 16 816 16 Cliff Steps
+MAP 80 16 816 16 Cinder Ferry
+MAP 81 14 714 14 Ashgust Shore
+MAP 82 16 816 16 Obsidian Dock
+MAP 83 10 510 10 Isle Landing
+MAP 84 14 714 14 Aether Stair
+MAP 85 14 714 14 Skywatch Shuttle
+MAP 86 14 714 14 Gale Circuit
+MAP 87 14 714 14 Vanishing Causeway
+MAP 88 10 510 10 Citadel Gate
+MAP 89 16 816 16 Arcane Spires
+MAP 90 14 714 14 Eclipse Steps
+MAP 91 16 816 16 Closing Ward
+MAP 92 16 816 16 Throne of Twilight
+GRIPS maps heroes validLips turnedGrabs handAnchors groundedWarnings 92 51 1086 55386 55386 1086
+BOT exits climb springs jumps 1068 16 2
+BOT mirrored approaches exits easy medium hard 28152 28152 9384 9384 9384

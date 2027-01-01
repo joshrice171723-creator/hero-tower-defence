@@ -1,0 +1,95 @@
+COMPILES RingEngine
+COMPILES RingMechanics
+COMPILES RingStage
+COMPILES RingView
+ASSERTIONS/MAX ACTIVE SEGMENTS [ 164938, 24 ]
+COMPILES RingEngine
+COMPILES RingSessions
+COMPILES ArenaCombat
+COMPILES RingView
+COMPILES RingClient
+safe initial drop positions on 91 of 92 arenas (others conservatively skipped)
+ascent drop windows / followed full descent	6	5
+safe V3 item placements	74
+assertions [ 1751 ]
+COMPILES RingEngine
+COMPILES RingSessions
+COMPILES RingStage
+COMPILES RingView
+pilot	18	5	96	1907	3	0
+pilot	19	7	80	2420	3	1
+pilot	20	9	88	1668	3	0
+pilot	21	7	84	2420	3	1
+pilot	22	8	92	2420	3	1
+pilot	23	6	92	2420	3	1
+pilot	24	7	84	1949	3	0
+pilot	25	7	88	2420	3	1
+pilot	26	8	92	2420	3	1
+pilot	27	7	80	2420	3	3
+pilot	28	7	80	1872	3	0
+pilot	29	8	116	2420	3	1
+pilot	30	8	88	2420	3	1
+pilot	31	6	88	2420	3	1
+pilot	32	8	88	2420	3	1
+pilot	33	9	80	2420	3	2
+pilot	34	6	88	2420	3	1
+pilot	35	9	80	1798	3	0
+pilot	36	6	80	2034	3	0
+pilot	37	10	92	2420	3	1
+pilot	38	7	96	2420	3	1
+pilot	39	7	100	2420	3	2
+pilot	40	7	80	2420	3	2
+pilot	41	6	96	2420	3	1
+pilot	42	7	80	2420	3	1
+pilot	43	7	96	2420	3	1
+pilot	44	8	108	2420	3	2
+pilot	45	8	84	2395	3	0
+pilot	46	8	96	1727	3	0
+pilot	47	8	100	2420	3	1
+pilot	48	7	92	2420	3	1
+pilot	49	9	116	2420	3	2
+pilot	50	9	100	2420	3	1
+pilot	51	6	96	2420	3	1
+pilot	52	7	96	2420	3	1
+pilot	53	5	92	2123	3	0
+pilot	54	9	100	2420	2	1
+pilot	55	7	92	2420	3	2
+pilot	56	7	96	2375	3	0
+pilot	57	8	100	1509	3	0
+pilot	58	7	88	2311	3	0
+pilot	59	7	80	2420	2	3
+pilot	60	9	96	2420	3	2
+pilot	61	8	88	2420	3	2
+pilot	62	10	92	2420	3	1
+pilot	63	6	80	2420	3	1
+pilot	64	14	96	2420	3	2
+pilot	65	11	88	2420	3	1
+pilot	66	7	96	1917	3	0
+pilot	67	8	80	2420	3	1
+pilot	68	7	80	2217	3	0
+pilot	69	9	124	2420	3	1
+pilot	70	8	96	2420	3	1
+pilot	72	8	92	2420	3	1
+pilot	73	8	108	2420	3	2
+pilot	74	8	96	2420	3	2
+pilot	75	8	108	2420	3	2
+pilot	76	9	88	2420	2	1
+pilot	77	8	96	2420	3	1
+pilot	78	6	88	2144	3	0
+pilot	79	9	88	2318	3	0
+pilot	80	6	96	2420	3	1
+pilot	81	6	84	2413	3	0
+pilot	82	8	96	2420	3	1
+pilot	83	7	100	2420	3	1
+pilot	84	9	128	2420	3	1
+pilot	85	8	104	2264	3	0
+pilot	86	8	96	1870	3	0
+pilot	87	8	108	2420	3	1
+pilot	88	8	96	2420	3	1
+pilot	89	9	124	2420	3	2
+pilot	90	8	96	2420	3	1
+pilot	91	6	108	1811	3	0
+pilot	92	9	108	2420	3	2
+trellis shot	true	0	-25	-14	attack	0	nil
+petal	5.3420000000000005	6.273333333333333	31.62	46.5	15.624999999999998	15.624999999999998
+assertions [ 340590 ]

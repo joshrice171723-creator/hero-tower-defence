@@ -1,0 +1,6 @@
+POSE simple 480 maximum X/Y error 0
+POSE Vesper1 720 maximum X/Y error 0.000042558691332411675
+POSE compact 480 maximum X/Y error 0
+POSE Vesper-1 720 maximum X/Y error 0.000042546676504284
+POSE base 48000 maximum X/Y error 0
+PASS rigid reference palms and sampled Vesper wing skeleton, full hang both faces and quiet mode
