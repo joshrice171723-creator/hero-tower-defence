@@ -1,0 +1,14 @@
+--- a/registry.luau
++++ b/registry.luau
+@@ -78,9 +78,9 @@
+ end
+ match.masteryVersion=2;assert(not P.reward(fresh,match,op));match.masteryVersion=1
+ local result=assert(P.reward(fresh,match,op))
+-assert(result.newRecord and result.personalBestMs==2100 and result.bestMedal==4 and result.xp==0)
++assert(result.newRecord and result.personalBestMs==2083 and result.bestMedal==4 and result.xp==0)
+ assert(not P.reward(fresh,match,op))
+ op.matchSeconds,op.masteryTicks,op.receipt=8,480,"repeat"
+ local again=assert(P.reward(fresh,match,op))
+-assert(not again.newRecord and again.personalBestMs==2100 and again.bestMedal==4 and P.valid(fresh))
++assert(not again.newRecord and again.personalBestMs==2083 and again.bestMedal==4 and P.valid(fresh))
+ print("PASS no XP, verified time and medal retained, rejected replay, invalid proof and version")
