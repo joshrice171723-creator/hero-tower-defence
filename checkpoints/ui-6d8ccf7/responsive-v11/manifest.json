@@ -1,0 +1,52 @@
+{
+  "base": {
+    "ArenaShell.luau": "dc4c08ec9a0aba914531d8fb99ae732dec3812329240d6cdced8d5a8acfef7f1",
+    "SeriesClient.luau": "cdbd6bdaaff63cbd1d669602114eb044b929f2cc6bfc4793df29fe7ec76e424e",
+    "ReelSound.luau": "2963d5b20839e7bcbf0c86134315cb156f6cdd7c52d4c42fe1e38cbd544ac65d"
+  },
+  "output": {
+    "ArenaShell.luau": "abf7625070f802d43c597e4c4ffb08bba0d62c902441620138f5cd1d2880e102",
+    "SeriesClient.luau": "d37b703dbd1de3a2fd9350d2a120f6f84749a0372ad8290afa5df46818a23187",
+    "ReelSound.luau": "c47e92b1f27eb2a444d9b1f6daaba2fe89baa23f7c93e2968f5aff05116c2339"
+  },
+  "v10": {
+    "manifest_sha256": "43b0d920cb8d525deda24e856d2ebf23d95a003b12b9c06b8283f10e12d459ea",
+    "sources": {
+      "ArenaShell.luau": "bec06b94ea46356e6afad913a153d716283a9ac6849eed66168271b1b3e9b454",
+      "SeriesClient.luau": "d37b703dbd1de3a2fd9350d2a120f6f84749a0372ad8290afa5df46818a23187",
+      "ReelSound.luau": "c47e92b1f27eb2a444d9b1f6daaba2fe89baa23f7c93e2968f5aff05116c2339"
+    }
+  },
+  "extras": [
+    {
+      "name": "v11a/screens.patch",
+      "sha256": "04324cbaa5a0f8641f079c912efb29ed7191509c12e98cdd2f2e6c73f0cfa99f"
+    },
+    {
+      "name": "v11b/screens.patch",
+      "sha256": "8c0c4542f4b675101d4b9ae7bde8c43a512f3df20e4baa0e65805f9735e55c73"
+    },
+    {
+      "name": "v11c/screens.patch",
+      "sha256": "3c281232f291dc9f8db6108854d4a7ec4e700c53e4980b8a7e4e89049f22852b"
+    },
+    {
+      "name": "v11d/screens.patch",
+      "sha256": "960a40122b9492e8d924bc312810a4955996041e5555b47e00cb3186293d13bd"
+    }
+  ],
+  "patch": {
+    "name": "v3-to-v11.patch",
+    "sha256": "76121b10b18a60272e85d1c31e98a8f1024c0dbef6b2f21e49cdd53dd2a58c0a",
+    "bytes": 208435
+  },
+  "gzip": {
+    "name": "v3-to-v11.patch.gz",
+    "sha256": "19a750e00635853a59e987d239f4bb92a2655c625df0cded8791990f359aa586",
+    "bytes": 56527
+  },
+  "forward_reverse_byte_exact": [
+    "patch --fuzz=0",
+    "git apply"
+  ]
+}
