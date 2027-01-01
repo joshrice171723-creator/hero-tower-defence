@@ -1,0 +1,15 @@
+--- a/ArenaProgress.luau
++++ b/ArenaProgress.luau
+@@ -911,8 +911,10 @@
+                     or op.masteryDamage<0 or op.masteryDamage>=math.huge) then return nil end
+                 local c=P.ensureCommerce(data)
+                 c.trialRecords=c.trialRecords or {};c.masteryMedals=c.masteryMedals or {}
+-                local time=math.max(1,math.round(seconds*1000))
+-                local medal=C.masteryMedal(def,seconds,op.masteryDamage)
++                -- Compare the verified finish tick before rounding for display.
++                local elapsed=op.masteryTicks/60
++                local time=math.round(elapsed*1000)
++                local medal=C.masteryMedal(def,elapsed,op.masteryDamage)
+                 local old=c.trialRecords[def.key]
+                 if not old or time<old then c.trialRecords[def.key]=time;report.newRecord=true end
+                 c.masteryMedals[def.key]=math.max(c.masteryMedals[def.key] or 0,medal)
