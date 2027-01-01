@@ -1,0 +1,92 @@
+--- a/ArenaShell.luau
++++ b/ArenaShell.luau
+@@ -2304,6 +2304,7 @@
+                     local tileInset=rect(tile,"GlyphCase",2,(rowH-4-glyphSize)/2,glyphSize,glyphSize,navy)
+                     if row.key=="HeavyNeutral" then
+                         border(tileInset,bright,6)
++                        Depth.frame(tileInset,false)
+                         icon(tileInset,family.glyph,glyphSize-4,2,2)
+                     else
+                         -- Original six-cell illustration atlas excludes the signature weapon.
+@@ -3420,6 +3421,7 @@
+             local popup=border(rect(self.root,"HomeQuickMenu",anchorX,math.max(4,math.min(anchorY,viewportH-panelH-4)),panelW,panelH,navy,.025),gold,9)
+             popup.ZIndex=20
+             Finish.pane(popup,true)
++            Finish.paint(popup,{{0,Finish.ice},{.018,Finish.night},{.33,rgb(23,39,88)},{.94,Finish.ink},{1,rgb(48,39,92)}},90)
+             popup.Active=true
+             text(popup,"Heading","MORE",12,3,panelW-72,42,19,gold,nil,true)
+             local close=tap(popup,"CloseQuickMenu",panelW-52,0,48,48,function() popup:Destroy() end)
+@@ -4353,6 +4355,9 @@
+                     Finish.primary(button(self,content,id,cta,w-bw-10,if stack then h-57 else (h-48)/2,bw,48,play,true))
+                 end
+                 Depth.selection(frame,content,d.regionId)
++                -- Keep the region in the reflected light without washing out the label.
++                Finish.paint(frame,{{0,rgb(r,g,b):Lerp(Finish.ice,.38)},{.025,rgb(r,g,b):Lerp(Finish.night,.86)},
++                    {.24,Finish.night},{.86,Finish.ink},{1,rgb(32,46,75)}},90)
+             end
+             show(initial)
+             return show
+@@ -5084,6 +5089,8 @@
+                 note=text(tile,"MapCue",hint,nameX+3,th-noteH,nw-6,noteH-3,13,muted,center)
+             end
+             tiles[id]={tile=tile,rim=rim,name=name,note=note,check=mark,light=shine}
++            tile.BackgroundColor3=Finish.white
++            Finish.paint(tile,{{0,Finish.night},{.60,Finish.ink},{1,rgb(25,56,106)}},82)
+             tile.Activated:Connect(function()
+                 if not alive() then return end
+                 U.playUI("ui-click.wav")
+@@ -5956,7 +5963,7 @@
+                         (cw-size)/2,(titleH+detailY-size)/2,size,size,true)
+                 end
+                 local crown=rect(card,"TitleShade",0,0,cw,titleH+9,navy)
+-                U.make("UIGradient",crown,"Fade",{Rotation=90,Transparency=NumberSequence.new(0,1)})
++                U.make("UIGradient",crown,"Fade",{Rotation=90,Transparency=NumberSequence.new(0,.63)})
+                 local title=caption(card,"PackName",row.name,9,3,cw-18,titleH,math.min(33,titleH-1),
+                     if row.key=="all" then sun else white)
+                 title.Font=Enum.Font.GothamBlack
+@@ -6122,6 +6129,7 @@
+                 title.Font=Enum.Font.GothamBlack
+                 if compact then
+                     local badge=border(rect(card,"Class",9,9,badgeW,21,navy,.08),accent,5)
++                    Depth.frame(badge,false)
+                     caption(badge,"PosterRole",class or role(code),1,0,badgeW-2,21,13,accent)
+                 else
+                     caption(card,"PosterRole",class or role(code),5,pictureH-22,cw-10,21,16,accent)
+@@ -7395,6 +7403,7 @@
+         heading(streak,"7-DAY STREAK",leftW-wallet,"daily-v2-256")
+         if balance then
+             local purse=border(rect(streak,"GoldBalance",leftW-wallet-10,11,wallet,28,navy),gold,14)
++            Finish.pane(purse,true,90,rgb(91,55,104))
+             icon(purse,"icon-gold-coin",26,3,1)
+             text(purse,"Gold",e.gold,31,1,wallet-35,26,16,light,mid,true)
+         end
+@@ -7640,8 +7649,8 @@
+         U.make("UIGradient",shade,"Fade",{
+             Rotation=0,Transparency=NumberSequence.new({
+                 NumberSequenceKeypoint.new(0,if phone then .3 else .08),
+-                NumberSequenceKeypoint.new(.42,if phone then .42 else .60),
+-                NumberSequenceKeypoint.new(1,if phone then .78 else 1),
++                NumberSequenceKeypoint.new(.42,if phone then .31 else .60),
++                NumberSequenceKeypoint.new(1,if phone then .50 else 1),
+             })
+         })
+         local inset=if phone then 16 else 24
+@@ -9314,8 +9323,9 @@
+             for _,node in self.root:GetChildren() do
+                 if node.Name=="HeaderBand" then
+                     Finish.pane(node,true,35,rgb(16,83,169))
++                    Depth.band(node)
+                     Finish.glint(node,node.Size.X.Offset*.73,1,18)
+-                elseif node.Name=="CampaignProgress" then Finish.pane(node,true)
++                elseif node.Name=="CampaignProgress" then Depth.band(node)
+                 elseif node:IsA("TextLabel") then
+                     if node.Name=="Title" then Finish.gild(node)
+                     elseif node.Name=="Subtitle" then
+@@ -9338,6 +9348,7 @@
+                         if node.Interactable then Finish.primary(node) else Finish.secondary(node,false) end
+                     end
+                 elseif node.Name=="HeaderBand" then Finish.pane(node,true,66,rgb(34,70,128))
++                    Depth.band(node)
+                 elseif node.Parent==self.root and node:IsA("TextLabel") and node.Name=="Title" then Finish.gild(node) end
+             end
+         end
