@@ -1,0 +1,140 @@
+--- a/ArenaConfig.luau
++++ b/ArenaConfig.luau
+@@ -328,4 +328,137 @@
+     return if seconds<=def.platinum then 4 elseif seconds<=def.gold then 3 elseif seconds<=def.silver then 2 else 1
+ end
+ 
++-- Authored per regional map, independent of the original 15 saves.
++-- Title, objective, seconds, opposing stocks, pool, opening %, scale, phases.
++local encounters={
++    [18]={"Classic stock","stock",180,1,"none",0,0,0},
++    [19]={"Equipment trial","stock",180,2,"weapons",0,0,0},
++    [20]={"Timed ringout","timedRingout",75,2,"none",0,0,0},
++    [21]={"Defend and punish","stock",180,2,"none",0,0,0},
++    [22]={"Champion boss","boss",240,1,"none",0,1.5,2},
++    [23]={"Classic stock","stock",180,2,"none",0,0,0},
++    [24]={"Timed pressure","timedRingout",75,2,"none",0,0,0},
++    [25]={"Survive waves","survival",45,0,"none",0,0,0},
++    [26]={"High-damage survival","highDamage",45,1,"none",100,0,0},
++    [27]={"Gate boss","boss",240,1,"none",0,1.6,3},
++    [28]={"Classic stock","stock",180,2,"none",0,0,0},
++    [29]={"Aerial chase","timedRingout",80,2,"none",0,0,0},
++    [30]={"Timed arena puzzle","timedRingout",90,1,"none",0,0,0},
++    [31]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [32]={"Briar boss","boss",240,1,"none",0,1.5,2},
++    [33]={"Classic stock","stock",180,2,"none",0,0,0},
++    [34]={"Timed counter","timedRingout",75,2,"none",0,0,0},
++    [35]={"Survive waves","survival",45,0,"none",0,0,0},
++    [36]={"Target control","timedRingout",70,1,"none",0,0,0},
++    [37]={"Two-rival champion","boss",240,2,"none",0,1.5,2},
++    [38]={"Classic stock","stock",180,2,"none",0,0,0},
++    [39]={"High-damage survival","highDamage",45,1,"none",125,0,0},
++    [40]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [41]={"Timed ringout","timedRingout",70,2,"none",0,0,0},
++    [42]={"Frost boss","boss",240,1,"none",0,1.65,2},
++    [43]={"Classic stock","stock",180,2,"none",0,0,0},
++    [44]={"Timed chase","timedRingout",80,2,"none",0,0,0},
++    [45]={"Survive waves","survival",60,0,"none",0,0,0},
++    [46]={"High-damage trial","highDamage",45,1,"none",150,0,0},
++    [47]={"Avalanche boss","boss",240,1,"none",0,1.5,2},
++    [48]={"Classic stock","stock",180,2,"none",0,0,0},
++    [49]={"Aerial trial","relay",180,2,"none",0,0,0},
++    [50]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [51]={"Triple relay","relay",180,3,"none",0,0,0},
++    [52]={"Blade guardian","boss",240,1,"none",0,1.6,2},
++    [53]={"Classic stock","stock",180,2,"none",0,0,0},
++    [54]={"Timed chase","timedRingout",90,2,"none",0,0,0},
++    [55]={"Gear trial","stock",180,2,"all",0,0,0},
++    [56]={"Survive waves","survival",60,0,"none",0,0,0},
++    [57]={"Solar champion","boss",240,1,"none",0,1.7,2},
++    [58]={"Classic stock","stock",180,2,"none",0,0,0},
++    [59]={"Objective duel","stock",180,2,"none",0,0,0},
++    [60]={"Timed fight","timedRingout",85,2,"none",0,0,0},
++    [61]={"High-damage survival","highDamage",45,1,"none",150,0,0},
++    [62]={"Tribunal boss","boss",240,1,"none",0,1.6,2},
++    [63]={"Classic stock","stock",180,2,"none",0,0,0},
++    [64]={"Aerial chase","timedRingout",75,2,"none",0,0,0},
++    [65]={"Weapons trial","stock",180,2,"weapons",0,0,0},
++    [66]={"Survive waves","survival",60,0,"none",0,0,0},
++    [67]={"Oasis keeper","boss",240,1,"none",0,1.5,2},
++    [68]={"Classic stock","stock",180,2,"none",0,0,0},
++    [69]={"High-damage trial","highDamage",45,1,"none",115,0,0},
++    [70]={"Gear trial","stock",180,2,"utility",0,0,0},
++    [71]={"Ascent survival","survival",45,0,"none",0,0,0},
++    [72]={"Crater champion","boss",240,1,"none",0,1.8,2},
++    [73]={"Classic stock","stock",180,2,"none",0,0,0},
++    [74]={"Timed pressure","timedRingout",80,2,"none",0,0,0},
++    [75]={"Weapons trial","stock",180,2,"weapons",0,0,0},
++    [76]={"Survive waves","survival",60,0,"none",0,0,0},
++    [77]={"Forge boss","boss",240,1,"none",0,2,2},
++    [78]={"Classic stock","stock",180,2,"none",0,0,0},
++    [79]={"High-damage challenge","highDamage",45,1,"none",150,0,0},
++    [80]={"Triple relay","relay",180,3,"none",0,0,0},
++    [81]={"Timed survival","survival",60,0,"none",0,0,0},
++    [82]={"Dock guardian","boss",240,1,"none",0,1.6,2},
++    [83]={"Classic stock","stock",180,2,"none",0,0,0},
++    [84]={"Aerial score","timedRingout",80,2,"none",0,0,0},
++    [85]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [86]={"High-damage survival","highDamage",50,1,"none",150,0,0},
++    [87]={"Skyway boss","boss",240,1,"none",0,1.5,2},
++    [88]={"Classic stock","stock",180,2,"none",0,0,0},
++    [89]={"Timed pursuit","timedRingout",80,2,"none",0,0,0},
++    [90]={"Weapon challenge","stock",180,2,"all",0,0,0},
++    [91]={"High-damage survival","highDamage",50,1,"none",150,0,0},
++    [92]={"Final boss","boss",240,1,"none",0,2,3},
++}
++freezeScenario(encounters)
++C.ruleVersion=1
++local pools={none=true,weapons=true,utility=true,all=true}
++local battleFields={hero=true,stage=true,format=true,objective=true,stocks=true,seconds=true,gear=true,difficulty=true}
++local function validMap(Stage,id)
++    return type(id)=="number" and id%1==0 and id>=18 and id<=92 and Stage.regional(id)
++        and (Stage.supportsV3(id) or Stage.isAscent(id,{}))
++end
++local function rule(stage,kind,format,objective,stocks,seconds,gear,difficulty)
++    local teams=if format=="2v2" then {1,1,2,2} elseif format=="1v3" then {1,2,2,2} else {1,2}
++    return {version=C.ruleVersion,id=kind.."_"..stage.."_"..objective,stage=stage,
++        mode=kind,geometry=if stage==71 then "ascent" else "v3",format=format,actorSlots=#teams,
++        teams=teams,teamDamage=false,objective=objective,stocks=stocks,seconds=seconds,timerTicks=seconds*60,
++        gear=gear,difficulty=difficulty,startPct=0,hazards=true,rewards=if kind=="campaign" then "regional" else "none"}
++end
++function C.campaignRule(Stage,node)
++    local d=Stage.regionalNode(node)
++    if not d or not validMap(Stage,d.mapId) then return nil end
++    local row=encounters[d.mapId]
++    if not row then return nil end
++    local title,family,seconds,goal,gear,pct,scale,phases=table.unpack(row)
++    local stocks=if family=="survival" or family=="highDamage" then 1 elseif node==1 then 3 else 2
++    local r=rule(d.mapId,"campaign","1v1",family,stocks,seconds,gear,C.regionalTier(node))
++    r.node,r.title,r.startPct,r.goal=node,title,pct,goal
++    r.rivals={}
++    local n=if family=="survival" then 3 elseif family=="relay" or family=="boss" then goal else 1
++    for i=1,n do
++        local code=d.rivals[i]
++        if C.levels[code]==nil or table.find(r.rivals,code) then return nil end
++        r.rivals[i]=code
++    end
++    if family=="boss" then r.bossScale,r.phases,r.bossIndex=scale,phases,n end
++    if family=="survival" then r.continuous=true;r.engagementWindows=3 end
++    if family=="highDamage" then r.earlyKO=true end
++    if family=="relay" or n>1 then r.carrySurvivor=true end
++    freezeScenario(r)
++    return r
++end
++-- Only selectors cross the wire. The host supplies the owned-hero map.
++function C.battleRule(Stage,v,owned)
++    if type(v)~="table" or type(owned)~="table" then return nil end
++    for k in v do if not battleFields[k] then return nil end end
++    if type(v.hero)~="string" or not owned[v.hero] or not C.names[v.hero] or not validMap(Stage,v.stage) then return nil end
++    if v.format~="1v1" and v.format~="2v2" and v.format~="1v3" then return nil end
++    if v.objective~="stock" and v.objective~="time" or not pools[v.gear] then return nil end
++    if not table.find({1,2,3,5},v.stocks) or not table.find({120,180,300,360},v.seconds)
++        or not table.find({1,2,3},v.difficulty) then return nil end
++    local r=rule(v.stage,"battle",v.format,v.objective,v.stocks,v.seconds,v.gear,v.difficulty)
++    r.id=table.concat({r.id,v.format,v.stocks,v.seconds,v.gear,v.difficulty},"_")
++    r.rivals=table.clone(Stage.regional(v.stage).rivals)
++    freezeScenario(r)
++    return r
++end
+ return table.freeze(C)
++
