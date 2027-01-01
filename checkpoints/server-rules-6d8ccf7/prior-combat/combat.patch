@@ -1,0 +1,491 @@
+--- a/RingEngine.luau
++++ b/RingEngine.luau
+@@ -712,8 +712,25 @@
+         return target,accel
+     end
+ 
++    -- A true string of repeated tap tilts can renew launch stun faster
++    -- than it decays. Once three distinct identical casts have connected
++    -- without a free tick, let a buffered roll away use the final guard
++    -- buffer of ordinary hitstun. All normal dodge costs still apply.
++    local function rollFromRepeat(p,x)
++        local chain=p.repeatTilt
++        if not chain or chain.count<3 or p.stun>5 or p.guardBuffer==0
++            or p.action~="hit" or x*chain.dir<=.55 or p.dodgeLag>0
++            or not (p.ground or p.airDodge) or p.floorTumble or p.shieldLag>0
++            or p.grabbed or p.grabbing or p.channel or p.moveKey or p.ledge or p.travel then return false end
++        local status=p.status
++        return not (status.stun or status.sleep or status.freeze or status.vortex or status.root or status.gale)
++    end
+     local function controls(state, p, u, x, segments)
+-        if p.stun>0 then return end
++        if p.stun>0 then
++            if not rollFromRepeat(p,x) then return end
++            p.stun=0
++        end
++        p.repeatTilt=nil
+         if p.action=="downed" then Floor.rise(state,p,u,x) return end
+         if (p.floorOption=="Tech" or p.floorOption=="Rise") and p.frame>9 then enter(p,p.ground and "idle" or "fall") end
+         if p.action=="hit" then enter(p,p.ground and "idle" or "fall") end
+@@ -800,7 +817,7 @@
+         else
+             takeJump(state,p,segments)
+         end
+-        if p.code then Hero.input(state,p,u) return end
++        if p.code then Hero.input(state,p,u,segments) return end
+         if p.heavyBuffer>0 then
+             p.heavyBuffer=0
+             enter(p,"heavyCharge")
+@@ -867,7 +884,16 @@
+             if ground then target=target*Rules.groundFactor(frame,p)+current else target*=Rules.airFactor(frame,p) end
+             local accel = ground and (x==0 and 370 or 335) or (x==0 and 94 or 218)
+             if action=="heavyCharge" and not (p.code and Hero.mobileSpell(p)) then accel=ground and 460 or 112 end
+-            if p.launch and not ground then accel=min(accel,112) end
++            if p.launch and not ground then
++                -- Keep the full launch until stun and the fast part of flight
++                -- are over. Blend back to this hero's normal air response
++                -- while descending under ordinary air speed. No extra jump.
++                local control=0
++                if p.cooldownsOnly and action=="fall" and p.vy*(p.gravity or 1)<=0 and not p.fast then
++                    control=clamp(1-abs(p.vx)/AIR,0,1)*abs(x)
++                end
++                accel=min(accel,112+control*(accel-112))
++            end
+             local profile=Engine.movementProfile(p)
+             target,accel=groundPace(p,x,target,accel)
+             if ground then
+@@ -2406,7 +2432,7 @@
+         enter(p,idle(p))
+         return false
+     end
+-    function Hero.input(s,p,u)
++    function Hero.input(s,p,u,segments)
+         if p.skillBuffer>0 then
+             local key=p.queuedKey
+             if p.queuedManual then p.face=p.queuedFace or p.face end
+@@ -2421,12 +2447,19 @@
+             -- Keep the same facing on the press frame and during the wind-up.
+             if p.ground or p.heavyBuffer>0 or not p.cooldownsOnly then p.face=p.bufferFace end
+         end
++        local released
+         if p.heavyBuffer>0 then
+             p.heavyBuffer=0
+-            prime(s,p,"secondary")
++            if prime(s,p,"secondary") then released=p.bufferedRightUp end
+         elseif p.attackBuffer>0 then
+             p.attackBuffer=0
+-            prime(s,p,"basic")
++            if prime(s,p,"basic") then released=p.bufferedLeftUp end
++        end
++        -- A complete tap buffered through hit-stop or recovery is already up.
++        -- Commit on the first legal tick through the normal release path.
++        -- commit() still enforces the actual weapon period and wind-up.
++        if released and released.gesture=="tap" and u[p.held]~=true then
++            Hero.busy(s,p,u,u.x,segments)
+         end
+     end
+     function Hero.pace(p,base,ground)
+@@ -2726,6 +2759,18 @@
+                 if q.lastLaunchTick~=s.tick or power>(q.lastPower or 0) then
+                     leaveFloor(q)
+                     q.launch,q.diPending,q.vx,q.vy=true,true,vx,vy
++                    if q.code and s.ringMap and h.key=="basic" and h.charge==0
++                        and (h.floorMove=="SideTilt" or h.floorMove=="DownTilt" or h.floorMove=="UpTilt")
++                        and (h.floorCast or p.castId) then
++                        local chain,cast=q.repeatTilt,h.floorCast or p.castId
++                        if not chain or chain.move~=h.floorMove or chain.source~=p.slot or chain.dir~=h.direction then
++                            q.repeatTilt={move=h.floorMove,source=p.slot,cast=cast,dir=h.direction,count=1}
++                        elseif cast~=chain.cast and q.lastLaunchTick~=s.tick then
++                            chain.cast,chain.count=cast,chain.count+1
++                        end
++                    else
++                        q.repeatTilt=nil
++                    end
+                     q.lastLaunchTick,q.lastPower=s.tick,power
+                     q.eclipseLanding=nil
+                     if h.signature=="Totality" and p.code=="Vesp" then
+@@ -3846,6 +3891,48 @@
+         return along>=0 and along<=arc.reach and separation<=arc.radius+h and
+             dx*dx+dy*dy<=arc.reach^2+(h*.7)^2
+     end
++    -- Narrow tip allowance on deliberate straight strikes against a fighter.
++    -- Stage switches, summons, flurries, vertical fans and area moves keep
++    -- their authored tests. The trail's light stroke is .52 studs across.
++    local function fighterBlade(s,p,a,q,half)
++        local y=q.y+half*(q.gravity or 1)
++        if bladeRange(p,a,q.x,y,half) then return true end
++        -- Extra range never extends an existing hitstun string.
++        if q.stun>0 or q.hitstop>0 then return false end
++        local lane=a.floorMove and a.floorMove~="Rapid" and (a.lane=="J" or a.lane=="S")
++        local aerial=a.airStrike=="Reach" or a.airStrike=="Backstrike"
++        if not (lane or aerial) or not a.face then return false end
++        local front=(q.x-p.x)*a.face
++        if front<0 then return false end
++        if s.ringFrame and s.ringFrame.covers then
++            -- Never give the additional tolerance through a live barricade.
++            for _,z in s.ringFrame.covers do
++                if z.hp<=0 then continue end
++                local lo,hi=clip(p.x,q.x-p.x,z.a,z.b,0,1)
++                lo,hi=clip(centerY(p),y-centerY(p),z.c,z.d,lo,hi)
++                if lo<=hi then return false end
++            end
++        end
++        local tip=min(.25,a.reach*.05)
++        if front>a.reach and front<=a.reach+tip
++            and bladeRange(p,a,q.x-a.face*tip,y,half) then return true end
++        if not lane then return false end
++        -- Sweep the actual sloped band between consecutive live samples.
++        -- Reject teleports, changes in posture or gravity, and the first
++        -- active tick. There is no damaging path from wind-up into release.
++        local offset=y-centerY(p)-front*a.dy
++        local x0,y0=a.testX,a.testY
++        local consecutive=a.testTick==s.tick-1 and a.testHalf==half
++            and a.testGravity==q.gravity and a.sourceGravity==p.gravity
++        a.testTick,a.testX,a.testY=s.tick,front,offset
++        a.testHalf,a.testGravity,a.sourceGravity=half,q.gravity,p.gravity
++        if not consecutive or (front-x0)^2+(offset-y0)^2>3.25^2 then return false end
++        local band=half+a.radius*.55
++        local lo,hi=clip(x0,front-x0,0,a.reach,0,1)
++        lo,hi=clip(y0,offset-y0,-band,band,lo,hi)
++        return lo<=hi
++    end
++
+     function Hero.arc(s,p,q)
+         local a=p.arc
+         if not a then return end
+@@ -3856,7 +3943,7 @@
+                 return bladeRange(p,a,z.x,z.y,r)
+             end)
+         end
+-        local strike=canHit(q) and bladeRange(p,a,q.x,q.y+half*(q.gravity or 1),half)
++        local strike=canHit(q) and fighterBlade(s,p,a,q,half)
+         if strike then
+             local angle=a.counter
+             if a.airStrike=="Launcher" then
+--- a/RingSessions.luau
++++ b/RingSessions.luau
+@@ -471,7 +471,15 @@
+                     end
+                 elseif held[button] and not down and not cancel and attack(button)
+                     and (not skill[button] or room.state.players[i].held==button) then
+-                    room.edgeAim[i]={button=button,aimWorldX=held.aimWorldX,aimWorldY=held.aimWorldY,aimX=held.aimX,aimY=held.aimY,valid=true,up=button}
++                    local x,y=held.aimX,held.aimY
++                    -- A sub-tick tap can include the stick springing to neutral.
++                    -- Only this unsampled press may supply a missing direction.
++                    -- A held weapon and a deliberate redirect still use release aim.
++                    local first=room.firstAxis[i][button]
++                    if first and not skill[button] and a.gesture=="tap" and math.abs(x)<.13 and math.abs(y)<.13 then
++                        x,y=first.x,first.y
++                    end
++                    room.edgeAim[i]={button=button,aimWorldX=held.aimWorldX,aimWorldY=held.aimWorldY,aimX=x,aimY=y,valid=true,up=button}
+                 end
+                 held[button]=down
+             end
+--- a/RingView.luau
++++ b/RingView.luau
+@@ -1331,6 +1331,7 @@
+     if f.refresh>0 and f.w==size.X and f.h==size.Y and f.touch==hud.mobile then return end
+     f.refresh=.12
+     f.w,f.h,f.touch,f.count=size.X,size.Y,hud.mobile,0
++    f.l,f.t,f.r,f.b=hud:safeRect()
+     local origin=panel.AbsolutePosition
+     blockArea(f,hud.clock or hud.leave,origin)
+     blockArea(f,hud.stageCue,origin)
+@@ -1373,7 +1374,7 @@
+         local distance=math.max(a.l-x,x-a.r)
+         if distance<radius+fade then
+             local weight=math.clamp(1+(radius-distance)/fade,0,1)
+-            local core=math.clamp(1+(2*k+1-distance)/(2*k),0,1)
++            local core=math.clamp(1+((if f.arena then 2.2 else 2)*k+1-distance)/(2*k),0,1)
+             if a.t+a.b<f.h then
+                 head=math.max(head,(a.b+1)*core)
+                 top=math.max(top,(a.b+5)*weight)
+@@ -1452,10 +1453,161 @@
+     end
+     return 1,0,f.y
+ end
++-- Bound the camera to the displayed simulation sample. Lava Ascent
++-- segments already contain their scroll offset. Never advance it twice.
++local function framing(view,p,state,f,dt,fr)
++    local g=p.gravity or 1
++    local floor=landingHeight(view,f,state,p,dt)
++    local low,high=math.min(floor,p.y,p.y+8*g),math.max(floor,p.y,p.y+8*g)
++    if (not p.ground or fr.ascent) and g==1 then
++        local near,lip=math.huge,nil
++        for _,seg in fr.segments do
++            if seg.b<=seg.a or seg.stable==false or seg.gravity==-1 then continue end
++            local x=math.clamp(p.x,seg.a,seg.b)
++            local y=seg.c+(seg.d-seg.c)*(x-seg.a)/(seg.b-seg.a)
++            local dx,dy=math.abs(x-p.x),y-p.y
++            local score=dx+math.abs(dy)*.55
++            if dx<=(if fr.ascent then 26 else 14) and dy>=(if fr.ascent then 6 else 1)
++                and dy<=22 and score<near then near,lip=score,y end
++        end
++        if lip then high=math.max(high,lip+4) end
++        if fr.ascent and p.y-fr.lavaY<21 then low=math.min(low,fr.lavaY-2) end
++    end
++    return low,high
++end
++-- Two diagonally separated fighters can straddle a card or touch
++-- button. When no common central band exists, find the nearest clear
++-- vertical slot using the actual box edges, including the gaps.
++local function clearSlot(f,p,q,cx,k,lo,hi,goal)
++    if lo>hi then return nil end
++    local from,to=f.from,f.to
++    local count=0
++    for i=1,2 do
++        local hero=if i==1 then p else q
++        local x=f.w*.5+(hero.x-cx)*k
++        local center=hero.y+4*(hero.gravity or 1)
++        for j=1,f.count do
++            local a=f.blocks[j]
++            if a.l-x>2.2*k+2 or x-a.r>2.2*k+2 then continue end
++            count+=1
++            from[count]=center-4-(f.h*.5-a.t+2)/k
++            to[count]=center+4-(f.h*.5-a.b-2)/k
++        end
++    end
++    local top=math.clamp(goal,lo,hi)
++    local bottom=top
++    for _=1,count+1 do
++        local wasTop,wasBottom=top,bottom
++        for i=1,count do
++            if top>from[i] and top<to[i] then top=to[i] end
++            if bottom>from[i] and bottom<to[i] then bottom=from[i] end
++        end
++        if top==wasTop and bottom==wasBottom then break end
++    end
++    if bottom>=lo and (top>hi or goal-bottom<=top-goal) then return bottom end
++    if top<=hi then return top end
++    return nil
++end
++local function arenaFollow(view,state,p,q,f,dt,fr)
++    local hx,hy=view.halfX,view.halfY
++    local w,h=f.w,f.h
++    local base=math.min(w/(2*hx),h/(2*hy))
++    if base<.01 then return 1,0,0 end
++    f.arena=true
++    if not f.from then f.from,f.to={},{} end
++    f.other=f.other or {untilFloor=0}
++    local pl,ph=framing(view,p,state,f,dt,fr)
++    local ql,qh=pl,ph
++    if q~=p then ql,qh=framing(view,q,state,f.other,dt,fr)
++    else f.other.floor,f.other.untilFloor=nil,0 end
++    local low,high=math.min(pl,ql),math.max(ph,qh)
++    local left,right=math.min(p.x,q.x),math.max(p.x,q.x)
++    local ax,ay=p.vx or 0,p.vy or 0
++    local bx,by=q.vx or 0,q.vy or 0
++    local px,py=p.x+math.clamp(ax*.12,-8,8),p.y+math.clamp(ay*.09,-6,6)
++    local qx,qy=q.x+math.clamp(bx*.12,-8,8),q.y+math.clamp(by*.09,-6,6)
++    local width,height=math.max(1,f.r-f.l-6),math.max(1,f.b-f.t-6)
++    local span=math.max(right,px,qx)-math.min(left,px,qx)
++    local rise=math.max(high,py+8,qy+8)-math.min(low,py,qy)
++    local minimum=math.max(.4,math.min(if f.touch then .625 else .66,(if f.touch then 47 else 52)/hx))
++    local target=math.clamp(math.max(minimum,(span+30)*base/width,(rise+18)*base/height),minimum,1)
++    local u=math.min(1.44,math.max((right-left+8)*base/width,(high-low+4)*base/height,
++        damp(f.u,target,.001,if target>f.u then 10 else 3.4,dt)))
++    f.leadX=damp(f.leadX,(px-p.x+qx-q.x)*.5,0,9,dt)
++    f.leadY=damp(f.leadY,(py-p.y+qy-q.y)*.5,0,8,dt)
++    local tx,ty=(left+right)*.5+f.leadX,(low+high)*.5+f.leadY
++    local cx,lo,hi,softLo,softHi
++    -- Fit both bodies, including the remote recovery. Only widen further
++    -- when their vertical intervals between visible controls cannot overlap.
++    for attempt=1,8 do
++        local k=base/u
++        local x1,x2=right+4-(f.r-w*.5-3)/k,left-4+(w*.5-f.l-3)/k
++        local xLimit=math.max(0,hx-w*.5/k)
++        local center=math.clamp(tx+(w-f.r-f.l)*.5/k,-xLimit,xLimit)
++        cx=clampCenter(damp(f.x,center,.32,8,dt),x1,x2)
++        local a,b,c,d=safeBand(f,p,p.y,cx,k)
++        if q~=p then
++            local e,g,i,j=safeBand(f,q,q.y,cx,k)
++            a,b,c,d=math.max(a,e),math.min(b,g),math.max(c,i),math.min(d,j)
++        end
++        local edgeLo,edgeHi=high-(h*.5-f.t-3)/k,low+(f.b-h*.5-3)/k
++        lo,hi=math.max(c,edgeLo),math.min(d,edgeHi)
++        softLo,softHi=math.max(a,lo),math.min(b,hi)
++        if lo>hi then
++            local slot=clearSlot(f,p,q,cx,k,edgeLo,edgeHi,ty)
++            if not slot and attempt>=3 then
++                local near=if cx-x1<x2-cx then x1 else x2
++                local far=if near==x1 then x2 else x1
++                slot=clearSlot(f,p,q,near,k,edgeLo,edgeHi,ty)
++                if slot then cx=near
++                else
++                    slot=clearSlot(f,p,q,far,k,edgeLo,edgeHi,ty)
++                    if slot then cx=far
++                    elseif attempt>=5 then
++                        for j=1,3 do
++                            local x=x1+(x2-x1)*j*.25
++                            slot=clearSlot(f,p,q,x,k,edgeLo,edgeHi,ty)
++                            if slot then cx=x break end
++                        end
++                    end
++                end
++            end
++            if slot then lo,hi,softLo,softHi=slot,slot,slot,slot end
++        end
++        if lo<=hi or u>=1.44 or attempt==8 then
++            if lo>hi then lo,hi=edgeLo,edgeHi end
++            break
++        end
++        u=math.min(1.44,u+.085)
++    end
++    f.x,f.u=cx,u
++    local goal=clampCenter(ty,softLo,softHi)
++    f.y=clampCenter(damp(f.y,goal,.35,8,dt),lo,hi)
++    -- A control corner can change the preferred slot in one frame.
++    -- Bound that correction, with immediate room for a real launch.
++    local function approach(old,nextValue,speed)
++        if not old then return nextValue end
++        return old+math.clamp(nextValue-old,-speed*dt,speed*dt)
++    end
++    local pEnd,qEnd=p.y+8*(p.gravity or 1),q.y+8*(q.gravity or 1)
++    local bottom,top=math.min(p.y,pEnd,q.y,qEnd),math.max(p.y,pEnd,q.y,qEnd)
++    local shown=math.min(1.44,math.max((right-left+8)*base/width,(top-bottom+4)*base/height,
++        approach(f.shownU,u,1.5)))
++    local k=base/shown
++    f.shownU=shown
++    f.shownX=clampCenter(approach(f.shownX,f.x,105),right+4-(f.r-w*.5-3)/k,left-4+(w*.5-f.l-3)/k)
++    f.shownY=clampCenter(approach(f.shownY,f.y,94),top-(h*.5-f.t-3)/k,bottom+(f.b-h*.5-3)/k)
++    return 1/shown,f.shownX,f.shownY
++end
+ function View.follow(view,state,seat,dt,reduced,hud,skills,settings,items)
+     view.frameHUD=hud
++    if view.canvas then
++        view:segments(state.time,state.ringMap)
++        view.halfX,view.halfY=view.stageFrame.viewHalfX or 80,view.stageFrame.viewHalfY or 45
++    end
+     local hx,hy=view.halfX or 80,view.halfY or 45
+     local p,q=state.players[seat],state.players[3-seat]
++    if q and (q.hidden or q.concealed) then q=nil end
+     if reduced or not p or p.concealed or (p.stocks or 1)<=0 or (p.respawn or 0)>0
+         or (q and q.carryFrom and (q.respawn or 0)>0) then
+         view.followState=nil
+@@ -1471,6 +1623,8 @@
+     end
+     dt=math.clamp(dt,0,1/12)
+     controlAreas(f,hud,skills,settings,items,dt)
++    local fr=view.stageFrame
++    if fr and (fr.v3 or fr.ascent) then return arenaFollow(view,state,p,q,f,dt,fr) end
+     local floorY=landingHeight(view,f,state,p,dt)
+     local vx,vy=p.vx or 0,p.vy or 0
+     f.leadX=damp(f.leadX,math.clamp(vx*.13,-7,7),0,9,dt)
+@@ -1558,19 +1712,28 @@
+     if not cam then return end
+     local size=cam.ViewportSize
+     local aspect=size.X/math.max(1,size.Y)
+-    local z=math.clamp(zoom or 1,1,1.72)
++    local arena=view and view.followState and view.followState.arena
++    local z=if arena then math.clamp(zoom or 1,1/1.44,2.5) else math.clamp(zoom or 1,1,1.72)
+     local hx,hy=view and view.halfX or 80,view and view.halfY or 45
+     local dx,dy=hx*(1-1/z),hy*(1-1/z)
+     local hud=view and view.frameHUD
+     local extra=if hud then 27/z else 0
+-    x,y=math.clamp(x or 0,-dx,dx),math.clamp(y or 0,-dy-extra,dy+extra)
+-    if view and view.canvas then
++    if arena then
++        -- The existing sky backing extends beyond the painted stage.
++        -- Allow recovery space there without moving the physical boundaries.
++        local fr=view.stageFrame
++        x=math.clamp(x or 0,-fr.blastX,fr.blastX)
++        y=math.clamp(y or 0,fr.blastDown,fr.blastUp)
++    else
++        x,y=math.clamp(x or 0,-dx,dx),math.clamp(y or 0,-dy-extra,dy+extra)
++    end
++    if view and view.canvas and not arena then
+         -- The camera is perspective. At the hero plane its actual horizontal
+         -- half-width depends on device aspect, even at identical zoom.
+         local halfWidth=math.max(hx,hy*aspect)/z
+         local panX=math.max(0,hx-halfWidth)
+         x=math.clamp(x,-panX,panX)
+-    elseif hud then
++    elseif hud and not arena then
+         -- Clip only beyond the real painting. Physical platforms and actors
+         -- continue to share the same projection.
+         local base=math.min(size.X/160,size.Y/90)
+--- a/RingSkills.luau
++++ b/RingSkills.luau
+@@ -583,24 +583,30 @@
+         Deck.state(b,active,ready,passive,ticks,sustained,if active and (p.action=="skillCharge" or p.alt==b.raw) then p.charge or 0 else nil)
+     end
+ end
+--- RingHUD masks the picture to 160 by 90, even on wide screens where the
+--- viewport still reports a fighter as visible. The same rectangle fits portrait.
++-- RingHUD masks the legacy painting. A live regional canvas instead
++-- uses the actual viewport and its device insets. Both tests share it.
++local function markerBounds(hud,size)
++    local w,h=size.X,size.Y
++    local l,t,r,b=hud:safeRect()
++    if hud.masks[1].Visible then
++        local k=math.min(w/160,h/90)
++        l,r=math.max(l,w*.5-80*k),math.min(r,w*.5+80*k)
++        t,b=math.max(t,h*.5-45*k),math.min(b,h*.5+45*k)
++    end
++    return l,t,r,b
++end
+ local function edgePoint(self,p,origin,size,lastX,lastY)
+-    local w,h=size.X,size.Y
+-    local k=math.min(w/160,h/90)
+-    local cx,cy=w*.5,h*.5
+-    -- Project the arrow through the follow lens. The arena's physical
+-    -- out-of-bounds test remains independent of zoom and safe margins.
++    local l,t,r,b=markerBounds(self.hud,size)
++    local cx,cy=(l+r)*.5,(t+b)*.5
+     local point=workspace.CurrentCamera:WorldToViewportPoint(Vector3.new(p.x,p.y+4*(p.gravity or 1),0))
+-    -- The camera returns viewport pixels. UI obstacles use absolute UI coordinates.
+-    local viewportOrigin=origin-self.hud.gui.AbsolutePosition
+-    local x,y=(point.X-viewportOrigin.X-cx)/math.max(k,.001),(point.Y-viewportOrigin.Y-cy)/math.max(k,.001)
+-    local side=math.abs(x)/80>=math.abs(y)/45
++    local offset=origin-self.hud.gui.AbsolutePosition
++    local x,y=point.X-offset.X-cx,point.Y-offset.Y-cy
++    local side=math.abs(x)*math.max(1,b-t)>=math.abs(y)*math.max(1,r-l)
+     local dx,dy=if side then math.sign(x) else 0,if side then 0 else math.sign(y)
+-    local halfW=math.max(0,k*80-39)
+-    local halfH=math.max(0,k*45-40)
+-    local px=cx+math.clamp(x*k,-halfW,halfW)
+-    local py=cy+math.clamp(y*k,-halfH,halfH)
++    local halfW=math.max(0,(r-l)*.5-40)
++    local halfH=math.max(0,(b-t)*.5-49)
++    local px=cx+math.clamp(x,-halfW,halfW)
++    local py=cy+math.clamp(y,-halfH,halfH)
+     -- Try the projected column first. On compact displays the thumb and
+     -- health card may leave no vertical space, so try adjacent columns.
+     local low,high,probe
+@@ -609,7 +615,7 @@
+         local pos,span=gui.AbsolutePosition-origin,gui.AbsoluteSize
+         if probe+37<pos.X or probe-37>pos.X+span.X then return end
+         if pos.Y+span.Y*.5<cy then low=math.max(low,pos.Y+span.Y+40)
+-        else high=math.min(high,pos.Y-40) end
++        else high=math.min(high,pos.Y-49) end
+     end
+     local function column(at)
+         if at<cx-halfW or at>cx+halfW then return false end
+@@ -619,7 +625,13 @@
+         avoid(self.info)
+         avoid(self.hud.clock or self.hud.leave)
+         avoid(self.hud.seriesLeave)
+-        avoid(self.hud.items)
++        avoid(self.hud.stageCue)
++        local rack=self.hud.items
++        if rack and rack.Visible and not rack.Active then
++            for _,button in rack:GetChildren() do
++                if button:IsA("GuiButton") then avoid(button) end
++            end
++        else avoid(rack) end
+         local settings=self.hud.settings
+         if settings then avoid(settings.button) avoid(settings.panel) end
+         for _,card in self.hud.cards do avoid(card.root) end
+@@ -659,9 +671,9 @@
+         if active then
+             local center=cam:WorldToViewportPoint(Vector3.new(p.x,p.y+4*(p.gravity or 1),0))
+             local offset=origin-self.hud.gui.AbsolutePosition
+-            local unit=math.min(size.X/160,size.Y/90)
+-            outside=center.Z<=0 or math.abs(center.X-offset.X-size.X*.5)>80*unit
+-                or math.abs(center.Y-offset.Y-size.Y*.5)>45*unit
++            local l,t,r,b=markerBounds(self.hud,size)
++            local x,y=center.X-offset.X,center.Y-offset.Y
++            outside=center.Z<=0 or x<l or x>r or y<t or y>b
+         end
+         arrow.Visible=outside
+         tag.TextSize=if size.Y<480 then 10 else 13
