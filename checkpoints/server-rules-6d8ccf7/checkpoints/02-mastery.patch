@@ -1,0 +1,450 @@
+--- a/ArenaConfig.luau
++++ b/ArenaConfig.luau
+@@ -217,7 +217,7 @@
+     DESTRUCTION={key="DESTRUCTION",id="ad_destruction_v1",headline="BREAK EVERYTHING",enabled=false},
+     LAST_STANDING={key="LAST_STANDING",id="ad_last_standing_v1",headline="LAST HERO STANDING",enabled=false},
+     CAMPAIGN={key="CAMPAIGN",id="ad_campaign_v1",headline="CONQUER THE WORLD",enabled=false},
+-    HERO_MASTERY={key="HERO_MASTERY",id="ad_hero_mastery_v1",headline="MASTER YOUR HERO",enabled=false},
++    HERO_MASTERY={key="HERO_MASTERY",id="ad_hero_mastery_v1",headline="MASTER YOUR HERO",kind="signature",trial="argent_quake",mapId=19,fallback={},hero="Hmkg",rivals={"H00P"},limit=40,required={"ringout"},creative={"HERO_MASTERY_A","HERO_MASTERY_B"},enabled=true},
+     COLLAPSE={key="COLLAPSE",id="ad_collapse_v1",headline="THE ARENA COLLAPSES",enabled=false},
+     FRIEND_BATTLE={key="FRIEND_BATTLE",id="ad_friend_battle_v1",headline="CHALLENGE A FRIEND",enabled=false},
+ }
+@@ -296,9 +296,112 @@
+     {key="vesper_nemesis",hero="Vesp",name="Defeat the Night Tyrant",kind="ringout",mapId=90,limit=90,rivalPct=65,rivals={"Udre"},gold=46.2,silver=63.6,platinum=30.8,tip="Defeat Vesper's rival on the fading Eclipse Steps."},
+     {key="vesper_crownfall",hero="Vesp",name="Crownfall Mastery",kind="signature",mapId=88,skillKey="R",skillName="Crownfall",limit=45,rivalPct=0,rivals={"H00P"},gold=4.4,silver=6,platinum=2.9,tip="Land Vesper's real Crownfall ability."},
+ }
++-- Seven existing proof types. The first 21 keys and thresholds stay intact.
++-- Code, nemesis, theme, weapon, route, duel, signature arena, combo hits,
++-- combo ticks, skill key, actual Smash move ID/name, jumps, checkpoints.
++local profiles={
++    {"H00P","UC00","Rampart","hammer",19,22,18,3,210,"extra1","HSBG","High Guard",2,{{x=-52,y=-9,r=7},{x=0,y=-9,r=9},{x=51,y=-9,r=8}}},
++    {"Hamg","UC28","Glasswing","staff",89,48,28,3,240,"R","AIfs","Soul Pact",3,nil},
++    {"Otch","E00B","Horncall","hammer",28,31,23,3,205,"Q","AOsh","Rift Surge",2,{{x=-43,y=-8,r=7},{x=0,y=-8,r=9},{x=42,y=-8,r=8}}},
++    {"E00A","H00S","Gloaming","bow",48,33,53,4,240,"extra1","HSGS","Gloom Shot",2,{{x=-36,y=-7,r=7},{x=0,y=-7,r=9},{x=35,y=-7,r=8}}},
++    {"U008","HC10","Coldfront","staff",39,42,38,3,240,"E","AUfn","Snapfreeze",3,nil},
++    {"H00S","UC13","Beacon","staff",54,49,48,3,230,"Q","AHhb","Sun Gift",3,nil},
++    {"O00A","HC24","Bramble","axe",29,32,28,3,200,"Q","AEer","Briar Grasp",2,{{x=-33,y=-6,r=7},{x=0,y=-6,r=9},{x=32,y=-6,r=8}}},
++    {"UC00","OC27","Warpath","fists",22,37,19,3,215,"E","AOw2","Seismic Step",2,{{x=-45,y=-8,r=7},{x=0,y=-8,r=9},{x=44,y=-8,r=8}}},
++    {"UC07","HC06","Reverie","staff",88,91,88,3,240,"T","AUdd","Withering Field",3,nil},
++    {"EC29","OC03","Rift","sword",43,47,43,4,220,"E","AHtb","Sky Hammer",2,{{x=-27,y=-8,r=7},{x=0,y=-8,r=9},{x=34,y=-8,r=8}}},
++    {"HC08","EC01","Quill","bow",20,24,33,3,240,"Q","AOcr","Razor Edge",2,{{x=-36,y=-7,r=7},{x=0,y=-7,r=9},{x=43,y=-7,r=8}}},
++    {"HC06","UC07","Radiance","staff",56,57,53,3,240,"E","AOw2","Seismic Step",3,nil},
++    {"HC30","UC09","Mire","staff",63,67,63,3,230,"R","AEer","Briar Grasp",3,nil},
++    {"OC03","EC29","Ruin","sword",73,77,73,3,205,"R","AHtb","Sky Hammer",2,{{x=-54,y=-6,r=7},{x=0,y=-6,r=9},{x=49,y=-6,r=8}}},
++    {"UC13","HC23","Oath","hammer",77,82,78,3,220,"E","AHtb","Sky Hammer",2,{{x=-47,y=-8,r=7},{x=0,y=-8,r=9},{x=42,y=-8,r=8}}},
++    {"UC09","EC34","Breach","hammer",21,27,21,3,210,"E","AOws","Quake Step",2,{{x=-46,y=-10,r=7},{x=0,y=-10,r=9},{x=41,y=-10,r=8}}},
++    {"O00C","H00U","Storm","gun",78,81,78,3,210,"Q","AHtc","Ground Crash",2,{{x=-48,y=-15,r=7},{x=0,y=-15,r=9},{x=51,y=-15,r=8}}},
++    {"O009","HC33","Starfall","gun",49,52,48,4,235,"R","ANfb","Cinder Shot",2,{{x=-37,y=-10,r=7},{x=-4,y=-21,r=9},{x=40,y=-11,r=8}}},
++    {"OC27","UC00","Cask","hammer",23,25,23,3,220,"E","AOw2","Seismic Step",2,{{x=-49,y=-11,r=7},{x=0,y=-11,r=9},{x=52,y=-11,r=8}}},
++    {"Edem","U008","Crosswind","sword",50,52,48,4,225,"Q","AOs2","Grand Rift",2,{{x=-38,y=-9,r=7},{x=-6,y=-19,r=9},{x=41,y=-8,r=8}}},
++    {"H00U","O00C","Pearl","staff",64,66,63,3,245,"E","AHwe","Tidal Guard",3,nil},
++    {"OC26","Otch","Stampede","hammer",32,36,33,3,205,"E","AUcs","Scouring Gale",2,{{x=-30,y=-5,r=7},{x=0,y=-5,r=9},{x=33,y=-5,r=8}}},
++    {"H00R","EC11","Antler","axe",30,34,28,3,210,"extra1","HSAG","Antler Hook",2,{{x=-32,y=-9,r=7},{x=0,y=-9,r=9},{x=35,y=-9,r=8}}},
++    {"OC04","EC02","Astral","staff",58,62,58,3,240,"E","AOcl","Forked Arc",3,nil},
++    {"EC01","HC08","Powder","gun",74,77,73,4,230,"E","AHtc","Ground Crash",2,{{x=-49,y=-9,r=7},{x=0,y=-9,r=9},{x=48,y=-9,r=8}}},
++    {"E00C","EC36","Crypt","bow",40,45,43,4,225,"Q","ANfd","Severance",2,{{x=-55,y=-15,r=7},{x=0,y=-15,r=9},{x=54,y=-15,r=8}}},
++    {"E00D","O00D","Hollow","sword",84,86,83,3,245,"E","AOcr","Razor Edge",3,nil},
++    {"EC11","H00R","Rime","fists",38,41,38,4,210,"Q","AUfn","Snapfreeze",2,{{x=-56,y=-14,r=7},{x=0,y=-14,r=9},{x=55,y=-14,r=8}}},
++    {"U005","E00C","Spirit","fists",75,79,73,4,225,"R","AUin","Falling Forge",2,{{x=-48,y=-7,r=7},{x=0,y=-7,r=9},{x=47,y=-7,r=8}}},
++    {"OC35","UC31","Outlaw","sword",24,27,23,3,195,"Q","AHtc","Ground Crash",2,{{x=-53,y=-14,r=7},{x=9,y=-25,r=9},{x=52,y=-14,r=8}}},
++    {"HC23","UC13","Dawn","hammer",55,59,53,3,205,"E","AHtb","Sky Hammer",2,{{x=-55,y=-15,r=7},{x=0,y=-15,r=9},{x=54,y=-15,r=8}}},
++    {"E00B","Otch","Stone","fists",33,37,33,4,220,"Q","AHtc","Ground Crash",2,{{x=-43,y=-8,r=7},{x=0,y=-8,r=9},{x=42,y=-8,r=8}}},
++    {"EC34","UC09","Thorn","bow",31,32,28,4,230,"Q","AEer","Briar Grasp",2,{{x=-37,y=-7,r=7},{x=0,y=-7,r=9},{x=44,y=-7,r=8}}},
++    {"O00D","E00D","Mirage","staff",90,92,88,3,240,"Q","AOcr","Razor Edge",3,nil},
++    {"UC31","OC35","Grave","axe",42,46,43,3,210,"E","AHtb","Sky Hammer",2,{{x=-43,y=-16,r=7},{x=0,y=-16,r=9},{x=50,y=-16,r=8}}},
++    {"U006","HC30","Blight","axe",68,72,68,3,225,"Q","AUdd","Withering Field",2,{{x=-38,y=-10,r=7},{x=0,y=-10,r=9},{x=45,y=-10,r=8}}},
++    {"EC36","E00A","Silence","sword",53,58,53,3,195,"Q","AHtc","Ground Crash",2,{{x=-55,y=-14,r=7},{x=0,y=-14,r=9},{x=50,y=-14,r=8}}},
++    {"OC25","U006","Ash","axe",73,76,73,3,215,"T","AOcl","Forked Arc",2,{{x=-54,y=-6,r=7},{x=0,y=-6,r=9},{x=49,y=-6,r=8}}},
++    {"HC10","U008","Cinder","sword",69,72,68,4,230,"R","AOsh","Sunbreaker",2,{{x=-50,y=-8,r=7},{x=-4,y=-19,r=9},{x=45,y=-8,r=8}}},
++    {"EC14","UC28","Moon","staff",47,51,43,3,245,"Q","AEmb","Moon Hunt",3,nil},
++    {"HC24","O00A","Warren","axe",34,37,33,3,220,"T","AHtb","Sky Hammer",2,{{x=-40,y=-11,r=7},{x=-1,y=-22,r=9},{x=43,y=-12,r=8}}},
++    {"HC22","HC06","Blood","sword",68,74,68,3,225,"T","AOww","Steel Vortex",2,{{x=-44,y=-10,r=7},{x=0,y=-10,r=9},{x=47,y=-10,r=8}}},
++    {"EC02","OC04","Root","staff",28,32,28,3,245,"R","ACro","Briar Volley",3,nil},
++    {"HC33","O009","Winter","bow",43,47,43,4,230,"Q","AUfn","Comet Pin",2,{{x=-29,y=-8,r=7},{x=0,y=-8,r=9},{x=32,y=-8,r=8}}},
++    {"Ulic","UC31","Bone","staff",75,77,73,3,245,"Q","AUfn","Grave Maw",3,nil},
++    {"UC28","EC14","Silk","staff",89,92,88,3,240,"E","AHbz","Icefall",3,nil},
++    {"OC32","H00S","Veil","staff",85,87,83,3,240,"E","ANrf","Burning Sky",3,nil},
++    {"Udre","Hmkg","Eclipse","sword",91,92,88,3,230,"T","ACcr","Eventide",3,nil},
++}
++local masteryOrder={"Hmkg","Emoo","Vesp"}
++local function addTrials(i,row)
++    local hero,rival,theme,weapon,route,duel,site,goal,window,key,id,name,jumps,points=table.unpack(row)
++    local prefix=string.lower(hero).."_"
++    local display=C.names[hero]
++    local function add(suffix,kind,label,stage,seconds,opponent,gold,tip,opts)
++        local d=opts or {}
++        d.key,d.hero,d.kind,d.name=prefix..suffix,hero,kind,label
++        d.mapId,d.limit,d.rivals,d.tip=stage,seconds,{opponent},tip
++        d.rivalPct=d.rivalPct or 0
++        d.platinum,d.gold,d.silver=math.floor(gold*7)/10,gold,math.min(seconds-1,math.ceil(gold*14)/10)
++        if d.damageMedals then d.platinum,d.gold,d.silver=seconds,seconds,seconds end
++        table.insert(mastery,d)
++    end
++    local dummy=if hero=="H00P" then "Hmkg" else "H00P"
++    local target=({62,77,92})[(i-1)%3+1]
++    local hp=if weapon=="bow" or weapon=="gun" or i%4==0 then 2 else 1
++    local center=if i%2==0 then 10+i%6 else -12-i%7
++    local xs={-45+i%12,center,31+(i*5)%13}
++    add("focus","targets",theme.." Precision",target,60,dummy,if hp==2 then 13 else 9,
++        "Break three crystals with "..display..". Each takes "..hp.." hit"..(if hp==2 then "s." else "."),
++        {targetHP=hp,targetXs=xs})
++    if jumps==3 then
++        add("ascent","triplejump",theme.." Ascent",route,30,dummy,3,
++            "Chain a ground jump and both air jumps before landing.",{goal=3})
++    else
++        add("route","traverse",theme.." Crossing",route,55,dummy,9,
++            "Reach the three markers in order. Keep a recovery for the last crossing.",{waypoints=points})
++    end
++    add("chain","combo",theme.." Chain",site,45,rival,if goal==4 then 9 else 7,
++        "Land "..goal.." hits within "..string.format("%.2f",window/60).." seconds. Try the "..weapon.." first.",
++        {goal=goal,window=window})
++    local weakened=90+5*(i%9)
++    add("launch","ringout",theme.." Launch",({2,3,4,6,7})[(i-1)%5+1],60,dummy,12,
++        "Ring out "..C.names[dummy].." at "..weakened.."% starting damage.",{rivalPct=weakened})
++    local survival=({71,76,91})[(i-1)%3+1]
++    local seconds=25+(i%4)*5
++    local opts={damageMedals={platinum=0,gold=5,silver=15}}
++    if survival~=91 then opts.lavaHigh=3+i%4 end
++    add("survive","survive",theme.." Endurance",survival,seconds,rival,seconds,
++        "Stay active for "..seconds.." seconds. Take no damage for Platinum.",opts)
++    add("rival","ringout",theme.." vs "..C.names[rival],duel,90,rival,38,
++        "Defeat "..C.names[rival].." before time runs out.",{rivalPct=40+5*(i%7)})
++    add("signature","signature",name.." Mastery",site,45,dummy,8,
++        "Deal damage with "..name.." as "..display..".",{skillKey=key,skillId=id,skillName=name})
++    table.insert(masteryOrder,hero)
++end
++for i,row in profiles do addTrials(i,row) end
+ local masteryByKey={}
+ local masteryByHero={}
+ for _,d in mastery do
++    assert(not masteryByKey[d.key] and C.names[d.hero], "Invalid mastery entry")
++    d.version=1
+     d.headline=d.name
+     masteryByKey[d.key]=d
+     masteryByHero[d.hero]=masteryByHero[d.hero] or {}
+@@ -308,7 +411,7 @@
+ -- The shared tables refer to already frozen definitions; freeze only maps/lists.
+ for _,v in masteryByHero do table.freeze(v) end
+ C.masteryByHero=table.freeze(masteryByHero)
+-C.masteryOrder=table.freeze({"Hmkg","Emoo","Vesp"})
++C.masteryOrder=table.freeze(masteryOrder)
+ C.masteryDefinitions=mastery
+ function C.mastery(key) return if type(key)=="string" then masteryByKey[key] else nil end
+ function C.resolveMastery(Stage,key)
+@@ -328,4 +431,136 @@
+     return if seconds<=def.platinum then 4 elseif seconds<=def.gold then 3 elseif seconds<=def.silver then 2 else 1
+ end
+ 
++-- Authored per regional map, independent of the original 15 saves.
++-- Title, objective, seconds, opposing stocks, pool, opening %, scale, phases.
++local encounters={
++    [18]={"Classic stock","stock",180,1,"none",0,0,0},
++    [19]={"Equipment trial","stock",180,2,"weapons",0,0,0},
++    [20]={"Timed ringout","timedRingout",75,2,"none",0,0,0},
++    [21]={"Defend and punish","stock",180,2,"none",0,0,0},
++    [22]={"Champion boss","boss",240,1,"none",0,1.5,2},
++    [23]={"Classic stock","stock",180,2,"none",0,0,0},
++    [24]={"Timed pressure","timedRingout",75,2,"none",0,0,0},
++    [25]={"Survive waves","survival",45,0,"none",0,0,0},
++    [26]={"High-damage survival","highDamage",45,1,"none",100,0,0},
++    [27]={"Gate boss","boss",240,1,"none",0,1.6,3},
++    [28]={"Classic stock","stock",180,2,"none",0,0,0},
++    [29]={"Aerial chase","timedRingout",80,2,"none",0,0,0},
++    [30]={"Timed arena puzzle","timedRingout",90,1,"none",0,0,0},
++    [31]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [32]={"Briar boss","boss",240,1,"none",0,1.5,2},
++    [33]={"Classic stock","stock",180,2,"none",0,0,0},
++    [34]={"Timed counter","timedRingout",75,2,"none",0,0,0},
++    [35]={"Survive waves","survival",45,0,"none",0,0,0},
++    [36]={"Target control","timedRingout",70,1,"none",0,0,0},
++    [37]={"Two-rival champion","boss",240,2,"none",0,1.5,2},
++    [38]={"Classic stock","stock",180,2,"none",0,0,0},
++    [39]={"High-damage survival","highDamage",45,1,"none",125,0,0},
++    [40]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [41]={"Timed ringout","timedRingout",70,2,"none",0,0,0},
++    [42]={"Frost boss","boss",240,1,"none",0,1.65,2},
++    [43]={"Classic stock","stock",180,2,"none",0,0,0},
++    [44]={"Timed chase","timedRingout",80,2,"none",0,0,0},
++    [45]={"Survive waves","survival",60,0,"none",0,0,0},
++    [46]={"High-damage trial","highDamage",45,1,"none",150,0,0},
++    [47]={"Avalanche boss","boss",240,1,"none",0,1.5,2},
++    [48]={"Classic stock","stock",180,2,"none",0,0,0},
++    [49]={"Aerial trial","relay",180,2,"none",0,0,0},
++    [50]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [51]={"Triple relay","relay",180,3,"none",0,0,0},
++    [52]={"Blade guardian","boss",240,1,"none",0,1.6,2},
++    [53]={"Classic stock","stock",180,2,"none",0,0,0},
++    [54]={"Timed chase","timedRingout",90,2,"none",0,0,0},
++    [55]={"Gear trial","stock",180,2,"all",0,0,0},
++    [56]={"Survive waves","survival",60,0,"none",0,0,0},
++    [57]={"Solar champion","boss",240,1,"none",0,1.7,2},
++    [58]={"Classic stock","stock",180,2,"none",0,0,0},
++    [59]={"Objective duel","stock",180,2,"none",0,0,0},
++    [60]={"Timed fight","timedRingout",85,2,"none",0,0,0},
++    [61]={"High-damage survival","highDamage",45,1,"none",150,0,0},
++    [62]={"Tribunal boss","boss",240,1,"none",0,1.6,2},
++    [63]={"Classic stock","stock",180,2,"none",0,0,0},
++    [64]={"Aerial chase","timedRingout",75,2,"none",0,0,0},
++    [65]={"Weapons trial","stock",180,2,"weapons",0,0,0},
++    [66]={"Survive waves","survival",60,0,"none",0,0,0},
++    [67]={"Oasis keeper","boss",240,1,"none",0,1.5,2},
++    [68]={"Classic stock","stock",180,2,"none",0,0,0},
++    [69]={"High-damage trial","highDamage",45,1,"none",115,0,0},
++    [70]={"Gear trial","stock",180,2,"utility",0,0,0},
++    [71]={"Ascent survival","survival",45,0,"none",0,0,0},
++    [72]={"Crater champion","boss",240,1,"none",0,1.8,2},
++    [73]={"Classic stock","stock",180,2,"none",0,0,0},
++    [74]={"Timed pressure","timedRingout",80,2,"none",0,0,0},
++    [75]={"Weapons trial","stock",180,2,"weapons",0,0,0},
++    [76]={"Survive waves","survival",60,0,"none",0,0,0},
++    [77]={"Forge boss","boss",240,1,"none",0,2,2},
++    [78]={"Classic stock","stock",180,2,"none",0,0,0},
++    [79]={"High-damage challenge","highDamage",45,1,"none",150,0,0},
++    [80]={"Triple relay","relay",180,3,"none",0,0,0},
++    [81]={"Timed survival","survival",60,0,"none",0,0,0},
++    [82]={"Dock guardian","boss",240,1,"none",0,1.6,2},
++    [83]={"Classic stock","stock",180,2,"none",0,0,0},
++    [84]={"Aerial score","timedRingout",80,2,"none",0,0,0},
++    [85]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [86]={"High-damage survival","highDamage",50,1,"none",150,0,0},
++    [87]={"Skyway boss","boss",240,1,"none",0,1.5,2},
++    [88]={"Classic stock","stock",180,2,"none",0,0,0},
++    [89]={"Timed pursuit","timedRingout",80,2,"none",0,0,0},
++    [90]={"Weapon challenge","stock",180,2,"all",0,0,0},
++    [91]={"High-damage survival","highDamage",50,1,"none",150,0,0},
++    [92]={"Final boss","boss",240,1,"none",0,2,3},
++}
++freezeScenario(encounters)
++C.ruleVersion=1
++local pools={none=true,weapons=true,utility=true,all=true}
++local battleFields={hero=true,stage=true,format=true,objective=true,stocks=true,seconds=true,gear=true,difficulty=true}
++local function validMap(Stage,id)
++    return type(id)=="number" and id%1==0 and id>=18 and id<=92 and Stage.regional(id)
++        and (Stage.supportsV3(id) or Stage.isAscent(id,{}))
++end
++local function rule(stage,kind,format,objective,stocks,seconds,gear,difficulty)
++    local teams=if format=="2v2" then {1,1,2,2} elseif format=="1v3" then {1,2,2,2} else {1,2}
++    return {version=C.ruleVersion,id=kind.."_"..stage.."_"..objective,stage=stage,
++        mode=kind,geometry=if stage==71 then "ascent" else "v3",format=format,actorSlots=#teams,
++        teams=teams,teamDamage=false,objective=objective,stocks=stocks,seconds=seconds,timerTicks=seconds*60,
++        gear=gear,difficulty=difficulty,startPct=0,hazards=true,rewards=if kind=="campaign" then "regional" else "none"}
++end
++function C.campaignRule(Stage,node)
++    local d=Stage.regionalNode(node)
++    if not d or not validMap(Stage,d.mapId) then return nil end
++    local row=encounters[d.mapId]
++    if not row then return nil end
++    local title,family,seconds,goal,gear,pct,scale,phases=table.unpack(row)
++    local stocks=if family=="survival" or family=="highDamage" then 1 elseif node==1 then 3 else 2
++    local r=rule(d.mapId,"campaign","1v1",family,stocks,seconds,gear,C.regionalTier(node))
++    r.node,r.title,r.startPct,r.goal=node,title,pct,goal
++    r.rivals={}
++    local n=if family=="survival" then 3 elseif family=="relay" or family=="boss" then goal else 1
++    for i=1,n do
++        local code=d.rivals[i]
++        if C.levels[code]==nil or table.find(r.rivals,code) then return nil end
++        r.rivals[i]=code
++    end
++    if family=="boss" then r.bossScale,r.phases,r.bossIndex=scale,phases,n end
++    if family=="survival" then r.continuous=true;r.engagementWindows=3 end
++    if family=="highDamage" then r.earlyKO=true end
++    if family=="relay" or n>1 then r.carrySurvivor=true end
++    freezeScenario(r)
++    return r
++end
++-- Only selectors cross the wire. The host supplies the owned-hero map.
++function C.battleRule(Stage,v,owned)
++    if type(v)~="table" or type(owned)~="table" then return nil end
++    for k in v do if not battleFields[k] then return nil end end
++    if type(v.hero)~="string" or not owned[v.hero] or not C.names[v.hero] or not validMap(Stage,v.stage) then return nil end
++    if v.format~="1v1" and v.format~="2v2" and v.format~="1v3" then return nil end
++    if v.objective~="stock" and v.objective~="time" or not pools[v.gear] then return nil end
++    if not table.find({1,2,3,5},v.stocks) or not table.find({120,180,300,360},v.seconds)
++        or not table.find({1,2,3},v.difficulty) then return nil end
++    local r=rule(v.stage,"battle",v.format,v.objective,v.stocks,v.seconds,v.gear,v.difficulty)
++    r.id=table.concat({r.id,v.format,v.stocks,v.seconds,v.gear,v.difficulty},"_")
++    r.rivals=table.clone(Stage.regional(v.stage).rivals)
++    freezeScenario(r)
++    return r
++end
+ return table.freeze(C)
+--- a/ArenaMatches.luau
++++ b/ArenaMatches.luau
+@@ -189,7 +189,7 @@
+                 participated=credit.participated==true,ringouts=credit.ringouts,
+                 combatHit=credit.combatHit==true,resultRingouts=credit.resultRingouts,rivalKOs=credit.rivalKOs,
+                 damageDealt=credit.damageDealt,matchSeconds=credit.matchSeconds,
+-                soloClears=credit.soloClears,soloTotal=credit.soloTotal,soloTimedOut=credit.soloTimedOut==true,scenarioSucceeded=credit.scenarioSucceeded==true,masteryDamage=credit.masteryDamage,
++                soloClears=credit.soloClears,soloTotal=credit.soloTotal,soloTimedOut=credit.soloTimedOut==true,scenarioSucceeded=credit.scenarioSucceeded==true,masteryDamage=credit.masteryDamage,masteryProofKey=credit.masteryProofKey,masteryTicks=credit.masteryTicks,
+                 expected = if n == 1 then 0.5 else Queue.expected(handle.tickets, side)}
+             local report = P.reward(data, match, op)
+             if not report or not P.valid(data) then
+@@ -251,7 +251,7 @@
+                 end
+             end
+             if not u.departing then
+-                if match.scenarioKey and env.scenarioEvent then env.scenarioEvent(p,"settled",match,reports[seat]) end
++                if (match.scenarioKey or match.masteryKey) and env.scenarioEvent then env.scenarioEvent(p,"settled",match,reports[seat]) end
+                 if match.masteryKey and reports[seat].newRecord and env.masteryRecord then env.masteryRecord(p,u.account,revision,reports[seat]) end
+                 lobby(p, reports[seat])
+                 if u.firstVictoryPending and env.confirmFirstVictory then env.confirmFirstVictory(p,u.account) end
+@@ -327,7 +327,8 @@
+         local match = {id = nextId(), mode = first.mode, kind = first.kind, week = first.week,
+             tier = tier or 2, stage = map, map = map, foe = if smashRivals then smashRivals[1] elseif Routes.get(first.mode,map) then Routes.get(first.mode,map)[3] else C.foes[first.mode][map],
+             players = {}, teams = {}, kits = {}, lesson = lesson == true,
+-            ringStage = ringStage, vesperVariant = vesperVariant, showcase = showcase == true, endgame=endgame,onboarding=onboarding==true,regionalNode=regionalNode,scenarioKey=scenarioKey,adCreative=adCreative,capture=capture==true,masteryKey=masteryKey}
++            ringStage = ringStage, vesperVariant = vesperVariant, showcase = showcase == true, endgame=endgame,onboarding=onboarding==true,regionalNode=regionalNode,scenarioKey=scenarioKey,adCreative=adCreative,capture=capture==true,masteryKey=masteryKey,
++            masteryVersion=masteryKey and C.mastery(masteryKey).version}
+         local handle = {id = match.id, match = match, tickets = tickets, receipt = env.guid(),
+             adapter = if match.mode==4 and match.kind=="campaign" then env.campaignTower
+                 elseif match.mode == 4 then env.tower else env.combat,
+@@ -408,7 +409,7 @@
+             map, tier, lesson, ringStage, vesperVariant, showcase)
+     end
+ 
+-    function service.mastery(p,key)
++    function service.mastery(p,key,adKey,creative)
+         local u=sessions[p]
+         if not u or u.state~="lobby" or u.ticket or u.match or u.shop or u.rewardPending or not env.repo:usable(u.account) then return end
+         local def=C.mastery(key)
+@@ -419,7 +420,8 @@
+         local team={def.hero}
+         for _,code in C.starters do if #team<3 and not table.find(team,code) then table.insert(team,code) end end
+         if not P.allowedTeam(u.account.data,team) then return end
+-        start({{p=p,kind="mastery",mode=2,team=team,kit=1}},1,1,false,map,nil,false,nil,false,nil,nil,nil,false,key)
++        start({{p=p,kind="mastery",mode=2,team=team,kit=1}},1,1,false,map,nil,false,nil,false,nil,adKey,creative,false,key)
++        return u.match~=nil
+     end
+ 
+     function service.scenario(p,key,creative,capture)
+@@ -430,6 +432,11 @@
+         if creative and not table.find(def.creative,creative) then return false end
+         local map=C.resolveScenario(RingStage,key)
+         if not map then return false end
++        if def.trial then
++            local d=C.mastery(def.trial)
++            if capture or not d or d.hero~=def.hero or d.mapId~=map or d.kind~=def.kind then return false end
++            return service.mastery(p,def.trial,key,creative)
++        end
+         local owned=P.owned(u.account.data)
+         local team={}
+         if owned[def.hero] then table.insert(team,def.hero) end
+--- a/ArenaCombat.luau
++++ b/ArenaCombat.luau
+@@ -161,7 +161,18 @@
+     if pair.scenario and result[1] then
+         result[1].scenarioSucceeded=pair.scenarioSucceeded==true;result[1].scenarioTiming=pair.scenarioTiming
+         if pair.masteryProof then
+-            result[1].masteryDamage=pair.masteryProof.damage
++            local d,m=pair.mastery,pair.masteryProof
++            local tick=math.round((pair.matchSeconds or 0)*RingEngine.HZ)
++            local observed=d and (d.kind=="signature" and m.signature
++                or d.kind=="triplejump" and m.tripleJump
++                or d.kind=="combo" and m.combo>=d.goal
++                or d.kind=="traverse" and m.waypoint>#d.waypoints
++                or d.kind=="survive" and tick>=d.limit*RingEngine.HZ
++                or d.kind=="ringout" or d.kind=="targets")
++            if observed and pair.scenarioSucceeded and tick>0 and tick<=d.limit*RingEngine.HZ then
++                result[1].masteryProofKey,result[1].masteryTicks=d.key,tick
++            end
++            result[1].masteryDamage=m.damage
+             if pair.scenarioSucceeded then result[1].participated=true end
+         end
+     end
+@@ -236,12 +247,12 @@
+     local smashTraining=mode==2 and match.kind=="training"
+     local mastery=match.kind=="mastery" and Config.mastery(match.masteryKey)
+     local scenario=if mastery then mastery else match.kind=="scenario" and Config.scenario(match.scenarioKey)
+-    if match.kind=="scenario" and (not scenario or not scenario.enabled or mode~=2 or n~=1 or stage~=1 or tier~=1
++    if match.kind=="scenario" and (not scenario or not scenario.enabled or scenario.trial or mode~=2 or n~=1 or stage~=1 or tier~=1
+         or match.ringStage~=Config.resolveScenario(RingStage,match.scenarioKey,match.ringStage) or match.onboarding or match.regionalNode
+         or (match.capture and not game:GetService("RunService"):IsStudio())) then
+         return false,"Invalid scenario."
+     end
+-    if match.kind=="mastery" and (not mastery or mode~=2 or n~=1 or stage~=1 or tier~=1
++    if match.kind=="mastery" and (not mastery or match.masteryVersion~=mastery.version or mode~=2 or n~=1 or stage~=1 or tier~=1
+         or match.ringStage~=Config.resolveMastery(RingStage,match.masteryKey) or match.teams[1][1]~=mastery.hero
+         or match.onboarding or match.regionalNode or match.capture) then return false,"Invalid mastery trial." end
+     local regional=match.regionalNode and RingStage.regionalNode(match.regionalNode)
+--- a/ArenaProgress.luau
++++ b/ArenaProgress.luau
+@@ -61,7 +61,7 @@
+             local count=0
+             for key,rank in c.masteryMedals do
+                 count+=1
+-                if not C.mastery(key) or not int(rank,1,4) or count>21 then return false end
++                if not C.mastery(key) or not int(rank,1,4) or count>#C.masteryDefinitions then return false end
+             end
+         end
+         if c.trialRecords~=nil then
+@@ -447,6 +447,27 @@
+         daily.ratedLossAwards=daily.ratedLossAwards or {}
+         return daily,commerce
+     end
++    -- Use the existing best records. Trial times for ad challenges and
++    -- inventory cosmetics cannot contribute to this completion measure.
++    function P.completion(data,owned)
++        local heroes,clears,platinum=0,0,0
++        local medals=data.commerce and data.commerce.masteryMedals or {}
++        owned=owned or P.owned(data)
++        for _,hero in C.order do if owned[hero] then heroes+=1 end end
++        for _,def in C.masteryDefinitions do
++            local rank=medals[def.key]
++            if rank then clears+=1 end
++            if rank==4 then platinum+=1 end
++        end
++        local stages=C.regionalClears(data)
++        local total=#C.masteryDefinitions
++        local done=stages==75 and clears==total and heroes==#C.order
++        local score=40*stages/75+40*clears/total+20*heroes/#C.order
++        return {version=1,campaign={done=stages,total=75},mastery={done=clears,total=total},
++            heroes={done=heroes,total=#C.order},platinum=platinum,
++            percent=if done then 100 else math.min(99.9,math.floor(score*10)/10)}
++    end
++
+     -- Derived menu state shares the authoritative unlock formula.
+     function P.progressView(data,owned)
+         owned=owned or P.owned(data)
+@@ -875,14 +896,18 @@
+         if match.onboarding and not (match.kind=="campaign" and mode==2 and match.tier==1 and match.stage==1) then return nil end
+         if match.kind=="mastery" then
+             local def=C.mastery(match.masteryKey)
+-            if not def or mode~=2 or match.ringStage~=def.mapId or not P.owned(data)[def.hero]
++            if not def or match.masteryVersion~=def.version or mode~=2 or match.ringStage~=def.mapId or not P.owned(data)[def.hero]
+                 or not match.teams or not match.teams[1] or match.teams[1][1]~=def.hero then return nil end
+             report.masteryKey=def.key;report.masteryHero=def.hero
+             report.objectiveSuccess=report.win and op.scenarioSucceeded==true and op.active==true and op.participated==true
+             if report.win and not report.objectiveSuccess then return nil end
+             if report.objectiveSuccess then
+                 local seconds=op.matchSeconds
+-                if type(seconds)~="number" or seconds<=0 or seconds>def.limit+1 then return nil end
++                if type(seconds)~="number" or seconds~=seconds or seconds<=0 or seconds>def.limit
++                    or op.masteryProofKey~=def.key or not int(op.masteryTicks,1,def.limit*60)
++                    or math.round(op.masteryTicks/6)/10~=seconds then return nil end
++                if def.damageMedals and (type(op.masteryDamage)~="number" or op.masteryDamage~=op.masteryDamage
++                    or op.masteryDamage<0 or op.masteryDamage>=math.huge) then return nil end
+                 local c=P.ensureCommerce(data)
+                 c.trialRecords=c.trialRecords or {};c.masteryMedals=c.masteryMedals or {}
+                 local time=math.max(1,math.round(seconds*1000))
+--- a/SeriesHost.luau
++++ b/SeriesHost.luau
+@@ -88,6 +88,7 @@
+     local data = u.account.data
+     local week = Cup.week(os.time())
+     local state = P.state(data, week, repo:board(week), p.UserId, Access.view(p))
++    state.completion=P.completion(data,state.owned)
+     state.shop=Commerce.shopView(data,state.owned)
+     if P.progressView then state.progress=P.progressView(data,state.owned) end
+     if P.dailyView then state.daily=P.dailyView(data,os.time()) end
+@@ -314,7 +315,11 @@
+ end
+ local function scenarioEvent(p,event,match,report)
+     local u=sessions[p]
++    if match.masteryKey and event=="settled" and report and report.objectiveSuccess then
++        adMetric(p,"HSA_MasteryComplete",report.masteryMedal,match.masteryKey,nil,match.ringStage)
++    end
+     if not match.scenarioKey then
++        if event=="settled" then return end
+         if u and u.adEntry and not u.adEntry.continued then
+             u.adEntry.continued=true
+             adMetric(p,"HSA_SecondMatch",1,u.adEntry.key,u.adEntry.creative,u.adEntry.mapId)
