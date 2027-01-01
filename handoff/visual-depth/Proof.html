@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><title>Visual depth • Offline study</title>
+<style>body{background:#080f1f;color:#f7e8c1;font:14px system-ui;margin:16px}canvas{max-width:100%;display:block;margin-top:16px}p{color:#abcdde}</style>
+<b>Offline material study • 390 px per column</b>
+<p>Choose campaign-world-final.png and silhouette-01-argent-knight.png from the approved art folder. No network requests.</p>
+<input type=file multiple accept="image/png">
+<canvas width="800" height="504"></canvas>
+<script>
+const c=document.querySelector('canvas').getContext('2d')
+document.querySelector('input').onchange=async e=>{
+ const files=Array.from(e.target.files)
+ const art=async prefix=>createImageBitmap(files.find(f=>f.name.startsWith(prefix)))
+ const map=await art('campaign-world-final'), hero=await art('silhouette-01-')
+ const gradient=(y,h,stops)=>{
+  const g=c.createLinearGradient(0,y,0,y+h)
+  stops.forEach(([u,v])=>g.addColorStop(u,'#'+v))
+  return g
+ }
+ const brass=[[0,'fff9bd'],[.2,'ffcf63'],[.53,'ad6422'],[.82,'743b12'],[1,'ffc24f']]
+ const enamel=v=>[[0,v?'a994ef':'6a9dd3'],[.045,v?'483f85':'284e82'],[.17,v?'2d295e':'19345f'],[.55,'0d1a38'],[.92,'050b1b'],[1,'232e47']]
+ function box(x,y,w,h,bg,line,width=1,r=6){
+  c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=bg;c.fill()
+  if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke()}
+ }
+ function label(x,y,s,z,color){
+  c.fillStyle=color;c.font='bold '+z+'px Arial';c.fillText(s,x,y)
+ }
+ for(const after of [false,true]){
+  c.save();c.translate(after?410:0,0)
+  const title=after?'#ffde8b':'#e4b35e', paper=after?'#dae6ff':'#f8e7c3'
+  label(4,18,after?'WITH DEPTH':'BASELINE',13,'#fff1c5')
+  function plate(y,h,v=false,footer=false){
+   box(3,y,384,h,after?gradient(y,h,enamel(v)):footer?gradient(y,h,[[0,'070f21'],[.11,'0c172c'],[.9,'050b1b'],[1,'030711']]):'#070e1d',after?gradient(y,h,brass):'#ac884c',after||footer?1.8:1)
+   if(after||footer)for(const x of [8,382])for(const t of [y+5,y+h-5]){
+    c.save();c.translate(x,t);c.rotate(Math.PI/4);c.fillStyle='#ffd575';c.fillRect(-2,-2,4,4);c.restore()
+   }
+  }
+  plate(34,54)
+  label(15,57,'CAMPAIGN · WORLD MAP',17,'#f8e7c3');label(15,76,'0 / 15 regions cleared',11,'#a8bed8')
+  plate(96,76,true)
+  label(15,119,'LEVEL 3 / 150',15,title);label(15,139,'40 / 100 XP',12,paper)
+  box(15,154,176,8,after?gradient(154,8,[[0,'030511'],[1,'273158']]):'#070e1d',after?gradient(154,8,brass):'#ac884c',1,4)
+  box(15,154,70,8,after?gradient(154,8,[[0,'fffac0'],[.25,'ffd95e'],[.55,'fda72b'],[.8,'ba5810'],[1,'ffc141']]):'#e4b35e',null,0,0)
+  box(202,106,1,56,'#876a3c')
+  label(217,124,'NEXT HERO',13,title);label(217,147,'Level 6 · 3 left',12,paper)
+  plate(182,76,false,true)
+  c.drawImage(map,15,192,94,55)
+  label(120,212,'Crown Meadow',16,title);label(120,235,'ARENA 1 / 5 · Royal Causeway',12,paper)
+  label(3,283,'Crown Meadow • atlas crop + silhouette proxies',12,'#adbed9')
+  c.save();c.translate(0,294);c.beginPath();c.rect(0,0,390,210);c.clip()
+  c.drawImage(map,-24,-304,955,514)
+  box(0,0,390,210,gradient(0,210,after?[[0,'0b132a57'],[.32,'e7dd931a'],[.60,'1f304e4d'],[1,'070d208c']]:[[0,'0d15270d'],[.58,'0d15273d'],[1,'0d152754']]),null,0,0)
+  for(const [x,rgb,a,f] of [[14,'255,97,93',.80,.04],[140,'67,213,255',.80,.04],[266,'255,240,190',.96,.23]]){
+   const sprite=document.createElement('canvas');sprite.width=sprite.height=108
+   const g=sprite.getContext('2d');g.drawImage(hero,0,0,108,108)
+   g.globalCompositeOperation='source-in';g.fillStyle='rgb('+rgb+')';g.fillRect(0,0,108,108)
+   if(after){c.globalAlpha=a;for(const [i,j] of [[-1,0],[1,0],[0,-1],[0,1]])c.drawImage(sprite,x+i,59+j)}
+   c.globalAlpha=1;c.drawImage(hero,x,59,108,108)
+   if(after){c.globalAlpha=f;c.drawImage(sprite,x,59);c.globalAlpha=1}
+  }
+  c.restore();c.restore()
+ }
+ document.title='Rendered'
+}
+</script>
