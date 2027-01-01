@@ -1,0 +1,364 @@
+{
+  "stageId": 71,
+  "name": "Lava Ascent",
+  "region": "Ignis Volcano",
+  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "planningUnitsOnly": true,
+  "maxProposedFighters": 4,
+  "startShelf": {
+    "a": -72,
+    "b": 72,
+    "y": 0
+  },
+  "spawnTargets": [
+    {
+      "x": -51,
+      "y": 3
+    },
+    {
+      "x": 51,
+      "y": 3
+    },
+    {
+      "x": -17,
+      "y": 3
+    },
+    {
+      "x": 17,
+      "y": 3
+    }
+  ],
+  "graceSecondsAfterCountdown": 3,
+  "lavaInitialY": -18,
+  "exampleLavaRateUnitsPerSec": 2.5,
+  "tuningRule": "constant rate <= 0.5 * measured sustainable climb speed of slowest allowed hero on safest route",
+  "viewport": {
+    "width": 160,
+    "bottomOffsetFromLava": -8,
+    "topOffsetFromLava": 96
+  },
+  "blastZoneOffsetsFromLava": {
+    "lower": -18,
+    "upper": 118
+  },
+  "contact": {
+    "damagePercentExample": 8,
+    "perFighterLockoutSecondsExample": 0.8,
+    "launch": "existing damage-scaled upward knockback, bounded and with minimum liquid separation; no jump refresh, normal blast KO only"
+  },
+  "chunkHeight": 60,
+  "chunkSequence": [
+    {
+      "id": "A",
+      "name": "Cooled Basalt Stairs",
+      "segments": [
+        [
+          -72,
+          -28,
+          8
+        ],
+        [
+          27,
+          72,
+          10
+        ],
+        [
+          -52,
+          -10,
+          20
+        ],
+        [
+          10,
+          53,
+          21
+        ],
+        [
+          -32,
+          12,
+          32
+        ],
+        [
+          14,
+          55,
+          33
+        ],
+        [
+          -61,
+          -18,
+          43
+        ],
+        [
+          19,
+          60,
+          44
+        ],
+        [
+          -70,
+          -28,
+          56
+        ],
+        [
+          28,
+          70,
+          56
+        ]
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Split Pillar Chasm",
+      "segments": [
+        [
+          -67,
+          -25,
+          5
+        ],
+        [
+          25,
+          69,
+          6
+        ],
+        [
+          -46,
+          46,
+          16
+        ],
+        [
+          -69,
+          -25,
+          27
+        ],
+        [
+          21,
+          66,
+          31
+        ],
+        [
+          -36,
+          4,
+          39
+        ],
+        [
+          12,
+          52,
+          45
+        ],
+        [
+          -66,
+          -22,
+          54
+        ],
+        [
+          24,
+          66,
+          54
+        ]
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Bridge and Vent Gallery",
+      "segments": [
+        [
+          -65,
+          -25,
+          5
+        ],
+        [
+          25,
+          66,
+          6
+        ],
+        [
+          -37,
+          12,
+          17
+        ],
+        [
+          14,
+          54,
+          20
+        ],
+        [
+          -21,
+          24,
+          30
+        ],
+        [
+          -68,
+          -24,
+          41
+        ],
+        [
+          18,
+          64,
+          40
+        ],
+        [
+          -45,
+          8,
+          52
+        ],
+        [
+          9,
+          49,
+          54
+        ]
+      ]
+    },
+    {
+      "id": "D",
+      "name": "Cavern Atrium",
+      "segments": [
+        [
+          -68,
+          -24,
+          6
+        ],
+        [
+          24,
+          68,
+          6
+        ],
+        [
+          -50,
+          56,
+          19
+        ],
+        [
+          -65,
+          -28,
+          32
+        ],
+        [
+          29,
+          67,
+          32
+        ],
+        [
+          -42,
+          43,
+          44
+        ],
+        [
+          -66,
+          -22,
+          55
+        ],
+        [
+          22,
+          66,
+          55
+        ]
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Obsidian Switchbacks",
+      "segments": [
+        [
+          -64,
+          -22,
+          5
+        ],
+        [
+          22,
+          64,
+          6
+        ],
+        [
+          -54,
+          -12,
+          15
+        ],
+        [
+          8,
+          58,
+          20
+        ],
+        [
+          -32,
+          16,
+          27
+        ],
+        [
+          22,
+          58,
+          33
+        ],
+        [
+          -63,
+          -20,
+          37
+        ],
+        [
+          -43,
+          2,
+          48
+        ],
+        [
+          8,
+          48,
+          52
+        ],
+        [
+          -14,
+          14,
+          59
+        ]
+      ]
+    },
+    {
+      "id": "F",
+      "name": "Crater Crown Shelves",
+      "segments": [
+        [
+          -64,
+          -22,
+          6
+        ],
+        [
+          22,
+          64,
+          6
+        ],
+        [
+          -43,
+          43,
+          17
+        ],
+        [
+          -65,
+          -24,
+          29
+        ],
+        [
+          24,
+          65,
+          29
+        ],
+        [
+          -48,
+          -3,
+          40
+        ],
+        [
+          5,
+          51,
+          43
+        ],
+        [
+          -67,
+          -26,
+          53
+        ],
+        [
+          26,
+          67,
+          54
+        ]
+      ]
+    }
+  ],
+  "note": "Each [xMin,xMax,relativeY] segment is a preliminary fixed climb surface. Seam reachability, actual collision, launch and camera geometry must be proven at measured runtime. Sequence can cycle with visual landmark variations until existing match settlement; no final summit."
+}

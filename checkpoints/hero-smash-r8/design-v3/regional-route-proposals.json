@@ -1,0 +1,767 @@
+[
+  {
+    "region_id": 1,
+    "name": "Crown Meadow",
+    "world_anchor": [
+      0.26,
+      0.77
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 18,
+        "name": "Royal Causeway",
+        "anchor": [
+          0.52,
+          0.84
+        ]
+      },
+      {
+        "stage_id": 19,
+        "name": "Crown Gardens",
+        "anchor": [
+          0.8,
+          0.62
+        ]
+      },
+      {
+        "stage_id": 20,
+        "name": "Bell Tower Crossing",
+        "anchor": [
+          0.27,
+          0.48
+        ]
+      },
+      {
+        "stage_id": 21,
+        "name": "Gilded Ramparts",
+        "anchor": [
+          0.39,
+          0.25
+        ]
+      },
+      {
+        "stage_id": 22,
+        "name": "Knight's Trial",
+        "anchor": [
+          0.77,
+          0.14
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 2,
+    "name": "Rivergate March",
+    "world_anchor": [
+      0.16,
+      0.68
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 23,
+        "name": "Rivergate Steps",
+        "anchor": [
+          0.45,
+          0.86
+        ]
+      },
+      {
+        "stage_id": 24,
+        "name": "Floodgate Terrace",
+        "anchor": [
+          0.67,
+          0.69
+        ]
+      },
+      {
+        "stage_id": 25,
+        "name": "Ferry Crossing",
+        "anchor": [
+          0.35,
+          0.52
+        ]
+      },
+      {
+        "stage_id": 26,
+        "name": "Cascade Gust",
+        "anchor": [
+          0.7,
+          0.34
+        ]
+      },
+      {
+        "stage_id": 27,
+        "name": "Sluice Bastion",
+        "anchor": [
+          0.48,
+          0.14
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 3,
+    "name": "Verdant Highlands",
+    "world_anchor": [
+      0.12,
+      0.56
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 28,
+        "name": "Fern Ridge",
+        "anchor": [
+          0.38,
+          0.86
+        ]
+      },
+      {
+        "stage_id": 29,
+        "name": "Canopy Stair",
+        "anchor": [
+          0.68,
+          0.68
+        ]
+      },
+      {
+        "stage_id": 30,
+        "name": "Rootway Bridge",
+        "anchor": [
+          0.4,
+          0.5
+        ]
+      },
+      {
+        "stage_id": 31,
+        "name": "Pollen Gale",
+        "anchor": [
+          0.69,
+          0.31
+        ]
+      },
+      {
+        "stage_id": 32,
+        "name": "Briar Crown",
+        "anchor": [
+          0.48,
+          0.12
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 4,
+    "name": "Blossom Cascades",
+    "world_anchor": [
+      0.21,
+      0.42
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 33,
+        "name": "Petal Steps",
+        "anchor": [
+          0.22,
+          0.84
+        ]
+      },
+      {
+        "stage_id": 34,
+        "name": "Sakura Arches",
+        "anchor": [
+          0.71,
+          0.69
+        ]
+      },
+      {
+        "stage_id": 35,
+        "name": "Blossom Drift",
+        "anchor": [
+          0.43,
+          0.51
+        ]
+      },
+      {
+        "stage_id": 36,
+        "name": "Petal Downburst",
+        "anchor": [
+          0.7,
+          0.3
+        ]
+      },
+      {
+        "stage_id": 37,
+        "name": "Lantern Crown",
+        "anchor": [
+          0.46,
+          0.12
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 5,
+    "name": "Glacial Lake",
+    "world_anchor": [
+      0.16,
+      0.29
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 38,
+        "name": "Frozen Quay",
+        "anchor": [
+          0.31,
+          0.79
+        ]
+      },
+      {
+        "stage_id": 39,
+        "name": "Ice Shelf Ladder",
+        "anchor": [
+          0.72,
+          0.73
+        ]
+      },
+      {
+        "stage_id": 40,
+        "name": "Drift Floes",
+        "anchor": [
+          0.51,
+          0.48
+        ]
+      },
+      {
+        "stage_id": 41,
+        "name": "Glasswind Basin",
+        "anchor": [
+          0.25,
+          0.32
+        ]
+      },
+      {
+        "stage_id": 42,
+        "name": "Lake Shatter",
+        "anchor": [
+          0.67,
+          0.17
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 6,
+    "name": "Frostpeak Range",
+    "world_anchor": [
+      0.2,
+      0.17
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 43,
+        "name": "Snowline Fort",
+        "anchor": [
+          0.3,
+          0.87
+        ]
+      },
+      {
+        "stage_id": 44,
+        "name": "Summit Stair",
+        "anchor": [
+          0.68,
+          0.72
+        ]
+      },
+      {
+        "stage_id": 45,
+        "name": "Avalanche Traverse",
+        "anchor": [
+          0.33,
+          0.55
+        ]
+      },
+      {
+        "stage_id": 46,
+        "name": "Whiteout Pass",
+        "anchor": [
+          0.71,
+          0.34
+        ]
+      },
+      {
+        "stage_id": 47,
+        "name": "Peak Breaker",
+        "anchor": [
+          0.51,
+          0.12
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 7,
+    "name": "Skyreach Pass",
+    "world_anchor": [
+      0.3,
+      0.24
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 48,
+        "name": "Cloud Stair",
+        "anchor": [
+          0.22,
+          0.82
+        ]
+      },
+      {
+        "stage_id": 49,
+        "name": "Eagle Eyrie",
+        "anchor": [
+          0.43,
+          0.65
+        ]
+      },
+      {
+        "stage_id": 50,
+        "name": "Sky Ferries",
+        "anchor": [
+          0.76,
+          0.52
+        ]
+      },
+      {
+        "stage_id": 51,
+        "name": "Crosswind Gate",
+        "anchor": [
+          0.42,
+          0.31
+        ]
+      },
+      {
+        "stage_id": 52,
+        "name": "Suspended Sanctum",
+        "anchor": [
+          0.75,
+          0.13
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 8,
+    "name": "Sunspire Dunes",
+    "world_anchor": [
+      0.39,
+      0.235
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 53,
+        "name": "Sunlit Terrace",
+        "anchor": [
+          0.14,
+          0.74
+        ]
+      },
+      {
+        "stage_id": 54,
+        "name": "Dune Towers",
+        "anchor": [
+          0.3,
+          0.51
+        ]
+      },
+      {
+        "stage_id": 55,
+        "name": "Sandstone Shift",
+        "anchor": [
+          0.53,
+          0.69
+        ]
+      },
+      {
+        "stage_id": 56,
+        "name": "Sirocco Gate",
+        "anchor": [
+          0.7,
+          0.38
+        ]
+      },
+      {
+        "stage_id": 57,
+        "name": "Sunspire Crown",
+        "anchor": [
+          0.86,
+          0.18
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 9,
+    "name": "Sandstone Ruins",
+    "world_anchor": [
+      0.44,
+      0.405
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 58,
+        "name": "Relic Causeway",
+        "anchor": [
+          0.2,
+          0.79
+        ]
+      },
+      {
+        "stage_id": 59,
+        "name": "Obelisk Steps",
+        "anchor": [
+          0.47,
+          0.69
+        ]
+      },
+      {
+        "stage_id": 60,
+        "name": "Ancient Lift",
+        "anchor": [
+          0.73,
+          0.52
+        ]
+      },
+      {
+        "stage_id": 61,
+        "name": "Dust Chamber",
+        "anchor": [
+          0.41,
+          0.33
+        ]
+      },
+      {
+        "stage_id": 62,
+        "name": "Scarab Tribunal",
+        "anchor": [
+          0.68,
+          0.13
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 10,
+    "name": "Sapphire Oasis",
+    "world_anchor": [
+      0.5,
+      0.64
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 63,
+        "name": "Lagoon Terrace",
+        "anchor": [
+          0.22,
+          0.77
+        ]
+      },
+      {
+        "stage_id": 64,
+        "name": "Palm Canopy",
+        "anchor": [
+          0.43,
+          0.4
+        ]
+      },
+      {
+        "stage_id": 65,
+        "name": "Waterwheel Crossing",
+        "anchor": [
+          0.69,
+          0.26
+        ]
+      },
+      {
+        "stage_id": 66,
+        "name": "Oasis Wind",
+        "anchor": [
+          0.81,
+          0.6
+        ]
+      },
+      {
+        "stage_id": 67,
+        "name": "Fountain Vault",
+        "anchor": [
+          0.47,
+          0.81
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 11,
+    "name": "Ignis Volcano",
+    "world_anchor": [
+      0.565,
+      0.247
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 68,
+        "name": "Basalt Rim",
+        "anchor": [
+          0.2,
+          0.82
+        ]
+      },
+      {
+        "stage_id": 69,
+        "name": "Cinder Ladders",
+        "anchor": [
+          0.42,
+          0.65
+        ]
+      },
+      {
+        "stage_id": 70,
+        "name": "Magma Lift",
+        "anchor": [
+          0.26,
+          0.44
+        ]
+      },
+      {
+        "stage_id": 71,
+        "name": "Lava Ascent",
+        "anchor": [
+          0.69,
+          0.28
+        ]
+      },
+      {
+        "stage_id": 72,
+        "name": "Crater Crown",
+        "anchor": [
+          0.51,
+          0.1
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 12,
+    "name": "Ashen Forge",
+    "world_anchor": [
+      0.68,
+      0.46
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 73,
+        "name": "Foundry Gate",
+        "anchor": [
+          0.23,
+          0.82
+        ]
+      },
+      {
+        "stage_id": 74,
+        "name": "Anvil Stair",
+        "anchor": [
+          0.42,
+          0.61
+        ]
+      },
+      {
+        "stage_id": 75,
+        "name": "Chain Conveyor",
+        "anchor": [
+          0.71,
+          0.63
+        ]
+      },
+      {
+        "stage_id": 76,
+        "name": "Furnace Spill",
+        "anchor": [
+          0.49,
+          0.32
+        ]
+      },
+      {
+        "stage_id": 77,
+        "name": "Forgemaster's Crucible",
+        "anchor": [
+          0.77,
+          0.13
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 13,
+    "name": "Ember Coast",
+    "world_anchor": [
+      0.65,
+      0.65
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 78,
+        "name": "Ember Quay",
+        "anchor": [
+          0.15,
+          0.66
+        ]
+      },
+      {
+        "stage_id": 79,
+        "name": "Cliff Steps",
+        "anchor": [
+          0.36,
+          0.29
+        ]
+      },
+      {
+        "stage_id": 80,
+        "name": "Cinder Ferry",
+        "anchor": [
+          0.58,
+          0.61
+        ]
+      },
+      {
+        "stage_id": 81,
+        "name": "Ashgust Shore",
+        "anchor": [
+          0.71,
+          0.33
+        ]
+      },
+      {
+        "stage_id": 82,
+        "name": "Obsidian Dock",
+        "anchor": [
+          0.88,
+          0.72
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 14,
+    "name": "Skywatch Isles",
+    "world_anchor": [
+      0.93,
+      0.53
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 83,
+        "name": "Isle Landing",
+        "anchor": [
+          0.26,
+          0.86
+        ]
+      },
+      {
+        "stage_id": 84,
+        "name": "Aether Stair",
+        "anchor": [
+          0.56,
+          0.67
+        ]
+      },
+      {
+        "stage_id": 85,
+        "name": "Skywatch Shuttle",
+        "anchor": [
+          0.34,
+          0.49
+        ]
+      },
+      {
+        "stage_id": 86,
+        "name": "Gale Circuit",
+        "anchor": [
+          0.73,
+          0.3
+        ]
+      },
+      {
+        "stage_id": 87,
+        "name": "Vanishing Causeway",
+        "anchor": [
+          0.53,
+          0.11
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  },
+  {
+    "region_id": 15,
+    "name": "Violet Citadel",
+    "world_anchor": [
+      0.85,
+      0.22
+    ],
+    "local_nodes": [
+      {
+        "stage_id": 88,
+        "name": "Citadel Gate",
+        "anchor": [
+          0.48,
+          0.88
+        ]
+      },
+      {
+        "stage_id": 89,
+        "name": "Arcane Spires",
+        "anchor": [
+          0.18,
+          0.68
+        ]
+      },
+      {
+        "stage_id": 90,
+        "name": "Eclipse Steps",
+        "anchor": [
+          0.7,
+          0.5
+        ]
+      },
+      {
+        "stage_id": 91,
+        "name": "Closing Ward",
+        "anchor": [
+          0.36,
+          0.3
+        ]
+      },
+      {
+        "stage_id": 92,
+        "name": "Throne of Twilight",
+        "anchor": [
+          0.53,
+          0.1
+        ]
+      }
+    ],
+    "disclaimer": "Provisional layout anchors. Refit after selecting final illustrated map; no current runtime mapping."
+  }
+]
