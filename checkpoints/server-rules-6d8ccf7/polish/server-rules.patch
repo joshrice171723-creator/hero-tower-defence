@@ -1,0 +1,1377 @@
+--- a/ArenaCombat.luau
++++ b/ArenaCombat.luau
+@@ -61,8 +61,43 @@
+ local function indexed(n,limit)
+     return type(n)=="number" and n%1==0 and n>=1 and n<=limit
+ end
++-- The baseline engine only understands ordinary duels. No optimistic
++-- activation by version number or arena count. Require a positive handshake.
++function Combat:battleCapabilities()
++    if type(RingEngine.battleCapabilities)~="function" or type(RingEngine.supportsRule)~="function" then return nil end
++    local ok,cap=pcall(RingEngine.battleCapabilities)
++    if not ok or type(cap)~="table" or cap.enabled~=true then return nil end
++    local out={enabled=true}
++    for _,key in {"stages","formats","stocks","seconds","gear","difficulties","objectives"} do
++        if type(cap[key])~="table" or #cap[key]==0 then return nil end
++        out[key]=table.clone(cap[key])
++    end
++    return out
++end
++function Combat:supportsRule(rule)
++    if type(rule)~="table" or not table.isfrozen(rule) or rule.version~=Config.ruleVersion
++        or type(RingEngine.supportsRule)~="function" then return false end
++    if rule.mode=="battle" then
++        local cap=self:battleCapabilities()
++        if not cap then return false end
++        for field,list in {stage="stages",format="formats",stocks="stocks",seconds="seconds",
++            gear="gear",difficulty="difficulties",objective="objectives"} do
++            if not table.find(cap[list],rule[field]) then return false end
++        end
++    end
++    local ok,supported=pcall(RingEngine.supportsRule,rule)
++    return ok and supported==true
++end
++
++local function verifiedRule(pair,winner)
++    local r,p=pair.rules,pair.ruleProof
++    return not r or (type(p)=="table" and p.id==r.id and p.version==r.version
++        and p.winner==winner and p.complete==true and indexed(p.ticks,r.timerTicks))
++end
++
+ local function settle(round,winner,issue)
+     if round.winner~=nil then return end
++    if not issue and not verifiedRule(round.pair,winner) then winner,issue=0,"Unverified battle outcome." end
+     round.winner,round.issue=winner,issue
+     round.hold=if issue then 0 else 3
+ end
+@@ -85,7 +120,19 @@
+     pair.stage=pair.endgameStage or r.practiceStage or ringArt[r.stage] or r.layout
+     local codes
+     pair.ringTrio=if pair.scenario then #pair.scenario.rivals>1 else not pair.training and not pair.lesson and not pair.onboarding
+-    if pair.scenario then
++    if pair.rules and pair.rules.mode=="battle" then
++        pair.ringTrio=false
++        codes={}
++        for i=1,pair.rules.actorSlots do
++            if r.teams[i] then codes[i]=single(r.teams[i][1])
++            else
++                assert(r.solo,"Missing Battle participant")
++                codes[i]=single(assert(pair.rules.rivals[i-1],"Missing CPU rival"))
++            end
++        end
++    elseif pair.rules then
++        codes={r.teams[1],table.clone(pair.rules.rivals)}
++    elseif pair.scenario then
+         codes={single(r.teams[1][1]),table.clone(pair.scenario.rivals)}
+     elseif pair.ringTrio then
+         local rivals=if pair.endgame then pair.endgameRivals elseif not r.solo then r.teams[2] elseif pair.regionalNode then assert(RingStage.regionalNode(pair.regionalNode)).rivals elseif pair.campaign then assert(Config.smashCampaignRivals(pair.tier,r.stage),"Invalid Smash campaign encounter") else opponents(2,r.stage,r.foe,3)
+@@ -94,8 +141,8 @@
+         codes={single(r.teams[1][1]),single(if r.solo then r.foe else r.teams[2][1])}
+     end
+     pair.rows={}
+-    for i=1,2 do
+-        local expected=if pair.scenario then (if i==1 then 1 else #pair.scenario.rivals) elseif i==2 and pair.endgame then (if pair.endgame=="boss" then 5 else 10) elseif pair.ringTrio then 3 else 1
++    for i=1,#codes do
++        local expected=if pair.rules and pair.rules.mode=="campaign" and i==2 then #pair.rules.rivals elseif pair.scenario then (if i==1 then 1 else #pair.scenario.rivals) elseif i==2 and pair.endgame then (if pair.endgame=="boss" then 5 else 10) elseif pair.ringTrio then 3 else 1
+         assert(#codes[i]==expected,"Incomplete Ringout team")
+         local seen={}
+         pair.rows[i]={}
+@@ -118,7 +165,7 @@
+         settle(r,winner,issue)
+     end,r.serial*10,function() return workspace:GetServerTimeNow() end,RingKits)
+     for _,p in pair.players do
+-        tell(p,"ring",{stage=pair.stage,codes=codes,vsUntil=r.vsUntil,campaign=pair.campaign,
++        tell(p,"ring",{stage=pair.stage,codes=codes,rules=pair.rules,vsUntil=r.vsUntil,campaign=pair.campaign,
+             leadOnly=not pair.ringTrio,lesson=pair.lesson,onboarding=pair.onboarding,scenario=pair.scenario and {key=pair.scenario.key,headline=pair.scenario.headline,kind=pair.scenario.kind,limit=pair.scenario.limit},training=pair.training,
+             vesperVariant=pair.vesperVariant,simpleRing=pair.simpleRing,awaitReady=true,showcase=pair.showcase==true,endgame=pair.endgame})
+     end
+@@ -161,7 +208,18 @@
+     if pair.scenario and result[1] then
+         result[1].scenarioSucceeded=pair.scenarioSucceeded==true;result[1].scenarioTiming=pair.scenarioTiming
+         if pair.masteryProof then
+-            result[1].masteryDamage=pair.masteryProof.damage
++            local d,m=pair.mastery,pair.masteryProof
++            local tick=math.round((pair.matchSeconds or 0)*RingEngine.HZ)
++            local observed=d and (d.kind=="signature" and m.signature
++                or d.kind=="triplejump" and m.tripleJump
++                or d.kind=="combo" and m.combo>=d.goal
++                or d.kind=="traverse" and m.waypoint>#d.waypoints
++                or d.kind=="survive" and tick>=d.limit*RingEngine.HZ
++                or d.kind=="ringout" or d.kind=="targets")
++            if observed and pair.scenarioSucceeded and tick>0 and tick<=d.limit*RingEngine.HZ then
++                result[1].masteryProofKey,result[1].masteryTicks=d.key,tick
++            end
++            result[1].masteryDamage=m.damage
+             if pair.scenarioSucceeded then result[1].participated=true end
+         end
+     end
+@@ -201,6 +259,19 @@
+     local endgame=match.kind=="endgame"
+     local solo=match.kind=="campaign" or match.kind=="training" or match.kind=="practice" or match.kind=="scenario" or match.kind=="mastery" or endgame
+     local n=if solo then 1 elseif mode==3 then 8 else 2
++    local rules=match.rules
++    if rules or match.battle then
++        if not self:supportsRule(rules) or rules.stage~=match.ringStage or rules.difficulty~=match.tier
++            or match.masteryKey or match.scenarioKey or match.onboarding or match.endgame or match.lesson
++            or match.capture or match.showcase then return false,"Unsupported Battle." end
++        if match.battle then
++            if rules.mode~="battle" or match.kind~="practice" or match.regionalNode or match.map~=1 or match.stage~=1
++                or (#players~=1 and (#players~=rules.actorSlots or rules.format=="1v3")) then return false,"Invalid seats." end
++            n,solo=#players,#players==1
++        elseif rules.mode~="campaign" or not match.regionalNode or rules.node~=match.regionalNode then
++            return false,"Invalid encounter."
++        end
++    end
+     local stage=match.stage or match.map or 1
+     local tier=match.tier or 2
+     if not indexed(mode,3) or not indexed(stage,Routes.last[mode] or 5) or not indexed(tier,3)
+@@ -236,12 +307,12 @@
+     local smashTraining=mode==2 and match.kind=="training"
+     local mastery=match.kind=="mastery" and Config.mastery(match.masteryKey)
+     local scenario=if mastery then mastery else match.kind=="scenario" and Config.scenario(match.scenarioKey)
+-    if match.kind=="scenario" and (not scenario or not scenario.enabled or mode~=2 or n~=1 or stage~=1 or tier~=1
++    if match.kind=="scenario" and (not scenario or not scenario.enabled or scenario.trial or mode~=2 or n~=1 or stage~=1 or tier~=1
+         or match.ringStage~=Config.resolveScenario(RingStage,match.scenarioKey,match.ringStage) or match.onboarding or match.regionalNode
+         or (match.capture and not game:GetService("RunService"):IsStudio())) then
+         return false,"Invalid scenario."
+     end
+-    if match.kind=="mastery" and (not mastery or mode~=2 or n~=1 or stage~=1 or tier~=1
++    if match.kind=="mastery" and (not mastery or match.masteryVersion~=mastery.version or mode~=2 or n~=1 or stage~=1 or tier~=1
+         or match.ringStage~=Config.resolveMastery(RingStage,match.masteryKey) or match.teams[1][1]~=mastery.hero
+         or match.onboarding or match.regionalNode or match.capture) then return false,"Invalid mastery trial." end
+     local regional=match.regionalNode and RingStage.regionalNode(match.regionalNode)
+@@ -250,7 +321,7 @@
+         return false,"Invalid regional arena."
+     end
+     if match.ringStage~=nil and (mode~=2 or (match.kind~="practice" and not smashTraining and not endgame and not regional and not scenario) or match.lesson
+-        or not indexed(match.ringStage,if regional or scenario then #RingStage.names else RingStage.trainingCount or #RingStage.names)) then
++        or not indexed(match.ringStage,if regional or scenario or match.battle then #RingStage.names else RingStage.trainingCount or #RingStage.names)) then
+         return false,"Invalid Smash arena."
+     end
+     if match.showcase and (not smashTraining or not solo or n~=1) then return false,"Invalid move showcase." end
+@@ -269,7 +340,7 @@
+         return false,"Invalid Vesper appearance."
+     end
+     if smashTraining and lead=="Vesp" and variant==nil then variant="original" end
+-    local pair={arenaV2=true,players=table.clone(players),active=table.create(n,false),tier=tier,
++    local pair={arenaV2=true,rules=rules,players=table.clone(players),active=table.create(n,false),tier=tier,
+         training=match.kind=="training",campaign=match.kind=="campaign" or match.kind=="training" or match.kind=="scenario" or match.kind=="mastery" or endgame,
+         onboarding=match.onboarding==true,regionalNode=match.regionalNode,scenario=scenario,mastery=mastery,capture=match.capture==true,
+         endgame=if endgame then match.endgame else nil,
+@@ -279,6 +350,7 @@
+         vesperVariant=variant,showcase=match.showcase==true,simpleRing=mode==2 and (match.kind=="pvp"
+             or (match.kind=="practice" and not match.lesson))}
+     pair.skyDrops=mode==2 and not pair.onboarding and (match.kind=="campaign" or match.kind=="practice" and not pair.lesson)
++    if rules then pair.skyDrops=rules.gear~="none" end
+     local route=Routes.get(mode,stage)
+     local atlasAllowed=(match.kind=="practice" and mode==3) or (match.kind=="pvp" and mode~=2)
+     if stage>5 and (not route or not atlasAllowed) then
+@@ -286,7 +358,7 @@
+     end
+     local campaignRivals=if regional then regional.rivals elseif mode==2 and match.kind=="campaign" then Config.smashCampaignRivals(tier,stage) else nil
+     if mode==2 and match.kind=="campaign" and not campaignRivals then return false,"Invalid Smash campaign encounter." end
+-    local chosen=if scenario then scenario.rivals[1] elseif definition then definition.heroes[1] elseif campaignRivals then campaignRivals[1] elseif route then route[3] else Config.foes[mode][stage]
++    local chosen=if rules then rules.rivals[1] elseif scenario then scenario.rivals[1] elseif definition then definition.heroes[1] elseif campaignRivals then campaignRivals[1] elseif route then route[3] else Config.foes[mode][stage]
+     if pair.showcase then chosen=if lead=="Hmkg" then "Emoo" else "Hmkg" end
+     if solo then
+         -- A Ringout rival may carry the same extra life as the player.
+--- a/ArenaConfig.luau
++++ b/ArenaConfig.luau
+@@ -217,7 +217,7 @@
+     DESTRUCTION={key="DESTRUCTION",id="ad_destruction_v1",headline="BREAK EVERYTHING",enabled=false},
+     LAST_STANDING={key="LAST_STANDING",id="ad_last_standing_v1",headline="LAST HERO STANDING",enabled=false},
+     CAMPAIGN={key="CAMPAIGN",id="ad_campaign_v1",headline="CONQUER THE WORLD",enabled=false},
+-    HERO_MASTERY={key="HERO_MASTERY",id="ad_hero_mastery_v1",headline="MASTER YOUR HERO",enabled=false},
++    HERO_MASTERY={key="HERO_MASTERY",id="ad_hero_mastery_v1",headline="MASTER YOUR HERO",kind="signature",trial="argent_quake",mapId=19,fallback={},hero="Hmkg",rivals={"H00P"},limit=40,required={"ringout"},creative={"HERO_MASTERY_A","HERO_MASTERY_B"},enabled=true},
+     COLLAPSE={key="COLLAPSE",id="ad_collapse_v1",headline="THE ARENA COLLAPSES",enabled=false},
+     FRIEND_BATTLE={key="FRIEND_BATTLE",id="ad_friend_battle_v1",headline="CHALLENGE A FRIEND",enabled=false},
+ }
+@@ -296,9 +296,112 @@
+     {key="vesper_nemesis",hero="Vesp",name="Defeat the Night Tyrant",kind="ringout",mapId=90,limit=90,rivalPct=65,rivals={"Udre"},gold=46.2,silver=63.6,platinum=30.8,tip="Defeat Vesper's rival on the fading Eclipse Steps."},
+     {key="vesper_crownfall",hero="Vesp",name="Crownfall Mastery",kind="signature",mapId=88,skillKey="R",skillName="Crownfall",limit=45,rivalPct=0,rivals={"H00P"},gold=4.4,silver=6,platinum=2.9,tip="Land Vesper's real Crownfall ability."},
+ }
++-- Seven existing proof types. The first 21 keys and thresholds stay intact.
++-- Code, nemesis, theme, weapon, route, duel, signature arena, combo hits,
++-- combo ticks, skill key, actual Smash move ID/name, jumps, checkpoints.
++local profiles={
++    {"H00P","UC00","Rampart","hammer",19,22,18,3,210,"extra1","HSBG","High Guard",2,{{x=-52,y=-9,r=7},{x=0,y=-9,r=9},{x=51,y=-9,r=8}}},
++    {"Hamg","UC28","Glasswing","staff",89,48,28,3,240,"R","AIfs","Soul Pact",3,nil},
++    {"Otch","E00B","Horncall","hammer",28,31,23,3,205,"Q","AOsh","Rift Surge",2,{{x=-43,y=-8,r=7},{x=0,y=-8,r=9},{x=42,y=-8,r=8}}},
++    {"E00A","H00S","Gloaming","bow",48,33,53,4,240,"extra1","HSGS","Gloom Shot",2,{{x=-36,y=-7,r=7},{x=0,y=-7,r=9},{x=35,y=-7,r=8}}},
++    {"U008","HC10","Coldfront","staff",39,42,38,3,240,"E","AUfn","Snapfreeze",3,nil},
++    {"H00S","UC13","Beacon","staff",54,49,48,3,230,"Q","AHhb","Sun Gift",3,nil},
++    {"O00A","HC24","Bramble","axe",29,32,28,3,200,"Q","AEer","Briar Grasp",2,{{x=-33,y=-6,r=7},{x=0,y=-6,r=9},{x=32,y=-6,r=8}}},
++    {"UC00","OC27","Warpath","fists",22,37,19,3,215,"E","AOw2","Seismic Step",2,{{x=-45,y=-8,r=7},{x=0,y=-8,r=9},{x=44,y=-8,r=8}}},
++    {"UC07","HC06","Reverie","staff",88,91,88,3,240,"T","AUdd","Withering Field",3,nil},
++    {"EC29","OC03","Rift","sword",43,47,43,4,220,"E","AHtb","Sky Hammer",2,{{x=-27,y=-8,r=7},{x=0,y=-8,r=9},{x=34,y=-8,r=8}}},
++    {"HC08","EC01","Quill","bow",20,24,33,3,240,"Q","AOcr","Razor Edge",2,{{x=-36,y=-7,r=7},{x=0,y=-7,r=9},{x=43,y=-7,r=8}}},
++    {"HC06","UC07","Radiance","staff",56,57,53,3,240,"E","AOw2","Seismic Step",3,nil},
++    {"HC30","UC09","Mire","staff",63,67,63,3,230,"R","AEer","Briar Grasp",3,nil},
++    {"OC03","EC29","Ruin","sword",73,77,73,3,205,"R","AHtb","Sky Hammer",2,{{x=-54,y=-6,r=7},{x=0,y=-6,r=9},{x=49,y=-6,r=8}}},
++    {"UC13","HC23","Oath","hammer",77,82,78,3,220,"E","AHtb","Sky Hammer",2,{{x=-47,y=-8,r=7},{x=0,y=-8,r=9},{x=42,y=-8,r=8}}},
++    {"UC09","EC34","Breach","hammer",21,27,21,3,210,"E","AOws","Quake Step",2,{{x=-46,y=-10,r=7},{x=0,y=-10,r=9},{x=41,y=-10,r=8}}},
++    {"O00C","H00U","Storm","gun",78,81,78,3,210,"Q","AHtc","Ground Crash",2,{{x=-48,y=-15,r=7},{x=0,y=-15,r=9},{x=51,y=-15,r=8}}},
++    {"O009","HC33","Starfall","gun",49,52,48,4,235,"R","ANfb","Cinder Shot",2,{{x=-37,y=-10,r=7},{x=-4,y=-21,r=9},{x=40,y=-11,r=8}}},
++    {"OC27","UC00","Cask","hammer",23,25,23,3,220,"E","AOw2","Seismic Step",2,{{x=-49,y=-11,r=7},{x=0,y=-11,r=9},{x=52,y=-11,r=8}}},
++    {"Edem","U008","Crosswind","sword",50,52,48,4,225,"Q","AOs2","Grand Rift",2,{{x=-38,y=-9,r=7},{x=-6,y=-19,r=9},{x=41,y=-8,r=8}}},
++    {"H00U","O00C","Pearl","staff",64,66,63,3,245,"E","AHwe","Tidal Guard",3,nil},
++    {"OC26","Otch","Stampede","hammer",32,36,33,3,205,"E","AUcs","Scouring Gale",2,{{x=-30,y=-5,r=7},{x=0,y=-5,r=9},{x=33,y=-5,r=8}}},
++    {"H00R","EC11","Antler","axe",30,34,28,3,210,"extra1","HSAG","Antler Hook",2,{{x=-32,y=-9,r=7},{x=0,y=-9,r=9},{x=35,y=-9,r=8}}},
++    {"OC04","EC02","Astral","staff",58,62,58,3,240,"E","AOcl","Forked Arc",3,nil},
++    {"EC01","HC08","Powder","gun",74,77,73,4,230,"E","AHtc","Ground Crash",2,{{x=-49,y=-9,r=7},{x=0,y=-9,r=9},{x=48,y=-9,r=8}}},
++    {"E00C","EC36","Crypt","bow",40,45,43,4,225,"Q","ANfd","Severance",2,{{x=-55,y=-15,r=7},{x=0,y=-15,r=9},{x=54,y=-15,r=8}}},
++    {"E00D","O00D","Hollow","sword",84,86,83,3,245,"E","AOcr","Razor Edge",3,nil},
++    {"EC11","H00R","Rime","fists",38,41,38,4,210,"Q","AUfn","Snapfreeze",2,{{x=-56,y=-14,r=7},{x=0,y=-14,r=9},{x=55,y=-14,r=8}}},
++    {"U005","E00C","Spirit","fists",75,79,73,4,225,"R","AUin","Falling Forge",2,{{x=-48,y=-7,r=7},{x=0,y=-7,r=9},{x=47,y=-7,r=8}}},
++    {"OC35","UC31","Outlaw","sword",24,27,23,3,195,"Q","AHtc","Ground Crash",2,{{x=-53,y=-14,r=7},{x=9,y=-25,r=9},{x=52,y=-14,r=8}}},
++    {"HC23","UC13","Dawn","hammer",55,59,53,3,205,"E","AHtb","Sky Hammer",2,{{x=-55,y=-15,r=7},{x=0,y=-15,r=9},{x=54,y=-15,r=8}}},
++    {"E00B","Otch","Stone","fists",33,37,33,4,220,"Q","AHtc","Ground Crash",2,{{x=-43,y=-8,r=7},{x=0,y=-8,r=9},{x=42,y=-8,r=8}}},
++    {"EC34","UC09","Thorn","bow",31,32,28,4,230,"Q","AEer","Briar Grasp",2,{{x=-37,y=-7,r=7},{x=0,y=-7,r=9},{x=44,y=-7,r=8}}},
++    {"O00D","E00D","Mirage","staff",90,92,88,3,240,"Q","AOcr","Razor Edge",3,nil},
++    {"UC31","OC35","Grave","axe",42,46,43,3,210,"E","AHtb","Sky Hammer",2,{{x=-43,y=-16,r=7},{x=0,y=-16,r=9},{x=50,y=-16,r=8}}},
++    {"U006","HC30","Blight","axe",68,72,68,3,225,"Q","AUdd","Withering Field",2,{{x=-38,y=-10,r=7},{x=0,y=-10,r=9},{x=45,y=-10,r=8}}},
++    {"EC36","E00A","Silence","sword",53,58,53,3,195,"Q","AHtc","Ground Crash",2,{{x=-55,y=-14,r=7},{x=0,y=-14,r=9},{x=50,y=-14,r=8}}},
++    {"OC25","U006","Ash","axe",73,76,73,3,215,"T","AOcl","Forked Arc",2,{{x=-54,y=-6,r=7},{x=0,y=-6,r=9},{x=49,y=-6,r=8}}},
++    {"HC10","U008","Cinder","sword",69,72,68,4,230,"R","AOsh","Sunbreaker",2,{{x=-50,y=-8,r=7},{x=-4,y=-19,r=9},{x=45,y=-8,r=8}}},
++    {"EC14","UC28","Moon","staff",47,51,43,3,245,"Q","AEmb","Moon Hunt",3,nil},
++    {"HC24","O00A","Warren","axe",34,37,33,3,220,"T","AHtb","Sky Hammer",2,{{x=-40,y=-11,r=7},{x=-1,y=-22,r=9},{x=43,y=-12,r=8}}},
++    {"HC22","HC06","Blood","sword",68,74,68,3,225,"T","AOww","Steel Vortex",2,{{x=-44,y=-10,r=7},{x=0,y=-10,r=9},{x=47,y=-10,r=8}}},
++    {"EC02","OC04","Root","staff",28,32,28,3,245,"R","ACro","Briar Volley",3,nil},
++    {"HC33","O009","Winter","bow",43,47,43,4,230,"Q","AUfn","Comet Pin",2,{{x=-29,y=-8,r=7},{x=0,y=-8,r=9},{x=32,y=-8,r=8}}},
++    {"Ulic","UC31","Bone","staff",75,77,73,3,245,"Q","AUfn","Grave Maw",3,nil},
++    {"UC28","EC14","Silk","staff",89,92,88,3,240,"E","AHbz","Icefall",3,nil},
++    {"OC32","H00S","Veil","staff",85,87,83,3,240,"E","ANrf","Burning Sky",3,nil},
++    {"Udre","Hmkg","Eclipse","sword",91,92,88,3,230,"T","ACcr","Eventide",3,nil},
++}
++local masteryOrder={"Hmkg","Emoo","Vesp"}
++local function addTrials(i,row)
++    local hero,rival,theme,weapon,route,duel,site,goal,window,key,id,name,jumps,points=table.unpack(row)
++    local prefix=string.lower(hero).."_"
++    local display=C.names[hero]
++    local function add(suffix,kind,label,stage,seconds,opponent,gold,tip,opts)
++        local d=opts or {}
++        d.key,d.hero,d.kind,d.name=prefix..suffix,hero,kind,label
++        d.mapId,d.limit,d.rivals,d.tip=stage,seconds,{opponent},tip
++        d.rivalPct=d.rivalPct or 0
++        d.platinum,d.gold,d.silver=math.floor(gold*7)/10,gold,math.min(seconds-1,math.ceil(gold*14)/10)
++        if d.damageMedals then d.platinum,d.gold,d.silver=seconds,seconds,seconds end
++        table.insert(mastery,d)
++    end
++    local dummy=if hero=="H00P" then "Hmkg" else "H00P"
++    local target=({62,77,92})[(i-1)%3+1]
++    local hp=if weapon=="bow" or weapon=="gun" or i%4==0 then 2 else 1
++    local center=if i%2==0 then 10+i%6 else -12-i%7
++    local xs={-45+i%12,center,31+(i*5)%13}
++    add("focus","targets",theme.." Precision",target,60,dummy,if hp==2 then 13 else 9,
++        "Break three crystals with "..display..". Each takes "..hp.." hit"..(if hp==2 then "s." else "."),
++        {targetHP=hp,targetXs=xs})
++    if jumps==3 then
++        add("ascent","triplejump",theme.." Ascent",route,30,dummy,3,
++            "Chain a ground jump and both air jumps before landing.",{goal=3})
++    else
++        add("route","traverse",theme.." Crossing",route,55,dummy,9,
++            "Reach the three markers in order. Keep a recovery for the last crossing.",{waypoints=points})
++    end
++    add("chain","combo",theme.." Chain",site,45,rival,if goal==4 then 9 else 7,
++        "Land "..goal.." hits within "..string.format("%.2f",window/60).." seconds. Try the "..weapon.." first.",
++        {goal=goal,window=window})
++    local weakened=90+5*(i%9)
++    add("launch","ringout",theme.." Launch",({2,3,4,6,7})[(i-1)%5+1],60,dummy,12,
++        "Ring out "..C.names[dummy].." at "..weakened.."% starting damage.",{rivalPct=weakened})
++    local survival=({71,76,91})[(i-1)%3+1]
++    local seconds=25+(i%4)*5
++    local opts={damageMedals={platinum=0,gold=5,silver=15}}
++    if survival~=91 then opts.lavaHigh=3+i%4 end
++    add("survive","survive",theme.." Endurance",survival,seconds,rival,seconds,
++        "Stay active for "..seconds.." seconds. Take no damage for Platinum.",opts)
++    add("rival","ringout",theme.." vs "..C.names[rival],duel,90,rival,38,
++        "Defeat "..C.names[rival].." before time runs out.",{rivalPct=40+5*(i%7)})
++    add("signature","signature",name.." Mastery",site,45,dummy,8,
++        "Deal damage with "..name.." as "..display..".",{skillKey=key,skillId=id,skillName=name})
++    table.insert(masteryOrder,hero)
++end
++for i,row in profiles do addTrials(i,row) end
+ local masteryByKey={}
+ local masteryByHero={}
+ for _,d in mastery do
++    assert(not masteryByKey[d.key] and C.names[d.hero], "Invalid mastery entry")
++    d.version=1
+     d.headline=d.name
+     masteryByKey[d.key]=d
+     masteryByHero[d.hero]=masteryByHero[d.hero] or {}
+@@ -308,7 +411,7 @@
+ -- The shared tables refer to already frozen definitions; freeze only maps/lists.
+ for _,v in masteryByHero do table.freeze(v) end
+ C.masteryByHero=table.freeze(masteryByHero)
+-C.masteryOrder=table.freeze({"Hmkg","Emoo","Vesp"})
++C.masteryOrder=table.freeze(masteryOrder)
+ C.masteryDefinitions=mastery
+ function C.mastery(key) return if type(key)=="string" then masteryByKey[key] else nil end
+ function C.resolveMastery(Stage,key)
+@@ -328,4 +431,136 @@
+     return if seconds<=def.platinum then 4 elseif seconds<=def.gold then 3 elseif seconds<=def.silver then 2 else 1
+ end
+ 
++-- Authored per regional map, independent of the original 15 saves.
++-- Title, objective, seconds, opposing stocks, pool, opening %, scale, phases.
++local encounters={
++    [18]={"Classic stock","stock",180,1,"none",0,0,0},
++    [19]={"Equipment trial","stock",180,2,"weapons",0,0,0},
++    [20]={"Timed ringout","timedRingout",75,2,"none",0,0,0},
++    [21]={"Defend and punish","stock",180,2,"none",0,0,0},
++    [22]={"Champion boss","boss",240,1,"none",0,1.5,2},
++    [23]={"Classic stock","stock",180,2,"none",0,0,0},
++    [24]={"Timed pressure","timedRingout",75,2,"none",0,0,0},
++    [25]={"Survive waves","survival",45,0,"none",0,0,0},
++    [26]={"High-damage survival","highDamage",45,1,"none",100,0,0},
++    [27]={"Gate boss","boss",240,1,"none",0,1.6,3},
++    [28]={"Classic stock","stock",180,2,"none",0,0,0},
++    [29]={"Aerial chase","timedRingout",80,2,"none",0,0,0},
++    [30]={"Timed arena puzzle","timedRingout",90,1,"none",0,0,0},
++    [31]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [32]={"Briar boss","boss",240,1,"none",0,1.5,2},
++    [33]={"Classic stock","stock",180,2,"none",0,0,0},
++    [34]={"Timed counter","timedRingout",75,2,"none",0,0,0},
++    [35]={"Survive waves","survival",45,0,"none",0,0,0},
++    [36]={"Target control","timedRingout",70,1,"none",0,0,0},
++    [37]={"Two-rival champion","boss",240,2,"none",0,1.5,2},
++    [38]={"Classic stock","stock",180,2,"none",0,0,0},
++    [39]={"High-damage survival","highDamage",45,1,"none",125,0,0},
++    [40]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [41]={"Timed ringout","timedRingout",70,2,"none",0,0,0},
++    [42]={"Frost boss","boss",240,1,"none",0,1.65,2},
++    [43]={"Classic stock","stock",180,2,"none",0,0,0},
++    [44]={"Timed chase","timedRingout",80,2,"none",0,0,0},
++    [45]={"Survive waves","survival",60,0,"none",0,0,0},
++    [46]={"High-damage trial","highDamage",45,1,"none",150,0,0},
++    [47]={"Avalanche boss","boss",240,1,"none",0,1.5,2},
++    [48]={"Classic stock","stock",180,2,"none",0,0,0},
++    [49]={"Aerial trial","relay",180,2,"none",0,0,0},
++    [50]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [51]={"Triple relay","relay",180,3,"none",0,0,0},
++    [52]={"Blade guardian","boss",240,1,"none",0,1.6,2},
++    [53]={"Classic stock","stock",180,2,"none",0,0,0},
++    [54]={"Timed chase","timedRingout",90,2,"none",0,0,0},
++    [55]={"Gear trial","stock",180,2,"all",0,0,0},
++    [56]={"Survive waves","survival",60,0,"none",0,0,0},
++    [57]={"Solar champion","boss",240,1,"none",0,1.7,2},
++    [58]={"Classic stock","stock",180,2,"none",0,0,0},
++    [59]={"Objective duel","stock",180,2,"none",0,0,0},
++    [60]={"Timed fight","timedRingout",85,2,"none",0,0,0},
++    [61]={"High-damage survival","highDamage",45,1,"none",150,0,0},
++    [62]={"Tribunal boss","boss",240,1,"none",0,1.6,2},
++    [63]={"Classic stock","stock",180,2,"none",0,0,0},
++    [64]={"Aerial chase","timedRingout",75,2,"none",0,0,0},
++    [65]={"Weapons trial","stock",180,2,"weapons",0,0,0},
++    [66]={"Survive waves","survival",60,0,"none",0,0,0},
++    [67]={"Oasis keeper","boss",240,1,"none",0,1.5,2},
++    [68]={"Classic stock","stock",180,2,"none",0,0,0},
++    [69]={"High-damage trial","highDamage",45,1,"none",115,0,0},
++    [70]={"Gear trial","stock",180,2,"utility",0,0,0},
++    [71]={"Ascent survival","survival",45,0,"none",0,0,0},
++    [72]={"Crater champion","boss",240,1,"none",0,1.8,2},
++    [73]={"Classic stock","stock",180,2,"none",0,0,0},
++    [74]={"Timed pressure","timedRingout",80,2,"none",0,0,0},
++    [75]={"Weapons trial","stock",180,2,"weapons",0,0,0},
++    [76]={"Survive waves","survival",60,0,"none",0,0,0},
++    [77]={"Forge boss","boss",240,1,"none",0,2,2},
++    [78]={"Classic stock","stock",180,2,"none",0,0,0},
++    [79]={"High-damage challenge","highDamage",45,1,"none",150,0,0},
++    [80]={"Triple relay","relay",180,3,"none",0,0,0},
++    [81]={"Timed survival","survival",60,0,"none",0,0,0},
++    [82]={"Dock guardian","boss",240,1,"none",0,1.6,2},
++    [83]={"Classic stock","stock",180,2,"none",0,0,0},
++    [84]={"Aerial score","timedRingout",80,2,"none",0,0,0},
++    [85]={"Equipment trial","stock",180,2,"utility",0,0,0},
++    [86]={"High-damage survival","highDamage",50,1,"none",150,0,0},
++    [87]={"Skyway boss","boss",240,1,"none",0,1.5,2},
++    [88]={"Classic stock","stock",180,2,"none",0,0,0},
++    [89]={"Timed pursuit","timedRingout",80,2,"none",0,0,0},
++    [90]={"Weapon challenge","stock",180,2,"all",0,0,0},
++    [91]={"High-damage survival","highDamage",50,1,"none",150,0,0},
++    [92]={"Final boss","boss",240,1,"none",0,2,3},
++}
++freezeScenario(encounters)
++C.ruleVersion=1
++local pools={none=true,weapons=true,utility=true,all=true}
++local battleFields={hero=true,stage=true,format=true,objective=true,stocks=true,seconds=true,gear=true,difficulty=true}
++local function validMap(Stage,id)
++    return type(id)=="number" and id%1==0 and id>=18 and id<=92 and Stage.regional(id)
++        and (Stage.supportsV3(id) or Stage.isAscent(id,{}))
++end
++local function rule(stage,kind,format,objective,stocks,seconds,gear,difficulty)
++    local teams=if format=="2v2" then {1,1,2,2} elseif format=="1v3" then {1,2,2,2} else {1,2}
++    return {version=C.ruleVersion,id=kind.."_"..stage.."_"..objective,stage=stage,
++        mode=kind,geometry=if stage==71 then "ascent" else "v3",format=format,actorSlots=#teams,
++        teams=teams,teamDamage=false,objective=objective,stocks=stocks,seconds=seconds,timerTicks=seconds*60,
++        gear=gear,difficulty=difficulty,startPct=0,hazards=true,rewards=if kind=="campaign" then "regional" else "none"}
++end
++function C.campaignRule(Stage,node)
++    local d=Stage.regionalNode(node)
++    if not d or not validMap(Stage,d.mapId) then return nil end
++    local row=encounters[d.mapId]
++    if not row then return nil end
++    local title,family,seconds,goal,gear,pct,scale,phases=table.unpack(row)
++    local stocks=if family=="survival" or family=="highDamage" then 1 elseif node==1 then 3 else 2
++    local r=rule(d.mapId,"campaign","1v1",family,stocks,seconds,gear,C.regionalTier(node))
++    r.node,r.title,r.startPct,r.goal=node,title,pct,goal
++    r.rivals={}
++    local n=if family=="survival" then 3 elseif family=="relay" or family=="boss" then goal else 1
++    for i=1,n do
++        local code=d.rivals[i]
++        if C.levels[code]==nil or table.find(r.rivals,code) then return nil end
++        r.rivals[i]=code
++    end
++    if family=="boss" then r.bossScale,r.phases,r.bossIndex=scale,phases,n end
++    if family=="survival" then r.continuous=true;r.engagementWindows=3 end
++    if family=="highDamage" then r.earlyKO=true end
++    if family=="relay" or n>1 then r.carrySurvivor=true end
++    freezeScenario(r)
++    return r
++end
++-- Only selectors cross the wire. The host supplies the owned-hero map.
++function C.battleRule(Stage,v,owned)
++    if type(v)~="table" or type(owned)~="table" then return nil end
++    for k in v do if not battleFields[k] then return nil end end
++    if type(v.hero)~="string" or not owned[v.hero] or not C.names[v.hero] or not validMap(Stage,v.stage) then return nil end
++    if v.format~="1v1" and v.format~="2v2" and v.format~="1v3" then return nil end
++    if v.objective~="stock" and v.objective~="time" or not pools[v.gear] then return nil end
++    if not table.find({1,2,3,5},v.stocks) or not table.find({120,180,300,360},v.seconds)
++        or not table.find({1,2,3},v.difficulty) then return nil end
++    local r=rule(v.stage,"battle",v.format,v.objective,v.stocks,v.seconds,v.gear,v.difficulty)
++    r.id=table.concat({r.id,v.format,v.stocks,v.seconds,v.gear,v.difficulty},"_")
++    r.rivals=table.clone(Stage.regional(v.stage).rivals)
++    freezeScenario(r)
++    return r
++end
+ return table.freeze(C)
+--- a/ArenaMatches.luau
++++ b/ArenaMatches.luau
+@@ -189,8 +189,8 @@
+                 participated=credit.participated==true,ringouts=credit.ringouts,
+                 combatHit=credit.combatHit==true,resultRingouts=credit.resultRingouts,rivalKOs=credit.rivalKOs,
+                 damageDealt=credit.damageDealt,matchSeconds=credit.matchSeconds,
+-                soloClears=credit.soloClears,soloTotal=credit.soloTotal,soloTimedOut=credit.soloTimedOut==true,scenarioSucceeded=credit.scenarioSucceeded==true,masteryDamage=credit.masteryDamage,
+-                expected = if n == 1 then 0.5 else Queue.expected(handle.tickets, side)}
++                soloClears=credit.soloClears,soloTotal=credit.soloTotal,soloTimedOut=credit.soloTimedOut==true,scenarioSucceeded=credit.scenarioSucceeded==true,masteryDamage=credit.masteryDamage,masteryProofKey=credit.masteryProofKey,masteryTicks=credit.masteryTicks,
++                expected = if n == 1 or match.battle then 0.5 else Queue.expected(handle.tickets, side)}
+             local report = P.reward(data, match, op)
+             if not report or not P.valid(data) then
+                 stop(handle, "Result verification failed. Previous progress is safe.")
+@@ -234,7 +234,7 @@
+                 reports[seat].chestReceipt=handle.receipt
+                 reports[seat].chestSaved=if env.repo.committedRevision then env.repo:committedRevision(u.account,revision) else false
+             end
+-            if match.mode == 2 and (match.kind == "campaign" or match.kind == "practice"
++            if match.mode == 2 and not match.battle and (match.kind == "campaign" or match.kind == "practice"
+                 or match.kind == "pvp" or match.kind == "training" or match.kind=="endgame" or match.kind=="scenario" or match.kind=="mastery") then
+                 -- A replay capability belongs to this player and this settled result only.
+                 u.rematch = {id = handle.receipt, kind = match.kind, mode = match.mode,
+@@ -251,7 +251,7 @@
+                 end
+             end
+             if not u.departing then
+-                if match.scenarioKey and env.scenarioEvent then env.scenarioEvent(p,"settled",match,reports[seat]) end
++                if (match.scenarioKey or match.masteryKey or match.battle) and env.scenarioEvent then env.scenarioEvent(p,"settled",match,reports[seat]) end
+                 if match.masteryKey and reports[seat].newRecord and env.masteryRecord then env.masteryRecord(p,u.account,revision,reports[seat]) end
+                 lobby(p, reports[seat])
+                 if u.firstVictoryPending and env.confirmFirstVictory then env.confirmFirstVictory(p,u.account) end
+@@ -299,8 +299,12 @@
+                 return
+             end
+         end
+-        local smashRivals
+-        if masteryKey then
++        local smashRivals,rules
++        if first.rules then
++            rules=first.rules
++            if first.kind~="practice" or rules.mode~="battle" or not env.combat:supportsRule(rules) then return end
++            smashRivals=rules.rivals
++        elseif masteryKey then
+             local u=sessions[first.p]
+             local def=C.mastery(masteryKey)
+             if not def or #tickets~=1 or first.kind~="mastery" or first.mode~=2 or not u or not env.repo:usable(u.account)
+@@ -319,15 +323,18 @@
+             local def=RingStage.regionalNode(regionalNode)
+             if #tickets~=1 or first.kind~="campaign" or first.mode~=2 or not def or not u or not C.regionalReady(u.account.data,regionalNode)
+                 or ringStage~=def.mapId or tier~=C.regionalTier(regionalNode) or map~=def.node then return end
+-            smashRivals=def.rivals
++            local proposed=C.campaignRule(RingStage,regionalNode)
++            if proposed and env.combat:supportsRule(proposed) then rules=proposed end
++            smashRivals=if rules then rules.rivals else def.rivals
+         elseif first.kind=="campaign" and first.mode==2 then
+             smashRivals=C.smashCampaignRivals(tier or 2,map)
+             if not smashRivals then return notify(first.p,"Choose a valid Smash campaign battle.") end
+         end
+-        local match = {id = nextId(), mode = first.mode, kind = first.kind, week = first.week,
++        local match = {id = nextId(), rules=rules,battle=first.rules~=nil, mode = first.mode, kind = first.kind, week = first.week,
+             tier = tier or 2, stage = map, map = map, foe = if smashRivals then smashRivals[1] elseif Routes.get(first.mode,map) then Routes.get(first.mode,map)[3] else C.foes[first.mode][map],
+             players = {}, teams = {}, kits = {}, lesson = lesson == true,
+-            ringStage = ringStage, vesperVariant = vesperVariant, showcase = showcase == true, endgame=endgame,onboarding=onboarding==true,regionalNode=regionalNode,scenarioKey=scenarioKey,adCreative=adCreative,capture=capture==true,masteryKey=masteryKey}
++            ringStage = ringStage, vesperVariant = vesperVariant, showcase = showcase == true, endgame=endgame,onboarding=onboarding==true,regionalNode=regionalNode,scenarioKey=scenarioKey,adCreative=adCreative,capture=capture==true,masteryKey=masteryKey,
++            masteryVersion=masteryKey and C.mastery(masteryKey).version}
+         local handle = {id = match.id, match = match, tickets = tickets, receipt = env.guid(),
+             adapter = if match.mode==4 and match.kind=="campaign" then env.campaignTower
+                 elseif match.mode == 4 then env.tower else env.combat,
+@@ -408,7 +415,34 @@
+             map, tier, lesson, ringStage, vesperVariant, showcase)
+     end
+ 
+-    function service.mastery(p,key)
++    function service.battle(v,seats,configure)
++        if type(seats)~="table" or not seats[1] then return false end
++        local leader=seats[1].player
++        local user=sessions[leader]
++        if not user or not env.repo:usable(user.account) then return false end
++        local rules=C.battleRule(RingStage,v,P.owned(user.account.data))
++        if not rules or not env.combat:supportsRule(rules) then return false end
++        if configure then return configure(leader,v) end
++        -- Never fill missing human seats. Only a solo Battle can use CPU rivals.
++        if #seats~=1 and (#seats~=rules.actorSlots or rules.format=="1v3") then return false end
++        local tickets,seen={},{}
++        for i,seat in seats do
++            local p=seat.player
++            local u=sessions[p]
++            if seen[p] or not u or not env.repo:usable(u.account) or u.state~="lobby" or u.ticket
++                or u.match or u.offer or u.shop or u.rewardPending or u.departing or u.transfer
++                or type(seat.hero)~="string" or not P.owned(u.account.data)[seat.hero] then return false end
++            seen[p]=true
++            local team={seat.hero}
++            for _,code in C.starters do if #team<3 and not table.find(team,code) then table.insert(team,code) end end
++            if not P.allowedTeam(u.account.data,team) then return false end
++            tickets[i]={p=p,kind="practice",mode=2,team=team,kit=1,rules=rules}
++        end
++        start(tickets,1,rules.difficulty,false,rules.stage)
++        return user.match~=nil
++    end
++
++    function service.mastery(p,key,adKey,creative)
+         local u=sessions[p]
+         if not u or u.state~="lobby" or u.ticket or u.match or u.shop or u.rewardPending or not env.repo:usable(u.account) then return end
+         local def=C.mastery(key)
+@@ -419,7 +453,8 @@
+         local team={def.hero}
+         for _,code in C.starters do if #team<3 and not table.find(team,code) then table.insert(team,code) end end
+         if not P.allowedTeam(u.account.data,team) then return end
+-        start({{p=p,kind="mastery",mode=2,team=team,kit=1}},1,1,false,map,nil,false,nil,false,nil,nil,nil,false,key)
++        start({{p=p,kind="mastery",mode=2,team=team,kit=1}},1,1,false,map,nil,false,nil,false,nil,adKey,creative,false,key)
++        return u.match~=nil
+     end
+ 
+     function service.scenario(p,key,creative,capture)
+@@ -430,6 +465,11 @@
+         if creative and not table.find(def.creative,creative) then return false end
+         local map=C.resolveScenario(RingStage,key)
+         if not map then return false end
++        if def.trial then
++            local d=C.mastery(def.trial)
++            if capture or not d or d.hero~=def.hero or d.mapId~=map or d.kind~=def.kind then return false end
++            return service.mastery(p,def.trial,key,creative)
++        end
+         local owned=P.owned(u.account.data)
+         local team={}
+         if owned[def.hero] then table.insert(team,def.hero) end
+--- a/ArenaProgress.luau
++++ b/ArenaProgress.luau
+@@ -61,7 +61,7 @@
+             local count=0
+             for key,rank in c.masteryMedals do
+                 count+=1
+-                if not C.mastery(key) or not int(rank,1,4) or count>21 then return false end
++                if not C.mastery(key) or not int(rank,1,4) or count>#C.masteryDefinitions then return false end
+             end
+         end
+         if c.trialRecords~=nil then
+@@ -447,6 +447,27 @@
+         daily.ratedLossAwards=daily.ratedLossAwards or {}
+         return daily,commerce
+     end
++    -- Use the existing best records. Trial times for ad challenges and
++    -- inventory cosmetics cannot contribute to this completion measure.
++    function P.completion(data,owned)
++        local heroes,clears,platinum=0,0,0
++        local medals=data.commerce and data.commerce.masteryMedals or {}
++        owned=owned or P.owned(data)
++        for _,hero in C.order do if owned[hero] then heroes+=1 end end
++        for _,def in C.masteryDefinitions do
++            local rank=medals[def.key]
++            if rank then clears+=1 end
++            if rank==4 then platinum+=1 end
++        end
++        local stages=C.regionalClears(data)
++        local total=#C.masteryDefinitions
++        local done=stages==75 and clears==total and heroes==#C.order
++        local score=40*stages/75+40*clears/total+20*heroes/#C.order
++        return {version=1,campaign={done=stages,total=75},mastery={done=clears,total=total},
++            heroes={done=heroes,total=#C.order},platinum=platinum,
++            percent=if done then 100 else math.min(99.9,math.floor(score*10)/10)}
++    end
++
+     -- Derived menu state shares the authoritative unlock formula.
+     function P.progressView(data,owned)
+         owned=owned or P.owned(data)
+@@ -875,14 +896,19 @@
+         if match.onboarding and not (match.kind=="campaign" and mode==2 and match.tier==1 and match.stage==1) then return nil end
+         if match.kind=="mastery" then
+             local def=C.mastery(match.masteryKey)
+-            if not def or mode~=2 or match.ringStage~=def.mapId or not P.owned(data)[def.hero]
++            if not def or match.masteryVersion~=def.version or mode~=2 or match.ringStage~=def.mapId or not P.owned(data)[def.hero]
+                 or not match.teams or not match.teams[1] or match.teams[1][1]~=def.hero then return nil end
+             report.masteryKey=def.key;report.masteryHero=def.hero
+             report.objectiveSuccess=report.win and op.scenarioSucceeded==true and op.active==true and op.participated==true
+             if report.win and not report.objectiveSuccess then return nil end
+             if report.objectiveSuccess then
+                 local seconds=op.matchSeconds
+-                if type(seconds)~="number" or seconds<=0 or seconds>def.limit+1 then return nil end
++                if type(seconds)~="number" or seconds~=seconds or seconds<=0 or seconds>def.limit
++                    or op.masteryProofKey~=def.key or not int(op.masteryTicks,1,def.limit*60)
++                    or (def.kind=="survive" and op.masteryTicks~=def.limit*60)
++                    or math.round(op.masteryTicks/6)/10~=seconds then return nil end
++                if def.damageMedals and (type(op.masteryDamage)~="number" or op.masteryDamage~=op.masteryDamage
++                    or op.masteryDamage<0 or op.masteryDamage>=math.huge) then return nil end
+                 local c=P.ensureCommerce(data)
+                 c.trialRecords=c.trialRecords or {};c.masteryMedals=c.masteryMedals or {}
+                 local time=math.max(1,math.round(seconds*1000))
+--- a/ArenaQueue.luau
++++ b/ArenaQueue.luau
+@@ -131,4 +131,212 @@
+     return 1 / (1 + 10 ^ (gap / 400))
+ end
+ 
++-- Opt-in, unranked 2+2. A pool contains at most eight short-lived rooms.
++-- A single MemoryStore update owns pairing, cancellation and consumption.
++-- The client receives neither the reserved access code nor an editable roster.
++function Queue.reserved(env)
++    local api={}
++    local jobs,byPlayer={},{}
++    local ttl=120
++    local function valid(row)
++        return row and row.untilAt>env.utc()
++    end
++    local function mutate(key,fn)
++        return env.update(key,function(pool)
++            pool=pool or {}
++            for id,row in pool do if not valid(row) or row.claim then pool[id]=nil end end
++            fn(pool)
++            return pool
++        end,ttl)
++    end
++    local function finish(job,message)
++        if not jobs[job] then return end
++        jobs[job]=nil
++        for _,seat in job.seats do
++            local p=seat.player
++            if p and byPlayer[p]==job then
++                byPlayer[p]=nil
++                env.release(p,job,message)
++            end
++        end
++    end
++    local function abort(job,message)
++        if not jobs[job] then return end
++        finish(job,message or "Battle cancelled. No result was recorded.")
++        env.spawn(function()
++            pcall(mutate,job.pool,function(pool)
++                for id,row in pool do
++                    if id==job.id or (job.token and (id==job.token or row.partner==job.token)) then pool[id]=nil end
++                end
++            end)
++        end)
++    end
++    local function hold(job,p)
++        byPlayer[p]=job
++        env.hold(p,job)
++    end
++    local function locate(pool,job)
++        if not pool then return end
++        if job.id then return pool[job.id] end
++        for id,row in pool do
++            if id==job.token or row.partner==job.token then
++                job.id=id
++                return row
++            end
++        end
++    end
++    local function eligible(job)
++        for _,seat in job.seats do
++            if not seat.player or byPlayer[seat.player]~=job or not env.usable(seat.player,seat.hero,job) then return false end
++        end
++        return true
++    end
++    -- Source server. Only immutable, server-validated room selectors and
++    -- the two actual ready users can reach this method.
++    function api.enqueue(settings,seats,key)
++        if env.private~="" or #seats~=2 or seats[1].player==seats[2].player or settings.format~="2v2" then return false end
++        local roster={}
++        for i,s in seats do
++            if byPlayer[s.player] or not env.usable(s.player,s.hero,nil) then return false end
++            roster[i]={id=s.player.UserId,hero=s.hero}
++        end
++        local job={pool=key,token=env.guid(),seats=seats,untilAt=env.utc()+ttl,busy=true}
++        jobs[job]=true
++        for _,s in seats do hold(job,s.player) end
++        env.spawn(function()
++            local ok,rows=pcall(mutate,key,function(pool)
++                if not jobs[job] then return end
++                local n,waiting=0,nil
++                for id,row in pool do
++                    n+=1
++                    for _,x in row.roster do
++                        if x.id==roster[1].id or x.id==roster[2].id then return end
++                    end
++                    if not row.partner and row.untilAt>env.utc()+45 then waiting=row end
++                end
++                if waiting then
++                    waiting.partner=job.token
++                    waiting.roster[3],waiting.roster[4]=roster[1],roster[2]
++                elseif n<8 then
++                    pool[job.token]={roster=roster,settings=settings,untilAt=job.untilAt}
++                end
++            end)
++            if not ok or not locate(rows,job) then abort(job,"Battle queue unavailable.") return end
++            job.busy=false
++        end)
++        return true
++    end
++    local function poll(job)
++        local rows=env.read(job.pool)
++        local row=locate(rows,job)
++        if not jobs[job] then return end
++        if not valid(row) or row.claim then finish(job,"Battle expired or cancelled.") return end
++        job.untilAt=row.untilAt
++        if job.destination then
++            if row.private~=env.private or row.job~=env.job then finish(job,"Invalid Battle destination.") return end
++            if not eligible(job) then return end
++            -- Consume once before starting. Revalidate the exact four seats
++            -- again after the yielding, fenced write.
++            local nonce=env.guid()
++            local changed=mutate(job.pool,function(pool)
++                local r=pool[job.id]
++                if r and r.job==env.job and r.private==env.private and not r.claim then r.claim=nonce end
++            end)
++            local r=changed and changed[job.id]
++            if not jobs[job] then return end
++            if not valid(r) or r.claim~=nonce or not eligible(job) then abort(job) return end
++            finish(job)
++            if not env.start(r.settings,job.seats) then
++                for _,s in job.seats do env.failed(s.player) end
++            end
++            return
++        end
++        if not eligible(job) then abort(job) return end
++        if not row.partner then return end
++        if row.partner==job.token and not row.private then
++            local access,private=env.reserve()
++            if not jobs[job] or not access or access=="" or not private or private=="" then abort(job) return end
++            local changed=mutate(job.pool,function(pool)
++                local r=pool[job.id]
++                if r and r.partner==job.token and not r.private then r.access,r.private=access,private end
++            end)
++            row=changed and changed[job.id]
++        end
++        if not jobs[job] or not valid(row) or not eligible(job) then abort(job) return end
++        if row.access and not job.sent then
++            job.sent=true
++            env.travel(row.access,{job.seats[1].player,job.seats[2].player},{pool=job.pool,id=job.id})
++        end
++    end
++    function api.step()
++        for job in jobs do
++            if job.untilAt<=env.utc() then abort(job,"Battle timed out.")
++            elseif not job.busy and not job.sent and (job.next or 0)<=env.utc() then
++                job.next=env.utc()+3
++                job.busy=true
++                env.spawn(function()
++                    local ok=pcall(poll,job)
++                    job.busy=false
++                    if not ok then abort(job,"Battle service unavailable.") end
++                end)
++            end
++        end
++    end
++    -- Destination. Join data is only a lookup hint. Current UserId, saved
++    -- ownership, game.PrivateServerId and game.JobId bind the seat.
++    function api.arrive(p,hint)
++        if env.private=="" or byPlayer[p] then return false end
++        for job in jobs do
++            if job.destination and valid(job) then
++                for _,s in job.seats do
++                    if s.id==p.UserId and not s.player and env.usable(p,s.hero,nil) then
++                        s.player=p
++                        hold(job,p)
++                        return true
++                    end
++                end
++            end
++        end
++        if type(hint)~="table" or type(hint.pool)~="string" or #hint.pool>96 or not hint.pool:match("^battle_%d+_%w+_2v2_[%w_]+$")
++            or type(hint.id)~="string" or #hint.id>64 or not hint.id:match("^[%w%-]+$") then return false end
++        local ok,rows=pcall(mutate,hint.pool,function(pool)
++            local r=pool[hint.id]
++            if not r or r.private~=env.private or r.claim or #r.roster~=4 then return end
++            for _,s in r.roster do
++                if p.UserId==s.id and not r.job then r.job=env.job end
++            end
++        end)
++        local row=ok and rows and rows[hint.id]
++        if not valid(row) or row.job~=env.job or row.private~=env.private or row.claim or byPlayer[p] then return false end
++        local job
++        for other in jobs do
++            if other.destination and other.id==hint.id and other.pool==hint.pool then job=other break end
++        end
++        job=job or {id=hint.id,pool=hint.pool,untilAt=row.untilAt,destination=true,seats=row.roster}
++        for _,s in job.seats do
++            if s.id==p.UserId and not s.player and env.usable(p,s.hero,nil) then
++                s.player=p
++                jobs[job]=true
++                hold(job,p)
++                return true
++            end
++        end
++        return false
++    end
++    function api.cancel(p)
++        local job=byPlayer[p]
++        if job then abort(job) return true end
++        return false
++    end
++    function api.drop(p)
++        local job=byPlayer[p]
++        if not job then return end
++        if not job.destination and not job.sent then abort(job) return end
++        byPlayer[p]=nil
++        for _,s in job.seats do if s.player==p then s.player=nil end end
++        if job.sent and not job.seats[1].player and not job.seats[2].player then jobs[job]=nil end
++    end
++    return api
++end
++
+ return table.freeze(Queue)
+--- a/PlazaParty.luau
++++ b/PlazaParty.luau
+@@ -1,7 +1,8 @@
+ -- Lobby actors, never client-supplied rosters. Replace the immutable member
+ -- list on every change and invalidate old Ready messages via the hub epoch.
+ local Party={}
+-function Party.new(members,renew,reserve)
++function Party.new(members,renew,reserve,capacity)
++    capacity=capacity or 5
+     local api={}
+     local nonce=0
+     local function reset(a)
+@@ -51,7 +52,7 @@
+             for _,b in g.list do if not b.ready or members[b.player]~=b then return end end
+             g.locked=true
+             for _,b in g.list do reserve(b,g.team) end
+-        elseif op=="invite" and lead and not a.ticket and (not g or #g.list<5)
++        elseif op=="invite" and lead and not a.ticket and (not g or #g.list<capacity)
+             and (a.inviteAfter or 0)<=os.clock() then
+             for p,b in members do
+                 if b~=a and p.UserId==arg and not b.party and not b.ticket and not valid(b) then
+@@ -68,7 +69,7 @@
+             if op=="decline" then return end
+             local leader=i.from
+             local list=leader.party and table.clone(leader.party.list) or {leader}
+-            if #list>=5 or list[1]~=leader then return end
++            if #list>=capacity or list[1]~=leader then return end
+             table.insert(list,a)
+             install(list,leader.team)
+         end
+@@ -84,7 +85,7 @@
+                 if not b.ready then out.all=false end
+             end
+         end
+-        if a.browsing and not a.ticket and (not g or out.leader and #g.list<5) then
++        if a.browsing and not a.ticket and (not g or out.leader and #g.list<capacity) then
+             for p,b in members do
+                 if a~=b and not b.party and not b.ticket then
+                     table.insert(out.choices,{id=p.UserId,name=p.DisplayName.." @"..(p.Name or tostring(p.UserId))})
+@@ -140,4 +141,214 @@
+     end
+     return batches
+ end
++-- Menu-only adapter. Keep the archived five-person rules at their old
++-- default. Use the same nonce, immutable member list and expiry checks.
++function Party.menu(env)
++    local members={}
++    local serial=0
++    local changed=false
++    local function renew(a)
++        serial+=1
++        a.epoch=serial
++    end
++    local capacity=if env.formats and not table.find(env.formats,"2v2") then 2 else 4
++    local core=Party.new(members,renew,function() end,capacity)
++    local function ensure(p)
++        local a=members[p]
++        if not a then
++            a={player=p,team=1}
++            members[p]=a
++            changed=true
++            renew(a)
++        end
++        return a
++    end
++    local function room(a)
++        return a.party and a.party.list or {a}
++    end
++    local function refresh(a)
++        for _,b in room(a) do env.refresh(b.player) end
++    end
++    local function resetReady(a)
++        for _,b in room(a) do b.ready=nil;renew(b) end
++    end
++    local function eligible(a)
++        return members[a.player]==a and env.available(a.player) and not a.ticket
++    end
++    local api={}
++    function api.view(p)
++        local a=ensure(p)
++        local g=a.party
++        local v=core.view(a)
++        local lead=not g or g.list[1]==a
++        local inRoom=g~=nil or a.created==true
++        local settings=if g then g.settings else a.settings
++        local cap=if settings and settings.format=="1v1" then 2 else capacity
++        local info={enabled=true,epoch=a.epoch,leader=lead,ready=a.ready==true,all=g~=nil,capacity=cap,
++            roster={},candidates={},actions={},invite=v.invite,from=v.from,settings=settings}
++        local function allow(action) table.insert(info.actions,action) end
++        if inRoom then
++            for seat,b in room(a) do
++                table.insert(info.roster,{userId=b.player.UserId,name=b.player.DisplayName,ready=b.ready==true,
++                    team=if g and g.settings and g.settings.format=="2v2" then math.ceil(seat/2) else seat,hero=b.hero})
++                if not b.ready or not eligible(b) then info.all=false end
++            end
++        end
++        if not eligible(a) then return info end
++        if g then
++            for _,b in g.list do
++                if not eligible(b) then allow("leave");return info end
++            end
++        end
++        if not inRoom then
++            if v.invite then allow("accept");allow("decline") else allow("create") end
++        else
++            allow("leave")
++            if lead then allow("disband") end
++            if lead and #info.roster<cap then
++                allow("invite")
++                for peer,b in members do
++                    if peer~=p and eligible(b) and not b.party and not b.created and not core.view(b).invite then
++                        table.insert(info.candidates,{userId=peer.UserId,name=peer.DisplayName})
++                    end
++                end
++                table.sort(info.candidates,function(x,y) return x.userId<y.userId end)
++            end
++            if g and g.settings then
++                allow("ready")
++                if a.ready then allow("cancel") end
++                local required=if g.settings.format=="2v2" then 4 else 2
++                if lead and info.all and #g.list==required then allow("start") end
++                if lead and info.all and required==4 and #g.list==2 and env.enqueue then allow("queue") end
++            end
++        end
++        return info
++    end
++    function api.member(p)
++        local a=members[p]
++        return a and (a.party~=nil or a.created==true)
++    end
++    function api.configure(p,settings)
++        local a=members[p]
++        local g=a and a.party
++        if not a or not a.created or not eligible(a) or (g and g.list[1]~=a)
++            or (settings.format~="1v1" and settings.format~="2v2")
++            or (env.formats and not table.find(env.formats,settings.format)) then return false end
++        for _,b in room(a) do if not eligible(b) then return false end end
++        if settings.format=="1v1" and g and #g.list>2 then return false end
++        -- The leader retains validated selectors while the immutable party
++        -- list is rebuilt. A leadership change never inherits consent.
++        a.settings=table.freeze(table.clone(settings))
++        if g then g.settings=a.settings end
++        resetReady(a)
++        refresh(a)
++        return true
++    end
++    local function leave(a,disband)
++        local prior=room(a)
++        core.leave(a,disband)
++        a.created,a.settings=nil,nil
++        local leader=prior[1]
++        if leader~=a and leader.party and not disband then leader.party.settings=leader.settings end
++        for _,b in prior do
++            if disband or b==a then b.created,b.hero,b.settings=nil,nil,nil end
++            if b~=a then env.refresh(b.player) end
++        end
++        for _,b in members do
++            if b.invite and b.invite.from==a then b.invite=nil;renew(b);env.refresh(b.player) end
++        end
++    end
++    local extra={invite={targetUserId=true},accept={nonce=true},decline={nonce=true},ready={hero=true,ready=true}}
++    function api.command(p,v)
++        local a=members[p]
++        if not a or not eligible(a) or type(v)~="table" or a.epoch~=v.epoch then return false end
++        local op=v.action
++        if type(op)~="string" or not table.find(api.view(p).actions,op) then return false end
++        for k in v do
++            if k~="action" and k~="epoch" and not (extra[op] and extra[op][k]) then return false end
++        end
++        local g=a.party
++        if op=="create" then
++            a.created=true
++            renew(a)
++        elseif op=="invite" then
++            local target
++            for peer,b in members do if peer.UserId==v.targetUserId then target=b;break end end
++            if not target or target==a or target.created or target.party or not eligible(target)
++                or (a.inviteAfter or 0)>os.clock() then return false end
++            local epoch=target.epoch
++            if core.view(target).invite then return false end
++            a.inviteAfter=os.clock()+1
++            if not env.friends(p,target.player) then return false end
++            -- Friendship can yield. Recheck both sessions and epochs.
++            if not eligible(a) or a.epoch~=v.epoch or not eligible(target) or target.epoch~=epoch
++                or core.view(target).invite
++                or target.party or target.created then return false end
++            a.inviteAfter=nil
++            core.command(a,"invite",v.targetUserId)
++            if not target.invite or target.invite.from~=a then return false end
++            renew(target)
++            env.refresh(target.player)
++        elseif op=="accept" or op=="decline" then
++            local invite=a.invite
++            if not invite or invite.key~=v.nonce or not eligible(invite.from) or not core.view(a).invite then return false end
++            local leader=invite.from
++            core.command(a,op,v.nonce)
++            if op=="accept" then
++                if not a.party or leader.party~=a.party then return false end
++                a.party.settings=leader.settings
++                a.created=true
++            else renew(a);env.refresh(leader.player) end
++        elseif op=="leave" or op=="disband" then
++            leave(a,op=="disband")
++        elseif op=="cancel" or op=="ready" and v.ready==false then
++            if not a.ready then return false end
++            core.command(a,"cancel")
++            renew(a)
++            if g.list[1]~=a then renew(g.list[1]) end
++        elseif op=="ready" then
++            if a.ready or v.ready~=true or not env.owned(p,v.hero) then return false end
++            a.hero=v.hero
++            core.command(a,"ready")
++            renew(a)
++            if g.list[1]~=a then renew(g.list[1]) end
++        elseif op=="start" or op=="queue" then
++            local seats={}
++            for _,b in g.list do
++                if not eligible(b) or not b.ready or not env.owned(b.player,b.hero) then return false end
++                table.insert(seats,{player=b.player,hero=b.hero})
++            end
++            resetReady(a)
++            local ok=if op=="queue" then env.enqueue(g.settings,seats) else env.start(g.settings,seats)
++            refresh(a)
++            return ok==true
++        else return false end
++        refresh(a)
++        return true
++    end
++    function api.drop(p)
++        local a=members[p]
++        if a then leave(a,false);members[p]=nil;changed=true end
++    end
++    -- Defer one refresh until all seats return from the same match or
++    -- reservation. Earlier snapshots can still see a busy teammate.
++    function api.returned(p)
++        local a=members[p]
++        if a and a.party then a.party.refreshPending=true end
++    end
++    function api.step()
++        local refreshLeaders=changed
++        changed=false
++        for _,a in members do
++            if a.party and a.party.refreshPending then
++                a.party.refreshPending=nil
++                refresh(a)
++            elseif refreshLeaders and a.created and (not a.party or a.party.list[1]==a) then
++                env.refresh(a.player)
++            end
++            if a.invite and not core.view(a).invite then a.invite=nil;renew(a);env.refresh(a.player) end
++        end
++    end
++    return api
++end
+ return Party
+--- a/SeriesHost.luau
++++ b/SeriesHost.luau
+@@ -82,12 +82,23 @@
+ function io.committed(id, data) scores:index(id, stats(data)) end
+ local repo = Repo.new(io, P, Progress.copy, Cup)
+ 
++local party,transfer
+ local function snapshot(p)
+     local u = sessions[p]
+     if not u or not repo:usable(u.account) then return end
+     local data = u.account.data
+     local week = Cup.week(os.time())
+     local state = P.state(data, week, repo:board(week), p.UserId, Access.view(p))
++    state.completion=P.completion(data,state.owned)
++    if menuFirst then
++        state.battle=combat:battleCapabilities()
++        state.party=party and party.view(p)
++        if u.transfer and state.party then
++            state.party.actions={"cancel"}
++            state.party.queued=true
++            state.party.expires=u.transfer.untilAt
++        end
++    end
+     state.shop=Commerce.shopView(data,state.owned)
+     if P.progressView then state.progress=P.progressView(data,state.owned) end
+     if P.dailyView then state.daily=P.dailyView(data,os.time()) end
+@@ -257,6 +268,7 @@
+     local u = sessions[p]
+     if not u or u.departing or not repo:usable(u.account) then return end
+     stage(p, "lobby")
++    if party then party.returned(p) end
+     u.rosterRow = nil
+     if menuFirst then
+         u.x, u.y, u.angle = nil, nil, nil
+@@ -314,7 +326,14 @@
+ end
+ local function scenarioEvent(p,event,match,report)
+     local u=sessions[p]
++    if match.battle and event=="settled" and #match.players>1 then
++        adMetric(p,"HSA_PartyComplete",1,match.rules.format,nil,match.ringStage)
++    end
++    if match.masteryKey and event=="settled" and report and report.objectiveSuccess then
++        adMetric(p,"HSA_MasteryComplete",report.masteryMedal,match.masteryKey,nil,match.ringStage)
++    end
+     if not match.scenarioKey then
++        if event=="settled" then return end
+         if u and u.adEntry and not u.adEntry.continued then
+             u.adEntry.continued=true
+             adMetric(p,"HSA_SecondMatch",1,u.adEntry.key,u.adEntry.creative,u.adEntry.mapId)
+@@ -400,10 +419,118 @@
+         return if roll<=4 then roll else roll+1
+     end, report = warn})
+ 
++local function available(p)
++    local u=sessions[p]
++    return u and not closing and not u.departing and not u.transfer and not u.checkingTransfer and u.state=="lobby"
++        and not u.match and not u.offer and not u.ticket and not u.shop and not u.rewardPending and repo:usable(u.account)
++end
++local function owns(p,hero)
++    local u=sessions[p]
++    return type(hero)=="string" and u and repo:usable(u.account) and P.owned(u.account.data)[hero]==true
++end
++local function friends(p,other)
++    local together,same=pcall(function() return type(p.PartyId)=="string" and p.PartyId~="" and p.PartyId==other.PartyId end)
++    if together and same then return true end
++    local ok,yes=pcall(function() return p:IsFriendsWithAsync(other.UserId) end)
++    return ok and yes==true
++end
++-- Explicit operational opt-in. Never reserve servers in Studio or
++-- on an engine without Battle support. Keep the profile writer fenced.
++local reserved=live and menuFirst and game.PrivateServerId~="" and game.PrivateServerOwnerId==0
++local function enableTransfers()
++    local store=game:GetService("MemoryStoreService"):GetHashMap("HSA_BattleV1")
++    local teleport=game:GetService("TeleportService")
++    transfer=Queue.reserved({
++        utc=os.time,guid=guid,spawn=task.spawn,job=game.JobId,private=game.PrivateServerId,
++        update=function(key,fn,ttl) return store:UpdateAsync(key,fn,ttl) end,
++        read=function(key) return store:GetAsync(key) end,
++        reserve=function() return teleport:ReserveServerAsync(game.PlaceId) end,
++        travel=function(access,players,token)
++            local options=Instance.new("TeleportOptions")
++            options.ReservedServerAccessCode=access
++            options:SetTeleportData({hsaBattle=token})
++            teleport:TeleportAsync(game.PlaceId,players,options)
++        end,
++        usable=function(p,hero,job)
++            local u=sessions[p]
++            return u and not u.departing and u.transfer==job and not closing and u.state=="lobby"
++                and not u.match and not u.offer and not u.ticket and not u.shop and not u.rewardPending and owns(p,hero)
++        end,
++        hold=function(p,job)
++            sessions[p].transfer=job
++            snapshot(p)
++        end,
++        release=function(p,job,message)
++            local u=sessions[p]
++            if u and u.transfer==job then
++                u.transfer=nil
++                if party then party.returned(p) end
++                if message and available(p) then notify(p,message);snapshot(p) end
++            end
++        end,
++        start=function(v,seats) return matches.battle(v,seats) end,
++        failed=function(p) if available(p) then notify(p,"Battle unavailable.");snapshot(p) end end,
++    })
++    teleport.TeleportInitFailed:Connect(function(p,_,_,place,options)
++        local u=sessions[p]
++        if not u or not u.transfer or not u.transfer.sent or place~=game.PlaceId then return end
++        local ok,data=pcall(function() return options:GetTeleportData() end)
++        local token=ok and type(data)=="table" and data.hsaBattle
++        if type(token)=="table" and token.id==u.transfer.id and token.pool==u.transfer.pool then transfer.cancel(p) end
++    end)
++end
++if live and menuFirst and (public or reserved) and S:GetAttribute("SmashReservedBattleReady")==true then
++    local cap=combat:battleCapabilities()
++    if cap and table.find(cap.formats,"2v2") then
++        local ok=pcall(enableTransfers)
++        if not ok then transfer=nil;warn("Reserved Battle transport unavailable.") end
++    end
++end
++local function enqueue(v,seats)
++    if not transfer or not public or #seats~=2 then return false end
++    local p=seats[1].player
++    if not available(p) then return false end
++    local rules=C.battleRule(require(game:GetService("ReplicatedStorage").RingCommon.RingStage),v,P.owned(sessions[p].account.data))
++    if not rules or rules.format~="2v2" or not combat:supportsRule(rules) then return false end
++    return transfer.enqueue(v,seats,rules.id)
++end
++
++-- With no approved human format the menu offers native invitations only.
++local roomCapabilities=menuFirst and combat:battleCapabilities()
++if roomCapabilities and (table.find(roomCapabilities.formats,"1v1") or table.find(roomCapabilities.formats,"2v2")) then
++    local module=root:FindFirstChild("PlazaParty",true) or game:GetService("ServerScriptService"):FindFirstChild("PlazaParty",true)
++    if module and module:IsA("ModuleScript") and type(require(module).menu)=="function" then
++        party=require(module).menu({available=available,owned=owns,friends=friends,formats=roomCapabilities.formats,
++            refresh=function(p) if available(p) then snapshot(p) end end,
++            enqueue=if transfer and public then enqueue else nil,
++            start=function(v,seats) return matches.battle(v,seats) end})
++    end
++end
++
++-- Fixed tactical cues only. No coordinates, free text or recipient selectors.
++local pingKinds={left=true,right=true,recover=true,ready=true,niceKO=true}
++local function teamPing(p,u,v)
++    local match=u.match and u.match.match
++    if not match or not match.battle or match.rules.format~="2v2" or #match.players~=4
++        or not pingKinds[v.kind] or (u.nextPing or 0)>now() then return end
++    for key in v do if key~="kind" then return end end
++    local seat=table.find(match.players,p)
++    if not seat then return end
++    u.nextPing=now()+1.25
++    for i,peer in match.players do
++        if peer~=p and sessions[peer] and sessions[peer].match==u.match
++            and match.rules.teams[i]==match.rules.teams[seat] then
++            send(peer,"ping",{kind=v.kind,seat=seat})
++        end
++    end
++end
++
+ function io.lost(account)
+     for p, u in sessions do
+         if u.account ~= account then continue end
+         closeShop(p, u)
++        if transfer then transfer.cancel(p) end
++        if party then party.drop(p) end
+         matches.leave(p, true)
+         u.account = nil
+         stage(p, "opening")
+@@ -457,6 +584,15 @@
+     if u.loading or u.account then return end
+     u.loading = true
+     local h = repo:open(p.UserId)
++    -- The origin server may still be draining the last fenced write.
++    if not h and transfer and reserved then
++        for _,delay in {1,2,4} do
++            task.wait(delay)
++            if closing or sessions[p]~=u or p.Parent~=Players then break end
++            h=repo:open(p.UserId)
++            if h then break end
++        end
++    end
+     u.loading = nil
+     if sessions[p] ~= u or closing or p.Parent ~= Players then
+         repo:close(h)
+@@ -474,11 +610,23 @@
+     end
+     updateSeason(p, u)
+     io.committed(p.UserId, data)
++    u.checkingTransfer=transfer~=nil and reserved
+     lobby(p)
+     -- Join data can be shared publicly; routing never establishes paid
+     -- attribution, grants rewards, or trusts client map/hero values.
+     local ok,join=pcall(p.GetJoinData,p)
+     local raw=if ok and type(join)=="table" then join.LaunchData else nil
++    if transfer and reserved then
++        local data=if ok and type(join)=="table" and join.SourcePlaceId==game.PlaceId and join.SourceGameId==game.GameId then join.TeleportData else nil
++        local arrived=transfer.arrive(p,type(data)=="table" and data.hsaBattle)
++        u.checkingTransfer=nil
++        if sessions[p]~=u or not repo:usable(h) then return end
++        if not arrived and available(p) then
++            snapshot(p)
++            notify(p,"No active Battle reservation. You can play from the menu.")
++        end
++        raw=nil
++    end
+     local def,creative=C.parseLaunchData(raw)
+     if def and (not live or S:GetAttribute("SmashAdScenariosReady")==true) then
+         p:SetAttribute("SmashJoinScenario",def.id)
+@@ -522,6 +670,8 @@
+     if not u then return end
+     closeShop(p, u)
+     u.departing = true
++    if transfer then transfer.drop(p) end
++    if party then party.drop(p) end
+     matches.leave(p, closing)
+     repo:close(u.account)
+     sessions[p] = nil
+@@ -534,6 +684,13 @@
+     if payload == nil then payload = {} end
+     if type(payload) ~= "table" then return end
+     local h, data = u.account, u.account.data
++    if u.checkingTransfer and op~="sync" then return end
++    if u.transfer and op~="sync" then
++        if op=="cancel" or op=="quit" or (op=="party" and party and payload.action=="cancel"
++            and payload.epoch==party.view(p).epoch) then transfer.cancel(p) end
++        return
++    end
++    if op=="ping" then return teamPing(p,u,payload) end
+     if op == "sync" then
+         firstVictorySaved(p,u)
+         if live and Commerce.refreshCatalog then Commerce.refreshCatalog() end
+@@ -552,6 +709,24 @@
+     end
+     if u.state ~= "lobby" or u.ticket or u.match then return end
+     if data.cup and data.cup.week ~= Cup.week(os.time()) then updateSeason(p, u) end
++    if menuFirst and op=="party" then
++        if not party or not party.command(p,payload) then
++            notify(p,"That party request expired or is unavailable.")
++            snapshot(p)
++        end
++        return
++    elseif menuFirst and op=="battle" then
++        local configure=party and party.member(p) and party.configure
++        if not available(p) or not matches.battle(payload,{{player=p,hero=payload.hero}},configure) then
++            notify(p,"Choose available Battle settings and an unlocked hero.")
++        end
++        return
++    end
++    if party and party.member(p) and (op=="queue" or op=="campaign" or op=="regional" or op=="mastery"
++        or op=="endgame" or op=="training" or op=="smashLesson" or op=="smashPractice" or op=="rematch"
++        or op=="firstBattle" or op=="scenarioPreview" or op=="shop") then
++        return notify(p,"Leave the party before starting another mode.")
++    end
+     if op=="endgame" then
+         -- Solo modes are retained but cannot start until their longer bench HUD and VS are reviewed.
+         if S:GetAttribute("SmashSoloEndgameUIReady") ~= true then return notify(p,"Solo endgame is coming soon.") end
+@@ -775,7 +950,7 @@
+     elseif op == "v2" then
+         v2(p, u, a, b)
+     elseif op == "exit" or op == "quit" then
+-        matches.leave(p)
++        if u.transfer then transfer.cancel(p) else matches.leave(p) end
+     elseif op == "walk" and u.state == "lobby" and not menuFirst then
+         local x, y = axis(a), axis(b)
+         local norm = math.max(1, math.sqrt(x * x + y * y))
+@@ -847,6 +1022,8 @@
+     if t >= queueAt then
+         queueAt = t + 0.25
+         matches.tick(t)
++        if party then party.step() end
++        if transfer then transfer.step() end
+     end
+     if t >= saveAt then
+         saveAt = t + 1
