@@ -1,0 +1,113 @@
+{
+  "RINGOUT": {
+    "id": "ad_ringout_v1",
+    "stage": 2,
+    "hero": "Hmkg",
+    "kind": "ringout",
+    "rivals": [
+      "OC03"
+    ],
+    "creative": [
+      "RINGOUT_A",
+      "RINGOUT_B"
+    ],
+    "launch": [
+      "hsa:v1:RINGOUT:RINGOUT_A",
+      "hsa:v1:RINGOUT:RINGOUT_B"
+    ],
+    "label": "KNOCK THEM OFF"
+  },
+  "HERO_UNLOCK": {
+    "id": "ad_hero_unlock_v1",
+    "stage": 2,
+    "hero": "Hmkg",
+    "kind": "ringout",
+    "rivals": [
+      "OC03"
+    ],
+    "creative": [
+      "HERO_UNLOCK_A",
+      "HERO_UNLOCK_B"
+    ],
+    "launch": [
+      "hsa:v1:HERO_UNLOCK:HERO_UNLOCK_A",
+      "hsa:v1:HERO_UNLOCK:HERO_UNLOCK_B"
+    ],
+    "label": "UNLOCK 51 HEROES"
+  },
+  "LAVA_SURVIVAL": {
+    "id": "ad_lava_survival_v1",
+    "stage": 71,
+    "hero": "Hmkg",
+    "kind": "survive",
+    "rivals": [
+      "O00A"
+    ],
+    "creative": [
+      "LAVA_SURVIVAL_A",
+      "LAVA_SURVIVAL_B"
+    ],
+    "launch": [
+      "hsa:v1:LAVA_SURVIVAL:LAVA_SURVIVAL_A",
+      "hsa:v1:LAVA_SURVIVAL:LAVA_SURVIVAL_B"
+    ],
+    "label": "THE FLOOR IS LAVA"
+  },
+  "ONE_VS_THREE": {
+    "id": "ad_one_vs_three_v1",
+    "stage": 18,
+    "hero": "Hmkg",
+    "kind": "ringout",
+    "rivals": [
+      "OC03",
+      "Edem",
+      "H00U"
+    ],
+    "creative": [
+      "ONE_VS_THREE_A",
+      "ONE_VS_THREE_B"
+    ],
+    "launch": [
+      "hsa:v1:ONE_VS_THREE:ONE_VS_THREE_A",
+      "hsa:v1:ONE_VS_THREE:ONE_VS_THREE_B"
+    ],
+    "label": "Three successive rivals"
+  },
+  "TIME_TRIAL": {
+    "id": "ad_time_trial_v1",
+    "stage": 62,
+    "hero": "Emoo",
+    "kind": "targets",
+    "rivals": [
+      "H00P"
+    ],
+    "creative": [
+      "TIME_TRIAL_A",
+      "TIME_TRIAL_B"
+    ],
+    "launch": [
+      "hsa:v1:TIME_TRIAL:TIME_TRIAL_A",
+      "hsa:v1:TIME_TRIAL:TIME_TRIAL_B"
+    ],
+    "label": "BEAT THE RECORD"
+  },
+  "HERO_MASTERY": {
+    "id": "ad_hero_mastery_v1",
+    "stage": 19,
+    "hero": "Hmkg",
+    "kind": "signature",
+    "rivals": [
+      "H00P"
+    ],
+    "creative": [
+      "HERO_MASTERY_A",
+      "HERO_MASTERY_B"
+    ],
+    "launch": [
+      "hsa:v1:HERO_MASTERY:HERO_MASTERY_A",
+      "hsa:v1:HERO_MASTERY:HERO_MASTERY_B"
+    ],
+    "trial": "argent_quake",
+    "label": "MASTER YOUR HERO"
+  }
+}
